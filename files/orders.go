@@ -535,8 +535,6 @@ func TutorialOrders(resource []byte, turn uint16) (file []byte, ok bool) {
 		if head>>10 == blkFileHeader {
 			if n++; n == int(turn) {
 				start = at
-			} else if n > int(turn) {
-				return rest[start:at], true
 			}
 		}
 		at += 2 + int(head&maxBlock)

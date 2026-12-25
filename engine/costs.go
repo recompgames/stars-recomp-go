@@ -210,7 +210,7 @@ func (g *Game) ItemCost(planet *Planet, entry ProdItem, player uint16) [Minerals
 			light = 1
 		}
 		resources := int32(p.Attrs[RaceAttrFactoryCost])
-		if g.Header.Options()&GameTutorial != 0 {
+		if g.TutorialRuns {
 			return [4]int32{2 - light, 2 - light, 2 - light, resources}
 		}
 		return [4]int32{2: 4 - light, 3: resources}

@@ -30,9 +30,7 @@ func ReadTurn(data []byte, universe *engine.Game, history []byte, t *Tables) (*e
 	}
 	if history != nil {
 		if err := l.history(history); err != nil {
-			if l, err = newLoader(universe, t, player); err != nil {
-				return nil, nil, err
-			}
+			l, _ = newLoader(universe, t, player)
 			history = nil
 		}
 	}
@@ -52,6 +50,9 @@ func ReadTurn(data []byte, universe *engine.Game, history []byte, t *Tables) (*e
 		turn = le.Uint16(end[2:])
 	}
 	merged := history != nil
+	// QUIRK: the tag stays that of the first year, so the host refuses the orders for the last one unless it
+	// has the same tag by chance.
+	l.takeTag(h, turn)
 	for l.begin(h, turn); ; l.begin(h, h.Turn) {
 		if err := l.readYear(); err != nil {
 			return nil, nil, err
@@ -87,9 +88,7 @@ func (l *loader) countPlanets() {
 }
 
 func (l *loader) nextYear() error {
-	if err := l.next(); err != nil {
-		return err
-	}
+	l.next() // nextIsHeader saw the whole header
 	if h := l.r.Header(); h.GameID != l.g.Header.GameID || h.Player() != l.player || h.Kind() != KindTurn {
 		return errors.New("files: a year in the file belongs to another game")
 	}
@@ -120,6 +119,7 @@ func ReadTurnYears(data []byte, universe *engine.Game, t *Tables) ([]*engine.Gam
 		if err := l.openGameFile(data, KindTurn); err != nil {
 			return nil, nil, err
 		}
+		l.takeTag(h, h.Turn)
 		l.begin(h, h.Turn)
 		if err := l.readYear(); err != nil {
 			return nil, nil, err

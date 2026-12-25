@@ -90,9 +90,17 @@ Not reached by any game: stargates, detonated minefields, orders of a person, an
 
 - **What was on the stack.** The original sometimes writes a waypoint without setting all of it. Known in the turn: bit 13 of the flags of a waypoint
   that aims at a planet (`WAYPOINT_KEEPS_PLACE`, which has a meaning only when a fleet is followed). The C of the decomp differs from the original in
-  this bit in `trait_ar` (years 7, 8), `trait_pp` (year 7) and `ar` (years 6, 34 to 37), and in nothing else: every other file of all games, the
-  number of draws and the states are the same.
-- The orders files of the computer players hold more such remains, in the waypoints that the computer players build. Played by the C, `.X` files of
-  most games with computer players differ from the saved ones; which bytes has only been looked at roughly. Compare the turn with the saved
-  `.X` files, not with files that the port made.
+  this bit in `trait_ar` (years 7, 8), `trait_pp` (year 7) and `ar` (years 6, 34 to 37). Apart from that each turn of all games gives the same
+  `.HST` and `.M` files and the same state in the C (`--replay`).
+- The orders files of the computer players hold more such remains: the last words of waypoint orders whose task does not use them (so also the length of
+  the order, because zeros at the end are cut off), and the high bits of the slot in a design order.
+- **The C of the computer players is not proven.** With `--decomp`, where the C also plays the computer players, every game with computer players has
+  other `.X` files than the original. In the ten `trait_` games and `ar` the generator takes the same course to the end. `ai_all` goes another way from
+  year 49 on (an order of player 5, counted from 0) and `crowded` from year 15 on (the notes in the history file and a production queue of player 4).
+  Whether that comes from remains on the stack or from a mistake in the C is not known. The turns themselves are proven by `--replay`.
+
+So compare year by year, each time starting from the saved files. For a turn: the files and state of year N, orders included, against the `.HST` and `.M`
+files of year N + 1. For the computer players: the `.HST` and `.M` files of year N, the `.H` files of year N - 1 (they write them) and the state
+before them, against the `.X` and `.H` files of year N.
+
 - The salts in the file headers come from the generator and the clock, and the cipher follows from them: compare decrypted records.

@@ -46,9 +46,7 @@ func readPlayer(b []byte, version uint16) (engine.Player, error) {
 		}
 		copy(whole[playerLongSize:], c.take(n))
 	}
-	if _, err := binary.Decode(whole, le, &p); err != nil {
-		return p, err
-	}
+	binary.Decode(whole, le, &p)
 	if err := c.name(&p.Name); err != nil {
 		return p, err
 	}

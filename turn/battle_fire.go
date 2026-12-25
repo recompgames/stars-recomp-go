@@ -119,7 +119,7 @@ func (f *fight) fireWeapons(n int, initiative int16) bool {
 		if !isWeapon(slot) {
 			continue
 		}
-		weapon := engine.PartRecord(f.data, slot.Category, slot.Item)
+		weapon := f.g.Part(slot.Category, slot.Item)
 		if weaponInitiative(t, weapon) != initiative {
 			continue
 		}

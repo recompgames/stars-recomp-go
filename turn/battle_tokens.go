@@ -42,32 +42,15 @@ const (
 	mostInitiative = 63
 )
 
-// Items that matter in a battle or to bombs.
+// Items that matter in a battle.
 const (
-	itemEnigmaPulsar      = 8 // engine
-	itemLangstonShell     = 6 // shield
-	itemMegaPolyShell     = 9 // armor
-	itemMunition          = 18 // beam
-	itemAntiMatterTorpedo = 7
-	itemHushABoom         = 8 // bomb
-	itemAlienMiner        = 6 // robot
-	itemOrbitalModule     = 1 // mechanical, and the following
-	itemMultiCargoPod     = 4
-	itemManeuveringJet    = 7
-	itemOverthruster      = 8
-	itemJumpGate          = 9
-	itemBeamDeflector     = 10
-	itemMultiFunctionPod  = 4 // electrical, and the following
-	itemFirstComputer     = 5
-	itemLastComputer      = 7
-	itemFirstJammer       = 8
-	itemLastJammer        = 11
-	itemFirstCapacitor    = 12
-	itemLastCapacitor     = 13
-	itemEnergyDampener    = 14
-	itemTachyonDetector   = 15
-	itemMiniMorph         = 30 // ship hull
-	itemGenesisDevice     = 14 // planetary
+	itemMunition        = 18 // beam
+	itemOrbitalModule   = 1  // mechanical
+	itemBeamDeflector   = 10
+	itemFirstCapacitor  = 12 // electrical
+	itemLastCapacitor   = 13
+	itemEnergyDampener  = 14
+	itemTachyonDetector = 15
 )
 
 func isAlive(t *engine.BattleToken) bool     { return t.Flags&tokenAlive != 0 }
@@ -104,7 +87,7 @@ func (f *fight) setBehavior(t *engine.BattleToken, fleet *engine.Fleet) {
 		role = roleBomber
 	case d.Hull == fuelTransport || d.Hull == superFuelTransport:
 		role = roleFuelTransport
-	case engine.DesignCargo(d, f.data) != 0:
+	case f.g.DesignCargo(d) != 0:
 		role = roleFreighter
 	}
 	plan, tactic := f.plan(fleet), uint8(0)
@@ -118,98 +101,30 @@ func (f *fight) setBehavior(t *engine.BattleToken, fleet *engine.Fleet) {
 	}
 }
 
-// battleWarp is the fastest warp at which an engine needs at most 120 percent of the fuel; some are made for warp 10.
-func battleWarp(item uint8, data *gamedata.Data) int16 {
-	switch item {
-	case 7, 8, 9, 14, 15:
-		return 10
-	}
-	warp := int16(9)
-	for warp > 0 && data.Parts[gamedata.PartEngines][item].FuelUse[warp] > 120 {
-		warp--
-	}
-	return warp
-}
-
-// battleSpeed is the speed of the ships from 0 to 8, in quarters of a square above a half. The token gets the
-// mass of a ship and its luck; without an engine neither.
+// battleSpeed is the speed of the ships of a token, see engine.BattleSpeed. The token gets the mass of a ship
+// and its luck; without an engine neither.
 func (f *fight) battleSpeed(t *engine.BattleToken, fleet *engine.Fleet, dumped bool) uint8 {
 	d := f.design(t)
-	bonus, halves := int16(0), int16(0)
-	engineItem, engines := uint8(0), false
-	for _, slot := range d.Slots[:d.SlotCount] {
-		count := int16(slot.Count)
-		if count == 0 {
-			continue
-		}
-		switch slot.Category {
-		case engine.PartsEngines:
-			engineItem, engines = slot.Item, true
-			if slot.Item == itemEnigmaPulsar {
-				halves += count
-			}
-		case engine.PartsRobots:
-			if slot.Item == itemAlienMiner {
-				halves += count
-			}
-		case engine.PartsElectrical:
-			if slot.Item == itemMultiFunctionPod {
-				bonus += count
-			}
-		case engine.PartsMechanical:
-			if slot.Item == itemManeuveringJet {
-				bonus += count
-			} else if slot.Item == itemOverthruster {
-				bonus += 2 * count
-			}
-		}
-	}
-	if !engines {
+	if !slices.ContainsFunc(d.Slots[:d.SlotCount], func(s engine.DesignSlot) bool { return s.Category == engine.PartsEngines && s.Count != 0 }) {
 		return 0
 	}
-	speed := battleWarp(engineItem, f.data) + bonus + (halves+1)/2 - 4
+	bonus := int16(0)
 	if f.g.Players[fleet.Owner].PrimaryTrait() == engine.TraitWarMonger {
-		speed += 2
+		bonus = 2
 	}
-	mass := d.Mass
-	if capacity := engine.DesignCargo(d, f.data); capacity != 0 {
+	t.Mass = d.Mass
+	if capacity := f.g.DesignCargo(d); capacity != 0 {
 		cargo := uint32(0)
 		for _, amount := range fleet.Cargo {
 			cargo += amount
 		}
-		mass += uint16(engine.Idiv32(int32(cargo)*int32(capacity), f.g.FleetCargoCapacity(fleet, f.data)))
+		t.Mass += uint16(engine.Idiv32(int32(cargo)*int32(capacity), f.g.FleetCargoCapacity(fleet)))
 		if dumped {
-			speed--
+			bonus--
 		}
 	}
 	t.Flags = t.Flags&^tokenLuckMask | f.g.Random.Below(tokenLuck)<<tokenLuckShift
-	t.Mass = mass
-	speed -= engine.Idiv16(int32(mass/70), int16(d.Slots[0].Count))
-	return uint8(max(0, min(speed, 8)))
-}
-
-func betterAccuracy(accuracy, percent int16, count uint8) int16 {
-	for ; count > 0; count-- {
-		accuracy += (100 - accuracy) * percent / 100
-	}
-	return accuracy
-}
-
-// designInitiative is the initiative of the hull and the battle computers, and by how much percent the
-// computers better the aim of torpedoes.
-func designInitiative(d *engine.ShipDesign, data *gamedata.Data) (initiative uint8, accuracy int16) {
-	sum := int16(engine.HullRecord(data, d.Hull).Traits & 63)
-	for _, slot := range d.Slots[:d.SlotCount] {
-		switch {
-		case slot.Count == 0:
-		case slot.Category == engine.PartsElectrical && slot.Item >= itemFirstComputer && slot.Item <= itemLastComputer:
-			sum += int16(slot.Item-itemFirstComputer+1) * int16(slot.Count)
-			accuracy = betterAccuracy(accuracy, engine.PartRecord(data, slot.Category, slot.Item).Value, slot.Count)
-		case slot.Category == engine.PartsBeams && slot.Item == itemMunition:
-			accuracy = betterAccuracy(accuracy, 10, slot.Count)
-		}
-	}
-	return uint8(min(sum, mostInitiative)), accuracy
+	return uint8(f.g.BattleSpeed(d, t.Mass, bonus))
 }
 
 func repeatedPercent(amount, percent int32, count uint8) int32 {
@@ -217,23 +132,6 @@ func repeatedPercent(amount, percent int32, count uint8) int32 {
 		amount = amount * percent / 100
 	}
 	return amount
-}
-
-// torpedoesPast is the percent of the torpedoes that get past one part.
-func torpedoesPast(slot engine.DesignSlot, data *gamedata.Data) int32 {
-	switch {
-	case slot.Category == engine.PartsShields && slot.Item == itemLangstonShell:
-		return 95
-	case slot.Category == engine.PartsArmor && slot.Item == itemMegaPolyShell:
-		return 80
-	case slot.Category == engine.PartsRobots && slot.Item == itemAlienMiner:
-		return 70
-	case slot.Category == engine.PartsElectrical && slot.Item == itemMultiFunctionPod:
-		return 90
-	case slot.Category == engine.PartsElectrical && slot.Item >= itemFirstJammer && slot.Item <= itemLastJammer:
-		return 100 - int32(engine.PartRecord(data, slot.Category, slot.Item).Value)
-	}
-	return 100
 }
 
 func isWeapon(slot engine.DesignSlot) bool {
@@ -256,14 +154,14 @@ func weaponRange(t *engine.BattleToken, weapon *gamedata.Part) int16 {
 // known. The result is whether it has an energy dampener.
 func (f *fight) setWeapons(t *engine.BattleToken) (dampener bool) {
 	d := f.design(t)
-	past, power, taken := int32(10000), int32(1000), int32(1000)
+	power, taken := int32(1000), int32(1000)
 	shortest, longest, first, last := int16(-1), int16(-1), int16(-1), int16(-1)
 	for _, slot := range d.Slots[:d.SlotCount] {
 		if slot.Count == 0 {
 			continue
 		}
 		if isWeapon(slot) {
-			weapon := engine.PartRecord(f.data, slot.Category, slot.Item)
+			weapon := f.g.Part(slot.Category, slot.Item)
 			initiative, reach := weaponInitiative(t, weapon), weaponRange(t, weapon)
 			if slot.Category == engine.PartsTorpedoes {
 				t.Flags |= tokenHasTorpedoes
@@ -281,34 +179,27 @@ func (f *fight) setWeapons(t *engine.BattleToken) (dampener bool) {
 		switch slot.Category {
 		case engine.PartsMechanical:
 			if slot.Item == itemBeamDeflector {
-				taken = repeatedPercent(taken, 100-int32(engine.PartRecord(f.data, slot.Category, slot.Item).Value), slot.Count)
+				taken = repeatedPercent(taken, 100-int32(f.g.Part(slot.Category, slot.Item).Value), slot.Count)
 			}
 		case engine.PartsElectrical:
 			switch slot.Item {
 			case itemFirstCapacitor, itemLastCapacitor:
-				power = repeatedPercent(power, 100+int32(engine.PartRecord(f.data, slot.Category, slot.Item).Value), slot.Count)
+				power = repeatedPercent(power, 100+int32(f.g.Part(slot.Category, slot.Item).Value), slot.Count)
 			case itemEnergyDampener:
 				dampener = true
 			case itemTachyonDetector:
 				t.Flags |= tokenHasTachyon
 			}
 		}
-		past = repeatedPercent(past, torpedoesPast(slot, f.data), slot.Count)
 	}
-	t.Jamming = 0
-	if past != 10000 {
-		t.Jamming = min(uint8(100+(-50-past)/100), 95)
-	}
-	if t.Kind == tokenStarbase {
-		t.Jamming -= t.Jamming >> 2
-	}
+	t.Jamming = f.g.BattleJamming(d)
 	if power != 1000 {
 		t.BeamPower = uint8(min(power, 2550) / 10)
 	}
 	t.BeamDamageTaken = uint8(taken / 10)
 	t.WeaponRanges = uint8(shortest<<4 | longest&15)
 	t.FirstInitiative, t.LastInitiative = uint8(first), uint8(last)
-	t.Shields = uint16(min(f.g.DesignShieldStrength(d, uint16(t.Owner), f.data), 0xffff))
+	t.Shields = uint16(f.g.DesignShieldStrength(d, uint16(t.Owner)))
 	return dampener
 }
 
@@ -327,7 +218,7 @@ func (f *fight) startSquare(player uint16) uint8 {
 		place -= sides
 		sides++
 	}
-	square := f.data.Rules.BattleStartSquares[sides][place]
+	square := f.g.Data.Rules.BattleStartSquares[sides][place]
 	return square.Y<<4 | square.X
 }
 
@@ -383,8 +274,8 @@ func (f *fight) createTokens() {
 }
 
 func (f *fight) setInitiative(t *engine.BattleToken) {
-	initiative, accuracy := designInitiative(f.design(t), f.data)
-	t.Initiative, t.ComputerAccuracy = initiative, uint8(accuracy)
+	initiative, accuracy := f.g.DesignInitiative(f.design(t))
+	t.Initiative, t.ComputerAccuracy = uint8(initiative), uint8(accuracy)
 }
 
 // starbaseToken: a starbase shoots at everything and stays where it is. It counts as armed even without weapons.

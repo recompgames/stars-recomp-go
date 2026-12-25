@@ -43,29 +43,19 @@ func NewBattle(head engine.BattleRecord, tokens []engine.BattleToken, steps []Ba
 // Decode takes a recording apart.
 func (b Battle) Decode() (head engine.BattleRecord, tokens []engine.BattleToken, steps []BattleSteps, err error) {
 	c := cursor{b: b}
-	if err = readStruct(c.take(battleHeadSize), &head, "a battle"); err != nil {
-		return
-	}
+	c.read(&head)
 	if int(head.Size) != len(b) || battleHeadSize+battleTokenSize*int(head.TokenCount) > len(b) {
 		err = fmt.Errorf("files: a battle of %d bytes with %d", head.Size, len(b))
 		return
 	}
 	tokens = make([]engine.BattleToken, head.TokenCount)
-	if err = readStruct(c.take(battleTokenSize*len(tokens)), tokens, "the stacks of a battle"); err != nil {
-		return
-	}
+	c.read(tokens)
 	for len(c.b) > 0 && err == nil {
 		var s BattleSteps
-		if err = readStruct(c.take(battleStepSize), &s.BattleStep, "a step of a battle"); err != nil {
-			return
-		}
-		if size := battleHitSize * int(s.HitCount); size > len(c.b) {
-			err = errors.New("files: a step of a battle is cut off")
-		} else {
-			s.Hits = make([]engine.BattleHit, s.HitCount)
-			err = readStruct(c.take(size), s.Hits, "the hits in a battle")
-			steps = append(steps, s)
-		}
+		c.read(&s.BattleStep)
+		s.Hits = make([]engine.BattleHit, s.HitCount)
+		c.read(s.Hits)
+		steps = append(steps, s)
 		if c.bad {
 			err = errors.New("files: a battle is cut off")
 		}

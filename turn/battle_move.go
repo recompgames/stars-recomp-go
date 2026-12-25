@@ -65,7 +65,7 @@ func (f *fight) estimateDamage(t, target *engine.BattleToken, distance int16, an
 		if !isWeapon(slot) {
 			continue
 		}
-		weapon := engine.PartRecord(f.data, slot.Category, slot.Item)
+		weapon := f.g.Part(slot.Category, slot.Item)
 		reach := weaponRange(t, weapon)
 		if reach < distance && !anyDistance {
 			continue
@@ -132,7 +132,7 @@ func (f *fight) rangeAgainstHulls(t *engine.BattleToken) int16 {
 	d := f.design(t)
 	for _, slot := range d.Slots[:d.SlotCount] {
 		if slot.Category == engine.PartsBeams && slot.Count != 0 {
-			if weapon := engine.PartRecord(f.data, slot.Category, slot.Item); weapon.Kind&beamOnlyShields == 0 {
+			if weapon := f.g.Part(slot.Category, slot.Item); weapon.Kind&beamOnlyShields == 0 {
 				longest = max(longest, weapon.Value)
 			}
 		}

@@ -5,7 +5,6 @@ import (
 
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
-	"github.com/recompgames/stars-recomp-go/gamedata"
 )
 
 const (
@@ -139,7 +138,7 @@ func (f *fight) hitShips(t *engine.BattleToken, hit *engine.BattleHit, b *blow) 
 func (b *blow) throughShips(ships int16, before uint16, strength int32, losses *uint16) (left, part int16, percent uint16) {
 	damaged, oldPoints := int16(0), int32(0)
 	if before>>engine.FleetDamageShift != 0 {
-		damaged = max(int16(percentOf(int32(ships), int32(before&percentMask))), 0)
+		damaged = int16(percentOf(int32(ships), int32(before&percentMask)))
 		if damaged == 0 {
 			damaged = 1
 		}
@@ -180,7 +179,7 @@ func (b *blow) throughShips(ships int16, before uint16, strength int32, losses *
 // loseShips takes destroyed ships of a token out of their fleet, with their share of the cargo, which becomes salvage.
 func (f *fight) loseShips(t *engine.BattleToken, fleet *engine.Fleet, count uint16) {
 	slot := t.DesignSlot
-	f.loot.addDesign(f.design(t), f.data)
+	f.loot.addDesign(f.g, f.design(t))
 	rest, lost := *fleet, engine.Fleet{}
 	lost.ShipCount[slot] = count
 	t.ShipCount = fleet.ShipCount[slot] - count
@@ -197,10 +196,10 @@ func (f *fight) loseShips(t *engine.BattleToken, fleet *engine.Fleet, count uint
 	if !gone {
 		lost.Flags |= engine.FleetEmpty
 		lost.Version = engine.CurrentRecordVersion
-		f.g.ShareOutDamageAndCargo(&rest, &lost, f.data)
+		f.g.ShareOutDamageAndCargo(&rest, &lost)
 	}
 	lost.X, lost.Y, lost.PlanetID = rest.X, rest.Y, rest.PlanetID
-	salvageLostShips(f.g, f.data, &lost, &f.salvage)
+	salvageLostShips(f.g, &lost, &f.salvage)
 	if !gone {
 		*fleet = rest
 	}
@@ -208,7 +207,7 @@ func (f *fight) loseShips(t *engine.BattleToken, fleet *engine.Fleet, count uint
 
 // salvageLostShips: a third of the minerals of destroyed ships, and their cargo, falls on the planet below or
 // becomes salvage. A planet gets half of it, with a starbase four fifths; in space a quarter is lost.
-func salvageLostShips(g *engine.Game, data *gamedata.Data, lost *engine.Fleet, heap **engine.MapObject) {
+func salvageLostShips(g *engine.Game, lost *engine.Fleet, heap **engine.MapObject) {
 	reprice := g.Players[lost.Owner].HasTrait(engine.LesserBleedingEdge)
 	var minerals [engine.Minerals]int32
 	for slot := range lost.ShipCount {
@@ -218,7 +217,7 @@ func salvageLostShips(g *engine.Game, data *gamedata.Data, lost *engine.Fleet, h
 		}
 		design := g.ShipDesigns[lost.Owner][slot]
 		if reprice { // without the double price of new parts
-			plainDesignPrice(g, data, &design, lost.Owner)
+			g.PlainDesignStats(&design, lost.Owner)
 		}
 		for kind := range minerals {
 			minerals[kind] += ships * int32(design.Minerals[kind]) / 3

@@ -12,6 +12,7 @@ func ReadHost(data []byte, universe *engine.Game, t *Tables) (*engine.Game, *Fil
 	if err := l.openGameFile(data, KindHost); err != nil {
 		return nil, nil, err
 	}
+	l.takeTag(l.x.Header, l.x.Header.Turn)
 	l.begin(l.x.Header, l.x.Header.Turn)
 	l.x.GameOver = l.x.Header.Flags&FlagGameOver != 0
 	if err := l.readYear(); err != nil {

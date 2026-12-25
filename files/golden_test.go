@@ -134,6 +134,7 @@ func again(kind string, data []byte, universe *engine.Game, tables *Tables) ([]b
 }
 
 func TestGoldenRoundTrip(t *testing.T) {
+	t.Parallel()
 	tables, failed := gameTables(t), 0
 	goldenFiles(t, tables, func(name, kind string, data []byte, universe *engine.Game) {
 		if kind == "x" || kind == "r" || failed > 5 {
@@ -169,6 +170,7 @@ func TestGoldenRoundTrip(t *testing.T) {
 }
 
 func TestGoldenFullyRead(t *testing.T) {
+	t.Parallel()
 	// The readers refuse a block with bytes left over, so reading is the test.
 	tables := gameTables(t)
 	blocks := map[uint8]int{}
@@ -196,6 +198,7 @@ func TestGoldenFullyRead(t *testing.T) {
 }
 
 func TestGoldenPlayersView(t *testing.T) {
+	t.Parallel()
 	// A turn file on top of the history file of the same folder, as a player's program loads them.
 	tables := gameTables(t)
 	root := goldenRoot(t)
@@ -227,6 +230,7 @@ func TestGoldenPlayersView(t *testing.T) {
 }
 
 func TestGoldenOrders(t *testing.T) {
+	t.Parallel()
 	tables, failed, files := gameTables(t), 0, 0
 	kinds := map[uint8]int{}
 	goldenFiles(t, tables, func(name, kind string, data []byte, universe *engine.Game) {
@@ -276,6 +280,7 @@ func TestGoldenOrders(t *testing.T) {
 }
 
 func TestGoldenRaceFiles(t *testing.T) {
+	t.Parallel()
 	tables, files := gameTables(t), 0
 	goldenFiles(t, tables, func(name, kind string, data []byte, universe *engine.Game) {
 		if kind != "r" {
@@ -294,6 +299,7 @@ func TestGoldenRaceFiles(t *testing.T) {
 }
 
 func TestGoldenValues(t *testing.T) {
+	t.Parallel()
 	tables := gameTables(t)
 	want := map[string][2]uint32{filepath.Join("turn_1", "GOLD.HST"): {1083, 1150}, filepath.Join("turn_2", "GOLD.HST"): {1234, 1322}}
 	goldenFiles(t, tables, func(name, kind string, data []byte, universe *engine.Game) {
@@ -320,6 +326,7 @@ func TestGoldenValues(t *testing.T) {
 // TestGoldenHistoryWritten makes the history file of a year from that of the
 // year before and the turn file, and compares it with the one of the original.
 func TestGoldenHistoryWritten(t *testing.T) {
+	t.Parallel()
 	tables, root, same := gameTables(t), goldenRoot(t), 0
 	for _, game := range []string{"ai_all", "crowded", "trait_he"} {
 		read := func(year int, kind string, player int) []byte {

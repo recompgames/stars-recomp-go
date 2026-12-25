@@ -94,9 +94,6 @@ func (l *loader) open(data []byte, kind Kind) error {
 	if err = l.next(); err != nil {
 		return err
 	}
-	if l.b.Type != blkFileHeader {
-		return errNoHeader
-	}
 	h := l.r.Header()
 	if m := checkVersion(h); m != NoMessage {
 		return fmt.Errorf("files: the version %d of the file is not supported (message %d)", h.Version, m)
@@ -142,11 +139,17 @@ func (l *loader) openGameFile(data []byte, kind Kind) error {
 	return nil
 }
 
-// begin takes turn and tag of a year.
+// takeTag takes the tag of the turn from the first header of a file (take_game_flags). In the first turn that
+// of the universe file stays.
+func (l *loader) takeTag(h Header, turn uint16) {
+	if turn != 0 || h.Flags&FlagHasYears != 0 {
+		l.g.Header.Flags81 = l.g.Header.Flags81&^14 | h.Tag()<<1
+	}
+}
+
 func (l *loader) begin(h Header, turn uint16) {
 	l.x.Header, l.turn = h, turn
 	l.g.Header.Turn = turn
-	l.g.Header.Flags81 = l.g.Header.Flags81&^14 | h.Tag()<<1
 }
 
 // readYear reads one year: all blocks from the one behind the header to the end block.

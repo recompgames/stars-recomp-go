@@ -1,11 +1,5 @@
 package engine
 
-import (
-	"math/bits"
-
-	"github.com/recompgames/stars-recomp-go/gamedata"
-)
-
 // Items that hold cargo or fuel.
 const (
 	itemCargoPod            = 2 // mechanical, up to itemSuperFuelTank
@@ -15,20 +9,6 @@ const (
 	itemSuperFuelTank       = 6
 	itemAntimatterGenerator = 16 // electrical
 )
-
-// PartRecord is the record of a part in the program's tables; category is one Parts... bit. The caller
-// asks only for parts that exist.
-func PartRecord(data *gamedata.Data, category uint16, item uint8) *gamedata.Part {
-	return &data.Parts[bits.TrailingZeros16(category)][item]
-}
-
-// HullRecord is the record of a ship hull or, from FirstStarbaseHull on, of a starbase hull.
-func HullRecord(data *gamedata.Data, hull uint16) *gamedata.Hull {
-	if hull < FirstStarbaseHull {
-		return &data.Hulls.Ships[hull]
-	}
-	return &data.Hulls.Starbases[hull-FirstStarbaseHull]
-}
 
 func mechanicalSum(d *ShipDesign, total uint16, holds map[uint8]uint16) uint16 {
 	for _, slot := range d.Slots[:d.SlotCount] {
@@ -40,13 +20,13 @@ func mechanicalSum(d *ShipDesign, total uint16, holds map[uint8]uint16) uint16 {
 }
 
 // DesignCargo is the cargo in kT that one ship of the design holds.
-func DesignCargo(d *ShipDesign, data *gamedata.Data) uint16 {
-	return mechanicalSum(d, HullRecord(data, d.Hull).Hold, map[uint8]uint16{itemCargoPod: 50, itemSuperCargoPod: 100, itemMultiCargoPod: 250})
+func (g *Game) DesignCargo(d *ShipDesign) uint16 {
+	return mechanicalSum(d, g.Hull(d.Hull).Hold, map[uint8]uint16{itemCargoPod: 50, itemSuperCargoPod: 100, itemMultiCargoPod: 250})
 }
 
 // DesignFuel is the fuel in mg that one ship of the design holds.
-func DesignFuel(d *ShipDesign, data *gamedata.Data) uint16 {
-	total := mechanicalSum(d, HullRecord(data, d.Hull).Fuel, map[uint8]uint16{itemFuelTank: 250, itemSuperFuelTank: 500})
+func (g *Game) DesignFuel(d *ShipDesign) uint16 {
+	total := mechanicalSum(d, g.Hull(d.Hull).Fuel, map[uint8]uint16{itemFuelTank: 250, itemSuperFuelTank: 500})
 	for _, slot := range d.Slots[:d.SlotCount] {
 		if slot.Category == PartsElectrical && slot.Item == itemAntimatterGenerator {
 			total += 200 * uint16(slot.Count)
@@ -55,14 +35,14 @@ func DesignFuel(d *ShipDesign, data *gamedata.Data) uint16 {
 	return total
 }
 
-func (g *Game) fleetHolds(f *Fleet, data *gamedata.Data, each func(*ShipDesign, *gamedata.Data) uint16) int32 {
+func (g *Game) fleetHolds(f *Fleet, each func(*ShipDesign) uint16) int32 {
 	if f.Version != CurrentRecordVersion {
 		return 32000
 	}
 	total := int32(0)
 	for slot := range f.ShipCount {
 		if f.ShipCount[slot] != 0 {
-			total += int32(int16(each(&g.ShipDesigns[f.Owner][slot], data))) * int32(f.Ships(slot))
+			total += int32(int16(each(&g.ShipDesigns[f.Owner][slot]))) * int32(f.Ships(slot))
 		}
 	}
 	return total
@@ -70,11 +50,11 @@ func (g *Game) fleetHolds(f *Fleet, data *gamedata.Data, each func(*ShipDesign, 
 
 // FleetCargoCapacity and FleetFuelCapacity are what all ships of a fleet hold, 32000 for a fleet that is not
 // fully known.
-func (g *Game) FleetCargoCapacity(f *Fleet, data *gamedata.Data) int32 {
-	return g.fleetHolds(f, data, DesignCargo)
+func (g *Game) FleetCargoCapacity(f *Fleet) int32 {
+	return g.fleetHolds(f, g.DesignCargo)
 }
-func (g *Game) FleetFuelCapacity(f *Fleet, data *gamedata.Data) int32 {
-	return g.fleetHolds(f, data, DesignFuel)
+func (g *Game) FleetFuelCapacity(f *Fleet) int32 {
+	return g.fleetHolds(f, g.DesignFuel)
 }
 
 func damagedShips(f *Fleet, slot int) int32 {
@@ -136,7 +116,7 @@ func (f *Fleet) amount(kind int) *uint32 {
 // ShareOutDamageAndCargo gives each of two fleet records its part of the damage, the fuel and the cargo after
 // ships were moved between them. The number of ships that moved comes from the fleets of the table with the
 // same ids; a record marked FleetEmpty is a new fleet, which had none. No damage moves to a new fleet.
-func (g *Game) ShareOutDamageAndCargo(first, second *Fleet, data *gamedata.Data) {
+func (g *Game) ShareOutDamageAndCargo(first, second *Fleet) {
 	type held struct{ before, moved int32 }
 	records := [2]*Fleet{first, second}
 	var old [2]Fleet
@@ -155,7 +135,7 @@ func (g *Game) ShareOutDamageAndCargo(first, second *Fleet, data *gamedata.Data)
 			continue
 		}
 		design := &g.ShipDesigns[owner][slot]
-		fuelEach, cargoEach := int32(int16(DesignFuel(design, data))), int32(int16(DesignCargo(design, data)))
+		fuelEach, cargoEach := int32(int16(g.DesignFuel(design))), int32(int16(g.DesignCargo(design)))
 		var lost [2]int16
 		for k, f := range records {
 			before := old[k].Ships(slot)
@@ -221,3 +201,6 @@ func (f *Fleet) shareCargo(movedRoom, room int32, changes *[5]int32) {
 		}
 	}
 }
+
+// LootPart is the part, or the hull, that a bit of Player.SpecialParts stands for.
+func LootPart(bit int) DesignSlot { return lootParts[bit] }

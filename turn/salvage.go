@@ -10,6 +10,11 @@ import (
 // when it is full the rest goes to another one. Nothing happens at the place of a planet. When all amounts are
 // 0, less than 10 kT of each are left there. Without room for another heap the rest is lost and *heap stays.
 func addSalvage(g *engine.Game, heap **engine.MapObject, minerals [engine.Minerals]int32, owner, x, y uint16) {
+	useUpAsSalvage(g, heap, &minerals, owner, x, y)
+}
+
+// useUpAsSalvage is addSalvage for amounts that the caller goes on with: what is left there was not used.
+func useUpAsSalvage(g *engine.Game, heap **engine.MapObject, minerals *[engine.Minerals]int32, owner, x, y uint16) {
 	const (
 		full, unit = 3000, 10
 		noTarget   = engine.TargetPlanetMask

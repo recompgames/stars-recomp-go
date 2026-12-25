@@ -114,6 +114,7 @@ const (
 	PlayerAIKindShift    = 5
 
 	PlayerTurnOut     = 1 // out of the game
+	PlayerTurnKept    = 7 // the bits that are in the game file; the others are for one turn
 	PlayerTurnLearned = 8 // got something from a wreck this turn
 
 	PlayerFleetCountMask     = 0x0fff

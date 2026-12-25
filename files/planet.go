@@ -50,6 +50,7 @@ func (c *cursor) take(n int) []byte {
 	c.b = c.b[n:]
 	return b
 }
+func (c *cursor) read(v any)  { binary.Decode(c.take(binary.Size(v)), le, v) } // v has a fixed size
 func (c *cursor) u8() uint8   { return c.take(1)[0] }
 func (c *cursor) u16() uint16 { return binary.LittleEndian.Uint16(c.take(2)) }
 func (c *cursor) u32() uint32 { return binary.LittleEndian.Uint32(c.take(4)) }
@@ -109,9 +110,6 @@ func (l *loader) planetID(b Block) (uint16, error) {
 
 // readPlanet brings p up to date from its record. known: p holds what was known before.
 func (l *loader) readPlanet(b Block, p *engine.Planet, fromHistory, known bool) error {
-	if _, err := l.planetID(b); err != nil {
-		return err
-	}
 	c := cursor{b: b.Data}
 	head, contents := c.u16(), c.u16()
 	level := uint8(contents & planetFileLevel)

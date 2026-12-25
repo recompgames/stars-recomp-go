@@ -25,6 +25,7 @@ type Game struct {
 	MapObjects      []*MapObject
 	Scores          []ScoreRecord // by player; empty when there are none
 	Random          Random
+	TutorialRuns    bool // the program shows the tutorial, which bends a few rules; GameTutorial only tells that the game is its game
 
 	Landings         []Landing // these two live for one turn
 	ForeignTransfers []ForeignTransfer

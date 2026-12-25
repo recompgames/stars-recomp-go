@@ -7,12 +7,7 @@ import (
 
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
-	"github.com/recompgames/stars-recomp-go/gamedata"
 )
-
-// messageSink takes a message for a player: its id, its subject and its values. Values behind the ones that
-// the message has may be there; they are 0.
-type messageSink func(player, id, subject uint16, values ...uint16)
 
 const (
 	mostTokens     = 255
@@ -33,7 +28,6 @@ func playerBit(player uint16) playerSet { return 1 << (player & 31) }
 // battles is what the battles of a year share.
 type battles struct {
 	g    *engine.Game
-	data *gamedata.Data
 	send messageSink
 
 	nextID     uint16
@@ -45,10 +39,10 @@ type battles struct {
 
 // fightAllBattles fights a battle at every place where fleets or a starbase want one, then the fleets bomb
 // the planets. The recordings have ids from firstID on.
-func fightAllBattles(g *engine.Game, data *gamedata.Data, firstID uint16, send messageSink) []files.Battle {
-	b := &battles{g: g, data: data, send: send, nextID: firstID}
+func fightAllBattles(g *engine.Game, firstID uint16, send messageSink) []files.Battle {
+	b := &battles{g: g, send: send, nextID: firstID}
 	b.fightAll()
-	bombPlanets(g, data, send)
+	bombPlanets(g, send)
 	return b.recordings
 }
 
@@ -157,7 +151,7 @@ func (b *battles) addEnemies(s *battleSides, player, who, notedFor uint16) {
 	case notedFor == onlookersWord:
 		set = &s.onlookers
 	default:
-		return // it writes to other words of the stack, which nobody reads as players
+		return // the original writes over the locals of its callers here, and hangs or goes astray
 	}
 	if who == attackEveryone {
 		*set = ^playerBit(player)
@@ -464,7 +458,7 @@ func (f *fight) beginRound() bool {
 		players |= playerBit(uint16(t.Owner))
 		t.Speed &= 15
 		if f.round != 0 && t.Shields != 0 && f.g.Players[t.Owner].HasTrait(engine.LesserRegeneratingShields) {
-			full := int32(f.g.DesignShieldStrength(f.design(t), uint16(t.Owner), f.data))
+			full := int32(f.g.DesignShieldStrength(f.design(t), uint16(t.Owner)))
 			t.Shields = uint16(min(full/10+int32(t.Shields), full))
 		}
 	}

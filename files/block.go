@@ -165,10 +165,8 @@ func ReadAll(data []byte, seeds Seeds) ([]Block, Header, error) {
 	if err != nil {
 		return nil, Header{}, err
 	}
-	if b, err := r.Next(); err != nil {
+	if _, err := r.Next(); err != nil { // the first block is a header, or it is an error
 		return nil, Header{}, err
-	} else if b.Type != blkFileHeader {
-		return nil, Header{}, errNoHeader
 	}
 	header := r.Header()
 	if header.Kind() == KindUniverse {

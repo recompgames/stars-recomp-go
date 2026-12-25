@@ -55,7 +55,7 @@ mobile/     the Android binding for ebitenmobile, plus the small Android host pr
 
 Rules for the layout:
 
-- Only `ui` and `cmd/stars` import Ebitengine. Dependencies go one way: `engine` ← `gamedata` ← `files` ← `turn` ← `newgame` ← `ai` ← `host` ← `client`, `netplay` ← `ui`.
+- Only `ui` and `cmd/stars` import Ebitengine. Dependencies go one way: `gamedata` ← `engine` ← `files` ← `turn` ← `newgame` ← `ai` ← `host` ← `client`, `netplay` ← `ui`.
 - One state value holds what the original keeps in globals, the random generator included. No package-level state.
 - The turn uses no clock, no files and no windows.
 - The interface changes the game only by writing orders, as the original's client does.

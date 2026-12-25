@@ -1,0 +1,18 @@
+{
+  "name": "stars-net",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Joins one Hyperswarm topic and relays the bytes of its connections over stdin and stdout.",
+  "license": "MIT",
+  "main": "index.js",
+  "dependencies": {
+    "bare-pipe": "4.4.0",
+    "hyperswarm": "4.17.2"
+  },
+  "scripts": {
+    "pack": "node pack.mjs"
+  },
+  "devDependencies": {
+    "bare-pack": "3.4.0"
+  }
+}

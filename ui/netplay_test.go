@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -233,6 +234,11 @@ func arrives(t *testing.T, a, h *App, want netplay.State) {
 func makeYear(t *testing.T, h *App) {
 	t.Helper()
 	before, _ := stateOf(h, 0)
+	until(t, h, "the button", func() bool { // the window learns a little later that the last turn is made
+		return slices.ContainsFunc(ofType[*widget.Button](t, h), func(b *widget.Button) bool {
+			return b.Text == "Generate Now" && !b.Hidden && !b.Disabled
+		})
+	})
 	push(t, h, "Generate Now")
 	says(t, h, "Make the next turn now", "Yes")
 	until(t, h, "the turn", func() bool { y, _ := stateOf(h, 0); return y == before+1 })
@@ -738,7 +744,7 @@ func TestBadFilesOfHost(t *testing.T) {
 	a, _ := newProgram(t)
 	folder := t.TempDir()
 	twoPeople(t, a, folder, "abc")
-	game := netplay.HostGame(mustOpenHost(t, a, folder, "Three"))
+	game := func() netplay.Game { return netplay.HostGame(mustOpenHost(t, a, folder, "Three")) } // one for each server: they all run until the end
 	hash := engine.PasswordHash([]byte("abc"))
 	trouble := func() ([]byte, error) { return nil, errors.New("no file") }
 	garbage := func() ([]byte, error) { return []byte("this is no file of a game"), nil }
@@ -751,7 +757,7 @@ func TestBadFilesOfHost(t *testing.T) {
 		"no turn":          {oddGame{turn: trouble}, nil},
 		"another turn":     {oddGame{turn: garbage}, errBadFile},
 	} {
-		c.game.Game = game
+		c.game.Game = game()
 		_, n := serve(t, a, c.game)
 		n.hash.Store(hash)
 		n.newHash.Store(hash)
@@ -761,7 +767,7 @@ func TestBadFilesOfHost(t *testing.T) {
 	}
 
 	// the new password counts when the old one is refused
-	_, n := serve(t, a, game)
+	_, n := serve(t, a, game())
 	n.newHash.Store(hash)
 	if err := n.ask(true, n.fetchAll); err != nil || !n.loggedIn {
 		t.Fatal("the new password is not tried:", err)
@@ -802,7 +808,7 @@ func TestBadFilesOfHost(t *testing.T) {
 	}
 
 	// a new year whose turn cannot be fetched
-	_, n = serve(t, a, oddGame{Game: game, turn: trouble})
+	_, n = serve(t, a, oddGame{Game: game(), turn: trouble})
 	n.newHash.Store(hash)
 	n.year = -1
 	if err := n.ask(true, n.exchange); err == nil || n.year != -1 || n.told {
@@ -814,8 +820,8 @@ func TestEnterTrouble(t *testing.T) {
 	a, _ := newProgram(t)
 	folder := t.TempDir()
 	twoPeople(t, a, folder)
-	game := netplay.HostGame(mustOpenHost(t, a, folder, "Three"))
-	good, err := game.TurnFile(0)
+	game := func() netplay.Game { return netplay.HostGame(mustOpenHost(t, a, folder, "Three")) } // one for each server: they all run until the end
+	good, err := game().TurnFile(0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -832,7 +838,7 @@ func TestEnterTrouble(t *testing.T) {
 
 	// the player gives up while the turn is on its way
 	asked, answer := make(chan struct{}), make(chan struct{})
-	_, n := serve(t, a, oddGame{Game: game, turn: func() ([]byte, error) { close(asked); <-answer; return good, nil }})
+	_, n := serve(t, a, oddGame{Game: game(), turn: func() ([]byte, error) { close(asked); <-answer; return good, nil }})
 	races(n).OnOpen(0)
 	<-asked
 	top(t, a).OnEscape()
@@ -843,7 +849,7 @@ func TestEnterTrouble(t *testing.T) {
 	}
 
 	// a turn that has the right head but is cut off
-	_, n = serve(t, a, oddGame{Game: game, turn: func() ([]byte, error) { return good[:len(good)/2], nil }})
+	_, n = serve(t, a, oddGame{Game: game(), turn: func() ([]byte, error) { return good[:len(good)/2], nil }})
 	races(n)
 	push(t, a, "Play")
 	until(t, a, "the turn", idle(a))
@@ -853,7 +859,7 @@ func TestEnterTrouble(t *testing.T) {
 	}
 
 	// the host has hung up while the player was thinking
-	_, n = serve(t, a, game)
+	_, n = serve(t, a, game())
 	list := races(n)
 	n.client.Close()
 	list.OnOpen(0)

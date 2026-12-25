@@ -5,7 +5,8 @@ written in Go with [Ebitengine](https://ebitengine.org/). The goal is the same g
 on Windows, Linux, macOS, Android phones and Android TV, so that nobody needs an emulator to play or
 to host.
 
-**Status: before the first release.** The game can be played on the desktop, in the network and by exchanging files. What was tested, what was
+**Status: version 0.1.0**, the first release, for macOS and Android. Packages for Windows and Linux come later; there the program can be
+built from the source, but nobody has tried it yet. The game can be played on the desktop, in the network and by exchanging files. What was tested, what was
 not, and what is left out is in the [release notes](docs/RELEASE_NOTES.md); how it was built is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What it looks like
@@ -51,12 +52,12 @@ needed once. The command line tool reads the file each time, from `-exe <file>` 
 |--|--|
 | Rules and turn generator | Exact integer and 80-bit floating point arithmetic, the shared random sequence, economy, movement, minefields, packets, battles, invasion, scores |
 | Files | The original's universe, host, turn, orders, history and race files |
-| Computer players | All kinds of the original, giving the same orders |
+| Computer players | All kinds of the original, by the same rules; two kinds sometimes choose differently ([why](docs/RELEASE_NOTES.md#differs-from-the-original)) |
 | `starshost` | A command-line turn generator for play-by-email hosts |
 | The game | Desktop, phone and TV interface |
 | Network play | New: one player hosts and the others join with a game code, peer to peer through the [Pear](https://pears.com/) stack. It moves the same files, so the rules are untouched |
 
-Not in the first release: help, printing.
+Not in the first release: help, printing, sound.
 
 ## How it is proven
 

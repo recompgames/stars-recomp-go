@@ -1,6 +1,7 @@
 package tech.recompgames.starsrecomp
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -117,11 +118,14 @@ class MainActivity : Activity(), Shell {
             @Suppress("DEPRECATION")
             startActivityForResult(ask, if (program) PROGRAM else GAME_FILE)
         } catch (e: ActivityNotFoundException) {
-            sayNoPicker()
+            withoutPicker()
         }
     }
 
-    private fun sayNoPicker() = say(getString(R.string.no_picker, getExternalFilesDir(null)?.absolutePath))
+    /** The files may be in the folder already: then they are taken, and there is nothing to tell. */
+    private fun withoutPicker() {
+        if (!takePushed()) say(getString(R.string.no_picker, getExternalFilesDir(null)?.absolutePath))
+    }
 
     override fun shareFile(name: String) = runOnUiThread {
         val data = Mobile.exportFile(name)
@@ -147,7 +151,7 @@ class MainActivity : Activity(), Shell {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (result == RESULT_OK) data?.data?.let { take(it, request == PROGRAM) }
-        else if (television) sayNoPicker() // it has only a stand-in that shows nothing
+        else if (television) withoutPicker() // it has only a stand-in that shows nothing
     }
 
     private fun receive(intent: Intent) {
@@ -166,7 +170,7 @@ class MainActivity : Activity(), Shell {
             if (program) Mobile.importProgram(data) else Mobile.importGameFile(nameOf(uri), data)
         } catch (e: IOException) {
             getString(R.string.cannot_read, nameOf(uri))
-        } catch (e: SecurityException) {
+        } catch (e: RuntimeException) { // no permission, or whatever else the other app answers
             getString(R.string.cannot_read, nameOf(uri))
         }
         if (wrong.isNotEmpty()) say(wrong)
@@ -183,16 +187,21 @@ class MainActivity : Activity(), Shell {
         }
     }
 
+    /** The name that the other app gives, or the end of the address when it gives none or refuses. */
     private fun nameOf(uri: Uri): String {
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst() && !it.isNull(0)) return it.getString(0)
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) return it.getString(0)
+            }
+        } catch (e: RuntimeException) {
+            // it is only a name
         }
         return uri.lastPathSegment ?: ""
     }
 
     /** Files that were copied into the app's outer folder over a cable, for a television without a file picker. */
-    private fun takePushed() {
-        val files = getExternalFilesDir(null)?.listFiles { f -> f.isFile && f.length() <= MOST } ?: return
+    private fun takePushed(): Boolean {
+        val files = getExternalFilesDir(null)?.listFiles { f -> f.isFile && f.length() <= MOST } ?: return false
         for (file in files.sortedBy { !it.name.endsWith(".exe", true) }) { // the program first
             val wrong = try {
                 val data = file.readBytes()
@@ -203,14 +212,20 @@ class MainActivity : Activity(), Shell {
             if (wrong.isNotEmpty()) say(wrong)
             file.delete()
         }
+        return files.isNotEmpty()
     }
 
-    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    /** Android cuts a toast after two lines: a longer text stays in a window until the player has read it. */
+    private fun say(text: String) {
+        if (text.length <= SHORT || isFinishing) Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+        else AlertDialog.Builder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
+    }
 
     private companion object {
         const val PROGRAM = 1
         const val GAME_FILE = 2
         const val MOST = 16 shl 20
+        const val SHORT = 60 // letters that surely have room in two lines
 
         var net: NetWorklet? = null // for the whole process, as the game is
     }

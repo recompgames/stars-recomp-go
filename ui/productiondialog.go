@@ -207,7 +207,17 @@ func (x *productionDialog) drawPanel(c *widget.Canvas, _ image.Rectangle) {
 	}
 	e := x.edit.Planet.Queue[n]
 	y := x.drawCost(c, x.queue.Rect, e) + line*3/2
-	c.Text(image.Pt(x.queue.Rect.Min.X, y), a.Text(done, e.Percent())+a.Game.ReadyText(x.edit.Planet, n), bold)
+	x.drawDone(c, y, a.Text(done, e.Percent())+a.Game.ReadyText(x.edit.Planet, n))
+}
+
+// drawDone tells when the chosen line will be done. The queue is narrow on a phone: the text gets a second line there.
+func (x *productionDialog) drawDone(c *widget.Canvas, y int, text string) {
+	at := image.Pt(x.queue.Rect.Min.X, y)
+	if x.app.Stack.Compact == nil {
+		c.Text(at, text, bold)
+		return
+	}
+	c.TextBox(image.Rectangle{Min: at, Max: image.Pt(x.queue.Rect.Max.X, y+2*line)}, text, bold)
 }
 
 func (x *productionDialog) drawCost(c *widget.Canvas, list image.Rectangle, e engine.ProdItem) (y int) {

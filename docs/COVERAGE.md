@@ -13,16 +13,16 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | ai | 100 % |
 | host | 100 % |
 | internal/vectors | 100 % |
-| turn | 99.98 % (1 of 5135 not run) |
-| client | 99.98 % (1 of 4441) |
+| turn | 99.98 % (1 of 5271 not run) |
+| client | 99.98 % (1 of 4446) |
 | newgame | 99.8 % (2 of 937) |
 | gamedata | 99.8 % (1 of 405) |
-| netplay | 99.3 % (5 of 693) |
+| netplay | 99.3 % (5 of 704) |
 | cmd/starshost | 98.2 % (2 of 113) |
 | tools/coverage | 99.2 % (1 of 120) |
 | tools/icon | 94.0 % (3 of 50) |
-| tools | 88.6 % (9 of 79) |
-| ui | 99.2 % (72 of 8766) |
+| tools | 89.9 % (9 of 89) |
+| ui | 99.2 % (72 of 8773) |
 | ui/widget | 100 % |
 | mobile | 96.4 % (1 of 28) |
 | ui/font | 80 % (1 of 5) |

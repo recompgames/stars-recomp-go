@@ -56,7 +56,7 @@ func TestFetchFillsFolder(t *testing.T) {
 	archive := npmPackage(t, map[string]string{"package/bin/bare": "program", "package/LICENSE": "licence", "package/index.js": "not wanted"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(archive) }))
 	defer srv.Close()
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "worklet")
 	put := func(name, text string) {
 		t.Helper()
 		if err := write(filepath.Join(dir, name), []byte(text)); err != nil {
@@ -79,6 +79,13 @@ func TestFetchFillsFolder(t *testing.T) {
 	put("stars-net.bundle", "bundle")
 	fails("test-x64", "THIRD_PARTY_LICENSES")
 	put("THIRD_PARTY_LICENSES", "licences")
+	fails("test-x64", "bare.txt")
+	put("../licenses/bare.txt", "Bare 10 has other parts")
+	fails("test-x64", "bare.txt is not for bare 1:")
+	put("../licenses/bare.txt", "Bare 1 has parts")
+	fails("test-x64", "engine.txt")
+	put("../licenses/engine.txt", "engine")
+	put("../licenses/Apache-2.0.txt", "Apache")
 	fails("test-x64", "no native addons for test-x64")
 	put("prebuilds/test-x64/sodium-native.bare", "addon")
 	folder := filepath.Join(dir, "prebuilds", "test-x64", "folder.bare")
@@ -101,7 +108,7 @@ func TestFetchFillsFolder(t *testing.T) {
 		}
 		return err
 	})
-	want := map[string]string{"bare": "program", "LICENSE": "licence", "stars-net.bundle": "bundle", "THIRD_PARTY_LICENSES": "licences",
+	want := map[string]string{"bare": "program", "LICENSE": "licence", "stars-net.bundle": "bundle", "THIRD_PARTY_LICENSES": "licences\nBare 1 has parts\nengine\nApache\n",
 		"node_modules/sodium-native/prebuilds/test-x64/sodium-native.bare": "addon"}
 	if !maps.Equal(got, want) {
 		t.Errorf("the folder has %v, want %v", got, want)

@@ -10,3 +10,6 @@
 *.keystore
 *.p12
 keystore.properties
+
+# made by make android-apk
+/app/src/main/assets/THIRD_PARTY_LICENSES*

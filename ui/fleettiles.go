@@ -157,7 +157,7 @@ func (p *commandPane) waypointTile() *tile {
 		layout: func(r image.Rectangle) {
 			g := a.Game
 			y := r.Min.Y + p.smaller(4, 2)
-			list.Rect = image.Rect(r.Min.X, y, r.Max.X, y+p.smaller(normalRows, smallRows)*list.RowHeight+2)
+			list.Rect = image.Rect(r.Min.X, y, r.Max.X, y+p.smaller(normalRows, smallRows)*line+2)
 			list.Rows = list.Rows[:0]
 			for n := range g.Fleet.Waypoints {
 				list.Rows = append(list.Rows, g.TargetName(&g.Fleet.Waypoints[n]))
@@ -316,7 +316,7 @@ func (p *commandPane) compositionTile() *tile {
 		layout: func(r image.Rectangle) {
 			g := a.Game
 			y := r.Min.Y + p.smaller(4, 2)
-			list.Rect = image.Rect(r.Min.X, y, r.Max.X, y+p.smaller(normalRows, smallRows)*list.RowHeight+2)
+			list.Rect = image.Rect(r.Min.X, y, r.Max.X, y+p.smaller(normalRows, smallRows)*(line+2)+2)
 			list.Rows = make([]string, len(slots()))
 			if of != g.ID {
 				of, list.Index = g.ID, -1

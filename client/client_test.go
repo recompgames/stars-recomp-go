@@ -143,8 +143,13 @@ func play(t *testing.T, c *Client, name string) {
 			t.Fatalf("line %d: %s\n got %s\nwant %s", n+1, command, got, want)
 		}
 	}
-	orders, message, err := files.ReadOrders(read(t, name+".x"), files.Want{
-		GameID: c.Game.Header.GameID, Turn: c.Game.Header.Turn, Player: int(c.Player), Tag: c.tag(),
+	file := read(t, name+".x")
+	h, _, _ := files.CheckFile(file, c.tables.Seeds, files.Want{Kind: files.KindOrders, Player: int(c.Player)})
+	if h.Tag() != c.tag() && c.Extras.Years == 1 { // with several years the original writes the tag of the first one
+		t.Errorf("the tag is %d, not %d", c.tag(), h.Tag())
+	}
+	orders, message, err := files.ReadOrders(file, files.Want{
+		GameID: c.Game.Header.GameID, Turn: c.Game.Header.Turn, Player: int(c.Player), Tag: h.Tag(),
 	}, c.tables)
 	if err != nil || orders == nil {
 		t.Fatal(message, err)

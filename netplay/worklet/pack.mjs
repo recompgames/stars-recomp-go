@@ -77,5 +77,6 @@ for (const dir of [...modules].sort()) {
   if (own.length === 0) console.error(`${p.name}: no licence file in the package`)
   for (const f of own) text += `\n${fs.readFileSync(path.join(here, dir, f), 'utf8').trim()}\n`
 }
+text += fs.readFileSync('EXTRA_LICENSES', 'utf8') // what the packages do not say: the C libraries in the addons
 fs.writeFileSync('THIRD_PARTY_LICENSES', text)
 console.log(`${modules.size} packages, ${hosts.length} systems`)

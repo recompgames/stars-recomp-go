@@ -1,0 +1,150 @@
+Bare Kit 2.5.5 (libbare-kit.so, libc++_shared.so and its Java classes) contains these parts.
+
+The list was read from the library itself, and from the build files of Bare Kit 2.5.5, Bare 1.33.4 and libjs 72de271.
+The texts of V8, BoringSSL and libuv, and that of the Apache License, are further on or above in this file.
+
+========================================================================
+Under the Apache License 2.0
+
+Bare Kit 2.5.5: Copyright 2024 Holepunch Inc
+Bare 1.33.4: Copyright 2022 Holepunch Inc
+libjs 72de271: Copyright 2022 Holepunch Inc
+librlimit 6e4b390: Copyright 2025 Holepunch Inc
+libutf a1ceca8: Copyright 2023 Holepunch Inc
+libnapi b4c5a66: Copyright 2022 Holepunch Inc
+libnapish 8cbfe78: Copyright 2026 Holepunch Inc
+b4a 1.9.0
+bare-addon-resolve 1.10.1
+bare-ansi-escapes 2.2.3
+bare-assert 1.2.0
+bare-buffer 3.7.1
+bare-bundle 1.11.0
+bare-console 6.2.0
+bare-crypto 1.15.3
+bare-events 2.9.2
+bare-format 1.0.2
+bare-fs 4.8.1
+bare-hrtime 2.1.2
+bare-inspect 3.1.10
+bare-ipc 1.1.2
+bare-logger 2.0.4
+bare-mime 1.0.0
+bare-module 7.0.3
+bare-module-lexer 1.6.7
+bare-module-resolve 1.12.5
+bare-module-traverse 2.5.6
+bare-path 3.1.2: Copyright 2023 Holepunch Inc
+bare-pipe 4.3.1
+bare-queue-microtask 1.0.0
+bare-semver 1.1.0
+bare-stream 2.13.4
+bare-structured-clone 2.0.0
+bare-system-logger 1.0.5
+bare-timers 3.2.3
+bare-type 1.1.1
+bare-type-stripper 0.1.7
+bare-unpack 1.1.3
+bare-url 2.5.4
+compact-encoding 3.5.0
+events-universal 1.0.1
+text-decoder 1.2.7
+
+========================================================================
+fast-fifo 1.3.2 (MIT)
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Mathias Buus
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+========================================================================
+promaphore 1.0.0 (MIT)
+
+The MIT License (MIT)
+
+Copyright (c) 2022 Mathias Buus
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+========================================================================
+streamx 2.28.1 (MIT)
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Mathias Buus
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+========================================================================
+teex 1.0.1 (MIT)
+
+The MIT License (MIT)
+
+Copyright (c) 2020 Mathias Buus
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

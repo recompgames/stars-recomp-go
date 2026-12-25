@@ -39,7 +39,7 @@ Skipped: TestF80AgainstProcessor (needs an Intel processor), TestNetworkGameOver
 | 27, 28 | new games | shown again |
 | 29 | starshost | shown again |
 | 38, 39 | network play on a desktop | shown again on one machine; stars-recomp-go-kkk.50 |
-| 40 | network play on Android | not finished when this was written; the Go part was read and tested with a stand-in: stars-recomp-go-kkk.51 |
+| 40 | network play on Android | see the section Android |
 
 ### New games made by the original
 
@@ -325,17 +325,57 @@ No game of the original and no vector reaches these places; there are only unit 
 - A blocked network client gets the bare text "EOF". Whether the screen explains it was not looked at; noted in stars-recomp-go-kkk.50.
 - `RelationsOrder` accepts values that do not exist, such as 255. No effect was seen.
 
+## Re-check
+
+Second round, 25 December 2026, on commit c536f42 plus the uncommitted changes in the working tree (issue .86). The Android code was reviewed last, see the section Android.
+
+| id | state | what was checked |
+|---|---|---|
+| stars-recomp-go-kkk.47 | fixed | The changed line of `files/loader.go` is the one that made all four new games equal in the first round. TestHostForgetsDesignsOfPlayerOut passes. |
+| stars-recomp-go-kkk.48 | fixed | See the next list. |
+| stars-recomp-go-kkk.49 | document corrected | docs/GOLDEN_GAMES.md now says for which games the rules hold, with a table. The rules themselves were not changed, as the issue allows. |
+| stars-recomp-go-kkk.50 | fixed | Read: the host now sends its hello before it looks at the version. The netplay tests pass. |
+| stars-recomp-go-kkk.52 | fixed | All 39 changes that survived in the first round were made again, one at a time: 33 are caught now. The other six (files/open.go:41, turn/packets.go:115 and :305, turn/movement.go:235, turn/orders.go:560, ai/fleets.go:229) still survive; the issue gives for each a reason why it cannot be noticed, two of them only from reading the code. Eight new changes in the code for .47, .48 and .86 and in the size limit of an orders file are all caught. |
+| stars-recomp-go-kkk.62, .63 | no defect found | `ui/netplay_join.go` was read; TestJoinAfterMissedYear, TestMissedYearsInMemory and TestOrdersSentAfterRejoin pass. The hand test with two running programs was done by the implementer and has passed; it was not repeated here. |
+| stars-recomp-go-kkk.86 | no defect found | `client.Open` takes the tag of the last year when the turn file has several, and tries the tag of the first year only when the orders do not have the last one. The host's check is unchanged. The tests in `client/missedyears_test.go` pass. |
+
+`STARS_GOLDEN_GAMES=1 go test` passes for turn, ai, host, client, netplay, files, engine and newgame.
+
+A changed client against a host with StrictOrders, with the golden games `ai_all` (year 50) and `trait_it` (year 25). Refused with a warning and without effect: merging fleets far apart, a list with a fleet that does not exist, moving ships to a far fleet, a merge task at a far fleet, taking cargo from a far planet, landing on a far enemy planet, 40 armor on a Scout, a jump from a stargate where the fleet is not, detonating without Space Demolition, a ship too heavy for the dock.
+
+Two gaps were followed and are no defects:
+
+- `checkFirstWaypoint` lets the first waypoint keep its target, even a fleet that has left. With such a state planted in the host file a merge over 400 light years works. Orders alone did not lead there in two tries over two years (at a planet and in deep space): `updateOrders` aims every first waypoint that names a fleet at the place itself at the end of each year.
+- A light design can be put into production and then be changed to one that is too heavy for the dock (246 at a dock of 200 was built). The normal client allows the same as long as no work has begun (`Client.CanEditDesign`), so a changed client gains nothing.
+
+## Android
+
+Read in full: `netplay/pear_worklet.go` (the former `pear_android.go`), `netplay/pear.go`, `netplay/worklet/index.js`, `mobile/*.go`, the three Kotlin files and the manifest; from `ui` the draft, the import of files and the keys from the activity. The licence texts, the Makefile and the Gradle files were left out. No emulator and no device was used for this review, so what is said about the Kotlin code is from reading only; there are no tests for it.
+
+| question | result |
+|---|---|
+| an old session disturbs a new one (stars-recomp-go-kkk.51) | Fixed. Every start has a number, and news and writes with an old number are dropped. In Kotlin all work on the worklet is on one thread, and late answers are compared with the present connection. |
+| lost orders (stars-recomp-go-kkk.61) | No defect found. `onPause` writes the orders to a draft beside the turn, in one step and under the lock of the game loop; the submitted orders are not touched. A draft of another year is refused. |
+| damaged imports (stars-recomp-go-kkk.84) | Fixed. The bytes are copied before Kotlin gets them back. |
+| pause, resume, rotation | No defect found by reading. The worklet sleeps after 5 seconds in the background and is woken at the return; a rotation does not make a new activity. |
+| a file that the app may not read | Fixed (stars-recomp-go-kkk.90). On the phone emulator the app ended before; now it says that the file cannot be read, and an order that was not saved is still there. |
+
+`go test -race` passes for mobile and netplay, and for the tests of ui about drafts, imports, the activity and its keys. The test of the worklet passes. Six changes, one at a time, are all caught: the number of the session, the order of closing and stopping, both copies of imported bytes, the draft only for changed games, and the lock of the draft.
+
+Limits seen: `onPause` waits for the game loop, and the next year of a local game is made in that loop. On a slow device with a large game, leaving the app at that moment could make the system report that it does not answer. This was not measured.
+
 ## Issues filed
 
-| id | priority | title |
-|---|---|---|
-| stars-recomp-go-kkk.47 | 1 | Host file keeps the designs of a player who is out of the game; the original drops them |
-| stars-recomp-go-kkk.48 | 1 | Network games: a changed client can move ships and cargo across the map and build impossible designs |
-| stars-recomp-go-kkk.52 | 2 | Deliberate mistakes in the rules, computer players and network code are noticed by no test |
-| stars-recomp-go-kkk.49 | 3 | Computer players of kinds 4 and 5: the rules for unset variables do not hold in longer games |
-| stars-recomp-go-kkk.50 | 3 | Network play: the message about another protocol version never appears when the host sees it first |
-| stars-recomp-go-kkk.51 | 3 | Android internet play: the end of an old worklet can end the next session |
+| id | priority | title | state |
+|---|---|---|---|
+| stars-recomp-go-kkk.47 | 1 | Host file keeps the designs of a player who is out of the game; the original drops them | closed |
+| stars-recomp-go-kkk.48 | 1 | Network games: a changed client can move ships and cargo across the map and build impossible designs | closed |
+| stars-recomp-go-kkk.52 | 2 | Deliberate mistakes in the rules, computer players and network code are noticed by no test | closed |
+| stars-recomp-go-kkk.49 | 3 | Computer players of kinds 4 and 5: the rules for unset variables do not hold in longer games | closed |
+| stars-recomp-go-kkk.50 | 3 | Network play: the message about another protocol version never appears when the host sees it first | closed |
+| stars-recomp-go-kkk.51 | 3 | Android internet play: the end of an old worklet can end the next session | closed |
+| stars-recomp-go-kkk.90 | 2 | Android: the app crashes when it is given a file that it may not read | closed |
 
 ## Verdict
 
-**Not ready.** stars-recomp-go-kkk.47 (one line in files/loader.go, tried here with success) and stars-recomp-go-kkk.48 (network games only) block the release. The rest can follow later. Apart from these the rules are in very good shape: 770 new years played by the original showed one mistake.
+**Ready for the release of the desktop programs and the Android app.** stars-recomp-go-kkk.47 and stars-recomp-go-kkk.48, which blocked the release in the first round, and stars-recomp-go-kkk.90 are fixed, and no defect is open from this review. The Android app has not been seen on a real device. What no evidence reaches is listed under "Not proven".

@@ -1090,3 +1090,54 @@ func TestProductionButtonsApart(t *testing.T) {
 		t.Errorf("the dialog of the desktop is %v", got)
 	}
 }
+
+// Turning the phone moves the sheet that is open, and everything in it.
+func TestSheetAfterTurn(t *testing.T) {
+	a, _ := compactApp(t, "ai_all/year_65", layoutPhone)
+	a.arrange(411, 860)
+	m := a.main().compact
+	for name, open := range map[string]func(){"orders": m.commands, "summary": m.summary, "messages": m.messages} {
+		a.arrange(411, 860)
+		open()
+		a.arrange(800, 360)
+		if pane := m.pane.Common().Rect; pane != m.open.Body() {
+			t.Errorf("%s: the pane is at %v, its page at %v", name, pane, m.open.Body())
+		}
+		if p, ok := m.pane.(*messagePane); ok && !(p.text.In(p.Rect) && p.title.In(p.Rect)) {
+			t.Errorf("the text %v and the title %v are not in %v", p.text, p.title, p.Rect)
+		}
+		m.close()
+	}
+}
+
+// The page of a phone gives lists rows for a finger while it draws: a tile must not take its places from them.
+func TestTileListsKeepTheirPlace(t *testing.T) {
+	a, _ := compactApp(t, "ai_all/year_65", layoutPhone)
+	for _, object := range []uint16{engine.ObjectPlanet, engine.ObjectFleet} {
+		atMain(a)
+		a.Game.Show(object, a.order(object)[0])
+		a.main().compact.commands()
+		written(a)
+		lists := 0
+		for _, tile := range a.commandPane.(*commandPane).tiles() {
+			for _, w := range tile.kids {
+				list, ok := w.(*widget.List)
+				if !ok || !tile.open {
+					continue
+				}
+				lists++
+				for _, o := range tile.kids {
+					if o != w && !o.Common().Hidden && o.Common().Rect.Overlaps(list.Rect) {
+						t.Errorf("%v: the list %v covers %T %v", object, list.Rect, o, o.Common().Rect)
+					}
+				}
+				if !list.Rect.In(tile.rect) {
+					t.Errorf("%v: the list %v is not in its tile %v", object, list.Rect, tile.rect)
+				}
+			}
+		}
+		if lists == 0 {
+			t.Error("no list")
+		}
+	}
+}

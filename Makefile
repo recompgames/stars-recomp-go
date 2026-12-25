@@ -47,6 +47,7 @@ desktop-windows: icons
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 $(call GOBUILD,-H=windowsgui) -o $(DIR)/stars.exe ./cmd/stars
 	go run ./tools/fetch_bare.go -host win32-x64 -out $(DIR)/bare
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 sh tools/notices.sh ./cmd/stars > $(DIR)/THIRD_PARTY_LICENSES
+	cat $(DIR)/bare/THIRD_PARTY_LICENSES >> $(DIR)/THIRD_PARTY_LICENSES
 	cp $(PAPERS) $(DIR)
 	cd dist && zip -qr $(notdir $(DIR)).zip $(notdir $(DIR))
 
@@ -59,6 +60,7 @@ desktop-linux: icons
 	CGO_ENABLED=1 $(call GOBUILD) -o $(DIR)/stars ./cmd/stars
 	if [ "$$(go env GOARCH)" = amd64 ]; then go run ./tools/fetch_bare.go -host linux-x64 -out $(DIR)/bare; fi
 	sh tools/notices.sh ./cmd/stars > $(DIR)/THIRD_PARTY_LICENSES
+	if [ -d $(DIR)/bare ]; then cat $(DIR)/bare/THIRD_PARTY_LICENSES >> $(DIR)/THIRD_PARTY_LICENSES; fi
 	cp $(PAPERS) packaging/stars.desktop dist/icons/stars.png $(DIR)
 	tar -C dist -czf $(DIR).tar.gz $(notdir $(DIR))
 
@@ -78,6 +80,7 @@ macos-arm64 macos-amd64: macos-%: icons
 	sed -e 's/@VERSION@/$(VERSION)/' -e 's/@NUMBER@/$(NUMBER)/' packaging/Info.plist > $(IN)/Info.plist
 	cp dist/icons/stars.icns $(IN)/Resources
 	GOOS=darwin GOARCH=$* CGO_ENABLED=1 sh tools/notices.sh ./cmd/stars > $(DIR)/THIRD_PARTY_LICENSES
+	cat $(IN)/Resources/bare/THIRD_PARTY_LICENSES >> $(DIR)/THIRD_PARTY_LICENSES
 	cp $(PAPERS) $(DIR)
 # Without an identity of Apple: the player has to allow the first start.
 	codesign --force --sign - $(DIR)/Stars.app
@@ -105,6 +108,7 @@ $(HOSTS:%=host-%):
 EBITENMOBILE = go run github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.10.7
 ANDROID = mobile/android
 ABIS = arm64-v8a armeabi-v7a x86_64
+NOTICES = $(ANDROID)/app/src/main/assets/THIRD_PARTY_LICENSES
 
 .PHONY: android-aar android-apk
 
@@ -121,6 +125,15 @@ android-apk:
 	$(MAKE) android-aar
 # Gradle leaves a hole in an old package where a library was replaced.
 	rm -f $(ANDROID)/app/build/outputs/apk/debug/*.apk
+# The licence texts go into the packages, and a copy beside them.
+	rm -f $(NOTICES)
+	cd $(ANDROID) && ./gradlew --console=plain libraryLicenses
+	GOOS=android GOARCH=arm64 CGO_ENABLED=1 sh tools/notices.sh ./mobile > $(NOTICES).new
+	printf '\n==== network program ====\n\n' >> $(NOTICES).new
+	cat netplay/worklet/THIRD_PARTY_LICENSES $(ANDROID)/app/build/libraries.txt >> $(NOTICES).new
+	mv $(NOTICES).new $(NOTICES)
 	cd $(ANDROID) && ./gradlew --console=plain $(if $(BARE_KIT_ZIP),-PbareKitZip=$(abspath $(BARE_KIT_ZIP))) assembleDebug
 	mkdir -p dist
-	for abi in $(ABIS); do cp $(ANDROID)/app/build/outputs/apk/debug/app-$$abi-debug.apk $(APK)-$$abi.apk || exit 1; done
+	for abi in $(ABIS); do cp $(ANDROID)/app/build/outputs/apk/debug/app-$$abi-debug.apk $(APK)-$$abi.apk && \
+		unzip -p $(APK)-$$abi.apk assets/THIRD_PARTY_LICENSES | cmp - $(NOTICES) || exit 1; done
+	cp $(NOTICES) $(APK)-THIRD_PARTY_LICENSES

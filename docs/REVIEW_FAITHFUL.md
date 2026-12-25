@@ -138,6 +138,8 @@ entries of the Help menu.
 - .77: Tab stops at every radio button, and the arrow keys move the focus without choosing. Open.
 - .72 (other review): the button Done of the ship designer cannot be reached with the mouse in the smallest window. In work.
 - No beep, because the port has no sound.
+- .86: a player who has missed a year can submit orders again. The original repeats the tag of the first missed year in the orders file, and its
+  host then usually refuses the file. The port uses the tag of the last year, by decision of the owner (client.Open).
 - A history file that is cut off gives text 4 also when it is opened from the file dialog, where the original returns without a word. This is kept on purpose:
   the player learns why nothing opens.
 

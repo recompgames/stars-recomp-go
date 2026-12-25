@@ -7,11 +7,13 @@ Task: stars-recomp-go-kkk.43. The reviewer wrote none of the code and changed no
 
 - Desktop: commit 59ba9b3 with the uncommitted changes of 2026-12-25; the findings about the browser, F, the small window and the research dialog were
   tried again on commit 5eaf171 with uncommitted changes, while other people were still changing `ui`.
+- Re-check of the desktop and the network: commit eae09a1 with the uncommitted changes of 2026-12-25 (after issue .86). See Re-check. The tables below tell what
+  the first review found; a number of an issue there does not mean that it is still open.
 - macOS, arm64, Go 1.25. The program was the real `ui.App` in a real window. Its input came from a script (clicks, drags, wheel, keys, typed
   text) through the interface `ui.Input`, and the pictures were taken from the frames that it drew. So everything behind that interface was tried, and
   the code that reads the mouse, keyboard, fingers and remote control of a device was not.
 - Phone and television: the same program with `App.SetDevice` and the sizes 800x360, 411x860 (phone) and 960x540 (television) in
-  device-independent pixels. No APK was started in this review; the emulator checks are in the notes of tasks 36 and 37.
+  device-independent pixels. In the re-check the APK 0.0.0-dev for arm64-v8a ran on emulators: phone API 35, 1080x2400; television API 36, 1920x1080.
 - All work was done on copies of games. No picture is in the repository.
 
 ## Desktop
@@ -146,10 +148,65 @@ Two programs on one computer over the local network, two people and a computer p
 | Host closes the program | ends without asking; the port is free again |
 | Internet without the network program | told that it is not installed |
 
+## Re-check
+
+By hand, in the running program; the network rows with two programs with separate data folders on one computer.
+
+| Issue | Result |
+|---|---|
+| .62 | passes: after 1 and after 3 missed years the player is told how many years were read, submits, and the host takes the orders; with 3 missed years the next year was made with them. Orders that come too late: the player is told |
+| .63 | passes: submitted while the host was away, asked at Close, ended, started again, joined again: the host has the orders |
+| .65 | passes: the messages name the file |
+| .66 | passes: the missing folder is told and the name is asked again |
+| .67 | passes: F8 opens above the browser, Esc closes the browser |
+| .68 | passes |
+| .69 | passes |
+| .70 | passes: merged with arrows, Space and Enter |
+| .72 | passes: Done can be reached in a window of 520x380 |
+| .73 | only the version in About was looked at again; it is shown |
+| .74 | a cut history is now refused with the name of the file |
+| .76 | passes |
+| .77 | passes |
+| .78 | passes: the viewer opens with Play chosen, Space plays |
+| .79 | in part: the pop-up of a part looks right; it was not measured, and the text for a hull that never takes the part was not seen |
+| .80 | passes: the text stays, OK is grey during the wait |
+| .81 | passes |
+| .82 | passes |
+| .83 | passes |
+| .85 | in part: a file of zeros is refused; the race of the issue was not tried |
+
+No new defect was found on the desktop. After joining again the waiting orders are sent without a word to the player; that is not counted as a defect.
+
+The APK on the emulators, the phone by touch and the television with the keys of the remote control only. On both: program imported, File, New directly after it, tiny
+game, played to 2403.
+
+| Issue | Result |
+|---|---|
+| .61 | passes on both: order given, Home, app ended with `am kill`, started again: the game opens by itself with the order. On the television the mines and factories ordered before that were built |
+| .64 | passes: the five buttons can be read; items added, moved up and accepted with the remote control |
+| .71 | passes: upright, Orders and Messages fit the width of the screen; production is readable in both positions |
+| .75 | passes, with a limit: the fields and their choice fit an upright screen, but the rest of the research dialog is reached only by moving the page sideways |
+| .84 | passes: import, then New at once; dialogs and pictures are whole. The damage depended on chance, so this alone does not prove the cause gone; the tests of the issue do |
+| .87 | passes: Messages turned both ways keeps its text and its place |
+
+New: the message with the folder for the program is cut off on a television (.91; the release notes name the folder), and the completion text of the production
+dialog is cut on an upright phone (.92).
+
+Both were repaired and looked at on the emulators afterwards, by the one who repaired them:
+
+- .91: the folder stands in a window that stays until select or back closes it; a program that is in the folder already is taken without a message.
+- .92: the text has a second line, on the phone in both positions and on the television.
+- .93, found by that check: on a phone the queue of the Production tile covered the buttons Change, Clear and Route. Repaired, and seen for a planet; for the
+  lists of a fleet there is only a test.
+
+Short taps (below 0.1 seconds) were often lost while the emulator drew in software, at about 9 frames a second. With the graphics of the computer it drew 60, and
+20 of 20 taps of 40 and 90 milliseconds arrived. So a very slow device may lose quick taps.
+
 ## Not checked
 
+- Phone and television: network games, the tutorial, importing and sharing game files on the emulators; the packages for other processors
 - A real phone, a real television, a real mobile network, two computers, the connection over the internet
-- The code between the device and `ui.Input`: mouse, keyboard, fingers, remote control, file pickers, dragging the edge of the window, dropping a file
+- On the desktop, the code between the device and `ui.Input`: mouse, keyboard, dragging the edge of the window, dropping a file
 - Windows and Linux
 - A deadline of a network year that runs out; a race file with a password; every key and every pop-up; the rest of the tutorial after 2405
 - `docs/images` holds pictures for the README made by somebody else; they were not a part of this review
@@ -173,7 +230,17 @@ Not confirmed: one run of `go test ./...` failed in `TestLastObjectAfterDetonati
 | .72 | 3 | Designer in the smallest window |
 | .73 | 3 | Texts: version, ampersand, raw errors, help text, code |
 | .74 | 3 | Damaged history file not reported |
+| .91 | 2 | Television: the folder for the program file is cut off in the message |
+| .92 | 3 | Phone, upright: completion text of the production dialog cut |
+| .93 | 1 | Phone: the queue covers the buttons of the Production tile |
+
+All are closed.
 
 ## Verdict
 
-**Not ready.** Blocking: .62 and .63 (orders of network games are lost), .64 (production on a television). Local games on the desktop are ready.
+**Ready.** No defect is open from this review, and none that loses data, gives a wrong result or blocks play is known to this review.
+
+- Desktop (macOS): ready, for local games and games over the local network.
+- Phone and television: ready as far as emulators can show.
+
+This does not cover what is listed under Not checked, above all real devices, Windows and Linux.

@@ -44,9 +44,6 @@ type Files struct {
 	Universe, Turn, History, Orders []byte
 
 	FromProgram bool // the orders are those of TutorialPlay
-	// Network says that the turn is that of a network game. The original keeps the tag of the first year in the file,
-	// and a host that has gone on without the player refuses such orders; there the tag of the last year counts.
-	Network bool
 }
 
 // Open reads a turn and carries out the orders that were saved for it. message is a text to show, or
@@ -64,7 +61,10 @@ func Open(f Files, tables *files.Tables) (c *Client, message int, err error) {
 		return nil, files.MsgDamaged, err
 	}
 	g.Data = tables.Data
-	if f.Network && x.Years > 1 {
+	firstTag := g.Header.Flags81 >> 1 & 7
+	if x.Years > 1 {
+		// Differs from the original on purpose: it keeps the tag of the first year in the file, and then the host
+		// usually refuses the orders of a player who has missed a year.
 		g.Header.Flags81 = g.Header.Flags81&^14 | x.Header.Tag()<<1
 	}
 	c = &Client{Game: g, Extras: x, Player: uint16(x.Header.Player()), Zoom: ZoomDefault, tables: tables, last: noOrder}
@@ -73,10 +73,15 @@ func Open(f Files, tables *files.Tables) (c *Client, message int, err error) {
 	if f.Orders == nil {
 		return c, files.NoMessage, nil
 	}
-	orders, message, err := files.ReadOrders(f.Orders, files.Want{
+	want := files.Want{
 		Kind: files.KindOrders, Player: int(c.Player), GameID: g.Header.GameID, Turn: g.Header.Turn, Tag: c.tag(),
 		Tutorial: g.Header.Options()&engine.GameTutorial != 0, FromProgram: f.FromProgram,
-	}, tables)
+	}
+	orders, message, err := files.ReadOrders(f.Orders, want, tables)
+	if message == files.MsgOtherGame && firstTag != want.Tag { // they may be saved by the original, with its tag
+		want.Tag = firstTag
+		orders, message, err = files.ReadOrders(f.Orders, want, tables)
+	}
 	if err != nil {
 		return nil, files.MsgBadOrders, err
 	}

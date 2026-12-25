@@ -25,6 +25,7 @@ type compactMain struct {
 	app  *App
 	bar  []*widget.Button
 	open *widget.Dialog // the sheet
+	pane pane           // what it shows
 }
 
 func newCompactMain(a *App) *compactMain {
@@ -59,6 +60,9 @@ func (m *compactMain) layout(size image.Point) image.Rectangle {
 		b.Hidden = high == 0
 		b.Rect = image.Rect(size.X*n/len(m.bar), size.Y-high, size.X*(n+1)/len(m.bar), size.Y)
 	}
+	if m.open != nil { // the phone was turned: the sheet has moved, but not the places that the pane keeps
+		m.pane.layout(m.open.Body())
+	}
 	m.refresh()
 	return image.Rect(0, 0, size.X, size.Y-high)
 }
@@ -75,7 +79,7 @@ func (m *compactMain) sheet(title string, p pane, size image.Point) {
 	p.refresh()
 	d.Add(p)
 	d.OnEscape = func() { m.close() }
-	m.open = d
+	m.open, m.pane = d, p
 	m.app.Stack.Push(d)
 }
 

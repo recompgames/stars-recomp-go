@@ -194,7 +194,7 @@ func (p *commandPane) productionTile() *tile {
 		kids:  []widget.Widget{queue, buttons[0], buttons[1], buttons[2]},
 		layout: func(r image.Rectangle) {
 			y := r.Min.Y + 4
-			queue.Rect = image.Rect(r.Min.X, y, r.Max.X, y+p.smaller(normalRows, smallRows)*queue.RowHeight+2)
+			queue.Rect = image.Rect(r.Min.X, y, r.Max.X, y+p.smaller(normalRows, smallRows)*(line+2)+2)
 			queue.Rows = make([]string, len(a.Game.Planet.Queue))
 			if of != a.Game.Planet.ID {
 				of = a.Game.Planet.ID

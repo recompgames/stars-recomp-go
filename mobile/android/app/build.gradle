@@ -1,4 +1,9 @@
+import groovy.xml.XmlSlurper
 import java.security.MessageDigest
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
 
 plugins {
     id "com.android.application"
@@ -84,4 +89,43 @@ dependencies {
     implementation files("libs/stars.aar") // made by "make android-aar"
     implementation "androidx.core:core:1.16.0" // FileProvider, to share files
     implementation files(bareKitJar).builtBy(fetchBareKit)
+}
+
+// Prints the parts of the app that Gradle adds, with their licences, for "make android-apk". A library without a
+// licence that is known here stops the build, and so does another Bare Kit than the one of netplay/licenses/bare-kit.txt.
+tasks.register("libraryLicenses") {
+    def out = layout.buildDirectory.file("libraries.txt")
+    outputs.file(out)
+    outputs.upToDateWhen { false }
+    doLast {
+        def texts = rootProject.file("../../netplay/licenses")
+        def apache = new File(texts, "Apache-2.0.txt").text
+        def bareKit = new File(texts, "bare-kit.txt").text
+        if (!bareKit.startsWith("Bare Kit ${bareKitVersion} ")) {
+            throw new GradleException("netplay/licenses/bare-kit.txt is not for Bare Kit ${bareKitVersion}")
+        }
+        def ids = ["debugRuntimeClasspath", "releaseRuntimeClasspath"].collectMany { name ->
+            configurations.getByName(name).incoming.artifactView { attributes.attribute(Attribute.of("artifactType", String), "android-classes-jar") }.artifacts.artifacts*.id*.componentIdentifier
+        }.findAll { it instanceof ModuleComponentIdentifier }.toSet()
+        def licenses
+        licenses = { group, module, number -> // of a library, or of the parent that its description names
+            def found = dependencies.createArtifactResolutionQuery().forModule(group, module, number)
+                .withArtifacts(MavenModule, MavenPomArtifact).execute().resolvedComponents
+                .collectMany { it.getArtifacts(MavenPomArtifact) }.find { it instanceof ResolvedArtifactResult }
+            if (!found) return []
+            def pom = new XmlSlurper().parse(found.file)
+            def own = pom.licenses.license.name*.text()
+            own || pom.parent.isEmpty() ? own : licenses(pom.parent.groupId.text(), pom.parent.artifactId.text(), pom.parent.version.text())
+        }
+        def names = ids.collect { id ->
+            def found = licenses(id.group, id.module, id.version)
+            if (!found || !found.every { it ==~ /.*Apache.*2\.0.*/ }) throw new GradleException("no licence text for ${id}: ${found}")
+            id.toString()
+        }.sort()
+        if (!names) throw new GradleException("no libraries")
+        def file = out.get().asFile
+        file.parentFile.mkdirs()
+        file.text = "\n==== Java and Kotlin libraries, under the Apache License 2.0 ====\n\n" + names.join("\n") + "\n\n" + apache +
+            "\n==== Bare Kit ${bareKitVersion} ====\n\n" + bareKit + "\n" + new File(texts, "engine.txt").text
+    }
 }

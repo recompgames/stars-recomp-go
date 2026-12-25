@@ -85,7 +85,7 @@ func fetch(worklet, host, out string) error {
 	if files["stars-net.bundle"], err = os.ReadFile(filepath.Join(worklet, "stars-net.bundle")); err != nil {
 		return err
 	}
-	if files["THIRD_PARTY_LICENSES"], err = os.ReadFile(filepath.Join(worklet, "THIRD_PARTY_LICENSES")); err != nil {
+	if files["THIRD_PARTY_LICENSES"], err = licenses(worklet, p.Version); err != nil {
 		return err
 	}
 	addons, err := filepath.Glob(filepath.Join(worklet, "prebuilds", host, "*.bare"))
@@ -106,6 +106,26 @@ func fetch(worklet, host, out string) error {
 	}
 	fmt.Printf("bare %s for %s is in %s\n", p.Version, host, out)
 	return nil
+}
+
+// licenses puts together the texts for the network program and for what is linked into bare.
+func licenses(worklet, version string) ([]byte, error) {
+	texts := filepath.Join(filepath.Dir(worklet), "licenses")
+	var all []byte
+	for _, name := range []string{
+		filepath.Join(worklet, "THIRD_PARTY_LICENSES"),
+		filepath.Join(texts, "bare.txt"), filepath.Join(texts, "engine.txt"), filepath.Join(texts, "Apache-2.0.txt"),
+	} {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			return nil, err
+		}
+		if filepath.Base(name) == "bare.txt" && !bytes.HasPrefix(b, []byte("Bare "+version+" ")) {
+			return nil, fmt.Errorf("%s is not for bare %s: list again what that version contains", name, version)
+		}
+		all = append(append(all, b...), '\n')
+	}
+	return all, nil
 }
 
 func download(url, sum string) ([]byte, error) {

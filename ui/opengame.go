@@ -158,7 +158,7 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 	const cannotOpen = 4
 	next := a.files
 	next.folder, next.base = folder, base
-	f := client.Files{Network: next.net != nil}
+	var f client.Files
 	var err error
 	name := filepath.Base(next.path(numbered("m", player)))
 	if f.Universe, err = readFile(next.path("xy")); err != nil {

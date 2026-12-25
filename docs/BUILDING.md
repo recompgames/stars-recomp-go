@@ -73,6 +73,8 @@ On Linux without a screen, run the tests with `xvfb-run -a go test ./...`.
 
 ## Packages
 
+The first release has packages for macOS and Android only. The targets for Windows and Linux are there, but their results have never been started.
+
 They go to `dist/`. A target stops when its folder is there already: delete that folder to build again. The version is in the file `VERSION`.
 
 | Command | Build it on | Result |
@@ -104,6 +106,9 @@ adb install -r dist/stars-$(cat VERSION)-android-arm64-v8a.apk
 - The name and the number of the version come from the file `VERSION`: 1.2.3 has the number 10203, and Android installs no lower number over a
   higher one. A debug APK of another computer has another key: remove the old app first, which also deletes its games.
 - `JAVA_HOME` must name the JDK 17 when several are installed.
+- The licence texts of all parts are in each APK as `assets/THIRD_PARTY_LICENSES`, and in `dist/stars-<version>-android-THIRD_PARTY_LICENSES`.
+  A library without a known licence stops the build. `netplay/licenses` lists
+  what Bare Kit, and the Bare program of the desktop packages, contain: a new version of one of them needs a new list, and the build says so.
 
 ## Changing the network program
 
@@ -135,5 +140,5 @@ npm run pack      # writes stars-net.bundle again
 
 ## What was tried
 
-The quick start, the tests, `starshost`, the macOS and Windows packages and the Android build were run on a Mac with an Apple processor. The steps for a
-computer with Linux or Windows follow the [CI workflow](../.github/workflows/ci.yml) and have not been run on one yet. Reports are welcome.
+The quick start, the tests, `starshost`, and the macOS and Android packages were built and run on a Mac with an Apple processor; the macOS package for Intel
+processors and the Windows package were only built. The steps for a computer with Linux or Windows follow the [CI workflow](../.github/workflows/ci.yml) and have not been run on one yet. Reports are welcome.

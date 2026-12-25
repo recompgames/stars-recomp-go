@@ -62,7 +62,7 @@ func ReadTurn(data []byte, universe *engine.Game, history []byte, t *Tables) (*e
 	}
 	merged := history != nil
 	// QUIRK: the tag stays that of the first year, so the host refuses the orders for the last one unless it
-	// has the same tag by chance.
+	// has the same tag by chance. client.Open corrects that.
 	l.takeTag(h, turn)
 	for l.begin(h, turn); ; l.begin(h, h.Turn) {
 		if err := l.readYear(); err != nil {

@@ -31,7 +31,8 @@ type Game struct {
 	ForeignTransfers []ForeignTransfer
 }
 
-// CheckInvariants reports the first thing that must hold after every turn and does not.
+// CheckInvariants reports the first thing that should hold after a turn and does not.
+// QUIRK: a jump through a stargate can leave a fleet with -1 ships of a design; files leave them out, but the design counts them.
 func (g *Game) CheckInvariants() error {
 	var counts [MaxPlayers]uint16
 	var ships [MaxPlayers][ShipDesignsPerPlayer]uint32

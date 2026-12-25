@@ -17,6 +17,8 @@ const (
 type Dialog struct {
 	Panel
 	Title string
+	// Template is the number of the original's dialog, for who asks which one is open.
+	Template string
 	// Default is pressed by Enter, Cancel by Escape, unless the focused widget uses the key.
 	Default, Cancel *Button
 	// OnEscape is for dialogs without a Cancel button. Without both, Escape does nothing.

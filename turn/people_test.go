@@ -58,6 +58,10 @@ func TestWritePeopleGame(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if !view.Players[player].IsComputer() { // a person who only takes gifts
+				now.orders = append(now.orders, nil)
+				continue
+			}
 			p := &person{y: newYear(view, tables, Options{}), draw: draw, player: uint16(player)}
 			p.play()
 			for _, order := range p.log {
@@ -114,6 +118,9 @@ func equipPeople(g *engine.Game) {
 		g.StarbaseDesigns[player][gateBase] = personalDesign(g, player, engine.FirstStarbaseHull+3, engine.StarbaseDesignBase+gateBase)
 		g.StarbaseDesigns[player][gateBase].Flags |= intoFile
 		p.AddStarbaseDesigns(1)
+		for other := range p.Relations {
+			p.Relations[other] = engine.RelationFriend
+		}
 	}
 	next := uint16(0)
 	for n := range g.Planets {
@@ -169,15 +176,15 @@ func personalDesign(g *engine.Game, player, hull uint16, number int) engine.Ship
 		category uint16
 		item     uint8
 	}{
-		{engine.PartsEngines, 9}, {engine.PartsOrbital, 6}, {engine.PartsOrbital, 5}, {engine.PartsOrbital, 1}, {engine.PartsMineLayers, 5}, {engine.PartsMineLayers, 2},
+		{engine.PartsEngines, 9}, {engine.PartsOrbital, 6}, {engine.PartsOrbital, 3}, {engine.PartsMineLayers, 5}, {engine.PartsMineLayers, 2},
 		{engine.PartsRobots, 5}, {engine.PartsRobots, 4}, {engine.PartsTorpedoes, 7}, {engine.PartsBeams, 17}, {engine.PartsShields, 8}, {engine.PartsArmor, 8},
 		{engine.PartsMechanical, 3}, {engine.PartsElectrical, 6}, {engine.PartsScanners, 9},
 	}
 	if number == jumper {
-		prefer[12].item = 9 // the jump gate
+		prefer[11].item = 9 // the jump gate
 	}
 	if number == colonizer {
-		prefer[12].item = 0 // the colonization module
+		prefer[11].item = 0 // the colonization module
 	}
 	for n, slot := range slots[hull].Slots {
 		for _, part := range prefer {
@@ -191,7 +198,7 @@ func personalDesign(g *engine.Game, player, hull uint16, number int) engine.Ship
 			}
 		}
 	}
-	d.SlotCount = uint8(len(slots[hull].Slots))
+	d.SlotCount, d.Picture = uint8(len(slots[hull].Slots)), slots[hull].Picture
 	g.RecomputeDesignStats(&d, player)
 	return d
 }
@@ -328,7 +335,8 @@ func (p *person) orderFleet(f *engine.Fleet, me *engine.Player) {
 		w.TargetID, at = p.anyPlanet()
 		w.X, w.Y = at.X, at.Y
 		w.SetWarp(uint16(4 + p.draw.IntN(6)))
-		if to := g.PlanetByID(w.TargetID); f.PlanetID != engine.None && to != nil && to.HasStarbase() && p.draw.IntN(4) > 0 {
+		from, to := g.PlanetByID(f.PlanetID), g.PlanetByID(w.TargetID)
+		if from != nil && from.HasStarbase() && to != nil && to.HasStarbase() && p.draw.IntN(4) > 0 {
 			w.SetWarp(11)
 		}
 		if w.TargetID != f.PlanetID {

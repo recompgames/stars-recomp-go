@@ -41,6 +41,29 @@ func Forecast(g *engine.Game, planet *engine.Planet, target int) (first, last in
 	return first, ForecastNever
 }
 
+// YearlyResearch is what a planet of a player spends on research in a year: the share of the budget and, with a
+// queue, what production leaves.
+func YearlyResearch(g *engine.Game, planet *engine.Planet) int16 {
+	y, p := &year{Game: g}, *planet
+	p.Queue = slices.Clone(planet.Queue)
+	if len(p.Queue) == 0 {
+		return y.PlanetResources(&p, p.Owner)
+	}
+	y.MineralOutput(&p, engine.NoRobots, nil, true)
+	var stock payment
+	for kind := range engine.Minerals {
+		stock[kind] = int32(p.SurfaceCargo[kind])
+	}
+	resources, research := int32(y.PlanetResources(&p, p.Owner)), int32(0)
+	if p.Installations2&engine.PlanetLeftoverResearchOnly == 0 {
+		research = int32(y.Players[p.Owner].ResearchPercent) * resources / 100
+	}
+	stock[costResources] = resources - research
+	var first, last int16
+	y.forecastYear(&p, -1, 1, &stock, new(engine.ProdItem), &first, &last)
+	return int16(stock[costResources] + research)
+}
+
 // forecastYear spends the stock of a year on the queue: what remained of automatic entries, then the entries.
 // It tells whether the target has its answer.
 func (y *year) forecastYear(p *engine.Planet, target int, now int16, stock *payment, remainder *engine.ProdItem, first, last *int16) bool {

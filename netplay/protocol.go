@@ -22,14 +22,15 @@ import (
 // and the host closes it at the first thing that is wrong. After that the client
 // asks and the host answers each request with msgOK or msgRefused.
 const (
-	msgHello        = 1
-	msgProof        = 2
-	msgStatus       = 3 // answer: JSON of GameStatus
-	msgLogin        = 4 // u8 player, u32 LE password hash
-	msgFetchTurn    = 5 // answer: the turn file
-	msgSubmitOrders = 6 // the orders file
-	msgOK           = 7
-	msgRefused      = 8 // u8 RefusalCode, u16 LE message number
+	msgHello         = 1
+	msgProof         = 2
+	msgStatus        = 3 // answer: JSON of GameStatus
+	msgLogin         = 4 // u8 player, u32 LE password hash
+	msgFetchTurn     = 5 // answer: the turn file
+	msgSubmitOrders  = 6 // the orders file
+	msgOK            = 7
+	msgRefused       = 8 // u8 RefusalCode, u16 LE message number
+	msgFetchUniverse = 9 // answer: the universe file, which every player needs once
 )
 
 const (

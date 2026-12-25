@@ -92,6 +92,9 @@ type Stack struct {
 	Size image.Point // of the screen, in logical pixels
 	// OnKey gets the keys that no widget used.
 	OnKey func(Event) bool
+	// Floats are small windows that stay above all others. A click on one works even while a dialog is open; they
+	// get no keys.
+	Floats []Widget
 
 	layers  []*layer
 	capture Widget // gets the pointer until the button is released
@@ -306,6 +309,13 @@ func (s *Stack) Dispatch(e Event) bool {
 		}
 	case PointerDown:
 		s.capture = nil
+		for _, f := range slices.Backward(s.Floats) {
+			if at := path(f, e.Pos); at != nil {
+				s.ClosePopups()
+				s.hand(at, e, func() bool { return slices.Contains(s.Floats, f) })
+				return true
+			}
+		}
 		if l.popup && !e.Pos.In(l.root.Common().Rect) {
 			s.Close(l.root)
 			if l.outside != nil && l.outside(e) {
@@ -328,10 +338,15 @@ func (s *Stack) Dispatch(e Event) bool {
 			}
 		}
 	}
+	return s.hand(at, e, func() bool { return s.top() == l })
+}
+
+// hand gives an event to the innermost widget that uses it. There tells whether their window is still there.
+func (s *Stack) hand(at []Widget, e Event, there func() bool) bool {
 	for _, w := range slices.Backward(at) {
 		if w.Handle(s, e) {
 			// not when the handler has opened or closed a window
-			if e.Kind == PointerDown && s.top() == l {
+			if e.Kind == PointerDown && there() {
 				s.capture = w
 			}
 			return true
@@ -391,8 +406,8 @@ func (s *Stack) dispatchKey(l *layer, e Event) bool {
 // Tick runs what goes on by itself, such as a button that repeats while it is held.
 func (s *Stack) Tick() {
 	var all []Ticker
-	for _, l := range s.layers {
-		Walk(l.root, func(w Widget) {
+	for _, root := range append(s.Layers(), s.Floats...) {
+		Walk(root, func(w Widget) {
 			if t, ok := w.(Ticker); ok {
 				all = append(all, t)
 			}
@@ -405,8 +420,8 @@ func (s *Stack) Tick() {
 
 // Draw draws all layers.
 func (s *Stack) Draw(c *Canvas) {
-	for _, l := range s.layers {
-		drawWidget(c, l.root)
+	for _, root := range append(s.Layers(), s.Floats...) {
+		drawWidget(c, root)
 	}
 }
 

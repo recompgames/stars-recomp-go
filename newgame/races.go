@@ -13,7 +13,7 @@ import (
 func checkRaces(players []engine.Player, data *gamedata.Data, rnd *engine.Random) error {
 	for n := range players {
 		p := &players[n]
-		if !raceCounts(p) {
+		if !RaceCounts(p) {
 			return fmt.Errorf("newgame: the race of player %d has traits that do not exist", n+1)
 		}
 		if !p.IsComputer() && !engine.RaceValid(p, data) {

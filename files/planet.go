@@ -175,7 +175,7 @@ func (l *loader) readPlanet(b Block, p *engine.Planet, fromHistory, known bool) 
 		if fromHistory {
 			p.Turn = c.u16()
 		} else if isNew {
-			l.x.NewPlanets = append(l.x.NewPlanets, p.ID)
+			l.x.NewPlanets = append(l.x.NewPlanets, NewPlanet{*p, l.g.Players[l.player], len(l.x.Messages)})
 		}
 	}
 	l.kept.route[p.ID] = !routeRead && contents&planetFileRoute != 0

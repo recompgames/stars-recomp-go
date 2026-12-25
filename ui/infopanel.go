@@ -24,15 +24,18 @@ type subject struct {
 }
 
 const (
-	subjectMineral     = iota + 1 // Planet, Index
-	subjectPlayer                 // Player
-	subjectFleet                  // Fleet
-	subjectPlace                  // Planet
-	subjectEnvironment            // Planet, Index
-	subjectColonists              // Planet
-	subjectPart                   // Part
-	subjectDesign                 // Design, Player, Starbase
-	subjectText                   // Text
+	subjectMineral       = iota + 1 // Planet, Index
+	subjectPlayer                   // Player
+	subjectFleet                    // Fleet
+	subjectPlace                    // Planet
+	subjectEnvironment              // Planet, Index
+	subjectColonists                // Planet
+	subjectPart                     // Part
+	subjectDesign                   // Design, Player, Starbase
+	subjectText                     // Text
+	subjectInstallations            // Planet, Index: 0 the mines, 1 the factories
+	subjectResources                // Planet
+	subjectFixedOrders              // the ready-made transport orders
 )
 
 // zone is a place in the panel that can be clicked.

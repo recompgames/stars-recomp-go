@@ -176,6 +176,12 @@ func (r *realGame) play(t *testing.T, keys Keys, hosting Transport, joining [2]T
 			if want, err := fileGame.TurnFile(player); err != nil || !bytes.Equal(got, want) {
 				t.Fatalf("year %d: player %d got another turn file, %v", year, player, err)
 			}
+			if player < len(clients) && year == 0 {
+				want, err := fileGame.UniverseFile()
+				if xy, err2 := clients[player].FetchUniverse(); err != nil || err2 != nil || !bytes.Equal(xy, want) {
+					t.Fatalf("another universe file, %v, %v", err, err2)
+				}
+			}
 			orders := r.orders(t, year, player, got)
 			if err := submit(orders); err != nil {
 				t.Fatalf("year %d, player %d: %v", year, player, err)

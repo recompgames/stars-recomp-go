@@ -20,6 +20,7 @@ type Client struct {
 	Player uint16
 	Zoom   int // of the map, see MapToPixels; what is "near" depends on it
 	Selection
+	Inbox
 
 	// Notify shows a message of the program: the number of a text and the numbers for it. It may be nil.
 	Notify func(text int, values ...int)
@@ -55,11 +56,13 @@ func Open(f Files, tables *files.Tables) (c *Client, message int, err error) {
 	g.Data = tables.Data
 	c = &Client{Game: g, Extras: x, Player: uint16(x.Header.Player()), Zoom: ZoomDefault, tables: tables, last: noOrder}
 	c.nothingSelected()
+	c.openInbox()
 	if f.Orders == nil {
 		return c, files.NoMessage, nil
 	}
 	orders, message, err := files.ReadOrders(f.Orders, files.Want{
 		Kind: files.KindOrders, Player: int(c.Player), GameID: g.Header.GameID, Turn: g.Header.Turn, Tag: c.tag(),
+		Tutorial: g.Header.Options()&engine.GameTutorial != 0,
 	}, tables)
 	if err != nil {
 		return nil, files.MsgBadOrders, err
@@ -154,4 +157,11 @@ func (c *Client) Detonate(object uint16, on bool) error {
 		value = 1
 	}
 	return c.Do(files.DetonateOrder{Object: object, Value: value})
+}
+
+// History gives the history file: what the player knows about the universe goes into the next year with it.
+func (c *Client) History(salt uint16) []byte {
+	h, x := c.Game.Header, *c.Extras
+	x.Header = files.NewHeader(files.KindHistory, h.GameID, h.Turn, int(c.Player), salt, c.tag(), 0)
+	return files.WriteHistory(c.Game, &x, c.tables)
 }

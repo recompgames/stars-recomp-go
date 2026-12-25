@@ -359,6 +359,17 @@ type DropDown struct {
 	Rows     []string
 	Index    int // -1 = none
 	OnChange func(int)
+	RowStyle func(row int) Style // may be nil
+}
+
+func (d *DropDown) style(row int, selected bool) (st Style) {
+	if d.RowStyle != nil {
+		st = d.RowStyle(row)
+	}
+	if selected {
+		st.Color = White
+	}
+	return st
 }
 
 func NewDropDown(r image.Rectangle, rows ...string) *DropDown {
@@ -395,6 +406,10 @@ func (d *DropDown) open(s *Stack) {
 		return
 	}
 	list := NewList(image.Rectangle{}, d.Rows...)
+	list.DrawRow = func(c *Canvas, row int, r image.Rectangle, selected bool) {
+		r.Min.X += 3
+		c.TextIn(r, d.Rows[row], d.style(row, selected))
+	}
 	height := min(len(d.Rows), 12)*list.rowHeight() + 2
 	r := image.Rect(d.Rect.Min.X, d.Rect.Max.Y, d.Rect.Max.X, d.Rect.Max.Y+height)
 	if r.Max.Y > s.Size.Y && d.Rect.Min.Y-height >= 0 {
@@ -437,10 +452,7 @@ func (d *DropDown) Draw(c *Canvas) {
 		c.Fill(r.Inset(1), Selection)
 	}
 	if d.Index >= 0 && d.Index < len(d.Rows) {
-		st := Style{}
-		if d.focused {
-			st.Color = White
-		}
+		st := d.style(d.Index, d.focused)
 		if d.Disabled {
 			st.Color = Shadow
 		}

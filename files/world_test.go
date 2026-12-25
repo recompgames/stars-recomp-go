@@ -201,7 +201,11 @@ func TestWorldTurn(t *testing.T) {
 	wantSame(t, "comments", gx.Comments, x.Comments)
 	wantSame(t, "score", got.Scores[1], g.Scores[1])
 	wantSame(t, "own fleet", *got.Fleets[1], *g.Fleets[1])
-	wantSame(t, "new planets", gx.NewPlanets, []uint16{0, 2, 3})
+	var found []uint16
+	for _, p := range gx.NewPlanets {
+		found = append(found, p.Planet.ID)
+	}
+	wantSame(t, "new planets", found, []uint16{0, 2, 3})
 	if gx.Comments[0].String() != "Greetings" || gx.Comments[1].String() != "Hi" {
 		t.Errorf("comments %q, %q", gx.Comments[0], gx.Comments[1])
 	}

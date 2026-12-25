@@ -57,6 +57,7 @@ func ReadTurn(data []byte, universe *engine.Game, history []byte, t *Tables) (*e
 		if err := l.readYear(); err != nil {
 			return nil, nil, err
 		}
+		l.x.Years++
 		if !l.r.nextIsHeader() {
 			break
 		}

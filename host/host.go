@@ -125,6 +125,10 @@ type PlayerStatus struct {
 	Message  int // what the original says about the orders file, else files.NoMessage
 	Computer bool
 	Password uint32 // the hash of the race's password, 0 for none
+
+	Race engine.Player // the player's record
+
+	away bool // a person for whom nobody plays
 }
 
 // Missing tells whether the host has to wait for the player.
@@ -202,6 +206,12 @@ func Create(store Store, definition []byte, tables *files.Tables, random engine.
 	if err != nil {
 		return nil, err
 	}
+	return CreateFrom(store, s, races, tables, random, now)
+}
+
+// CreateFrom makes a new game out of settings and races; the files get the name of Settings.FileName. A game of the
+// same name is refused with ErrExists.
+func CreateFrom(store Store, s newgame.Settings, races []engine.Player, tables *files.Tables, random engine.Random, now time.Time) (*Game, error) {
 	h := &Game{store: store, tables: tables, base: lastPart(s.FileName)}
 	if err := h.look(); err != nil {
 		return nil, err
@@ -354,10 +364,14 @@ func (h *Game) InUse() (bool, error) {
 }
 
 func playerName(p *engine.Player, n int) string {
-	raw, _, _ := bytes.Cut(p.Name[:], []byte{0})
-	if len(raw) == 0 {
+	if p.Name[0] == 0 {
 		return fmt.Sprintf("Player %d", n+1)
 	}
+	return text(p.Name)
+}
+
+func text(t engine.Text32) string {
+	raw, _, _ := bytes.Cut(t[:], []byte{0})
 	name := make([]rune, len(raw)) // one byte for each character
 	for i, c := range raw {
 		name[i] = rune(c)
@@ -376,6 +390,7 @@ func (h *Game) Status() ([]PlayerStatus, error) {
 	for n := range all {
 		p, s := &y.Players[n], &all[n]
 		s.Name, s.Computer, s.Password, s.Message = playerName(p, n), p.IsComputer(), p.Password, files.NoMessage
+		s.Race, s.away = *p, p.AIKind() == personAway
 		if s.Computer {
 			continue
 		}
@@ -458,6 +473,14 @@ func (h *Game) TurnFile(player int) ([]byte, error) {
 		return nil, err
 	}
 	return h.need(numbered(extTurn, player), files.Want{Kind: files.KindTurn, Player: player})
+}
+
+// UniverseFile gives the file that every player needs besides the turn file.
+func (h *Game) UniverseFile() ([]byte, error) {
+	if err := h.look(); err != nil {
+		return nil, err
+	}
+	return h.need(extUniverse, files.Want{Kind: files.KindUniverse, Player: files.Nobody})
 }
 
 // Generate makes the next year out of the orders that are there: the computer players play, the turn is made, the

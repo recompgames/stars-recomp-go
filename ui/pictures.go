@@ -107,8 +107,12 @@ func (a *App) drawFleet(c *widget.Canvas, p image.Point, f *engine.Fleet, small 
 
 // drawEmblem draws the picture of a player, 32 pixels wide.
 func (a *App) drawEmblem(c *widget.Canvas, p image.Point, player uint16) {
-	n := int(a.Game.Game.Players[player].Picture())
-	a.Assets.part(c, "133", square(32, n%8, 3-n/8), p)
+	a.Assets.drawEmblem(c, p, int(a.Game.Game.Players[player].Picture()))
+}
+
+// drawEmblem draws one of the 32 pictures of races.
+func (a *Assets) drawEmblem(c *widget.Canvas, p image.Point, n int) {
+	a.part(c, "133", square(32, n%8, 3-n/8), p)
 }
 
 // drawGauge draws a bar with pieces of a total and a text on it, which is left

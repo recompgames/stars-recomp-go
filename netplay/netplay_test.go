@@ -53,6 +53,15 @@ func (g *fakeGame) TurnFile(player int) ([]byte, error) {
 	return bytes.Repeat([]byte{byte('A' + player)}, 100_000), nil
 }
 
+func (g *fakeGame) UniverseFile() ([]byte, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.broken {
+		return nil, errors.New("broken")
+	}
+	return []byte("universe"), nil
+}
+
 func (g *fakeGame) SubmitOrders(player int, file []byte) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -210,6 +219,8 @@ func TestExchange(t *testing.T) {
 	}
 	_, err = c.FetchTurn()
 	wantRefusal(t, err, Refusal{Code: WrongLogin})
+	_, err = c.FetchUniverse()
+	wantRefusal(t, err, Refusal{Code: WrongLogin})
 	wantRefusal(t, c.SubmitOrders(ordersFile(0, "")), Refusal{Code: WrongLogin})
 	wantRefusal(t, c.Login(2, 5), Refusal{Code: WrongLogin}) // a computer player
 	wantRefusal(t, c.Login(9, 0), Refusal{Code: WrongLogin})
@@ -222,6 +233,17 @@ func TestExchange(t *testing.T) {
 	if b, err := c.FetchTurn(); err != nil || len(b) != 100_000 || b[0] != 'B' {
 		t.Errorf("turn file: %d bytes, %v", len(b), err)
 	}
+	if b, err := c.FetchUniverse(); err != nil || string(b) != "universe" {
+		t.Errorf("universe file %q, %v", b, err)
+	}
+	tb.game.mu.Lock()
+	tb.game.broken = true
+	tb.game.mu.Unlock()
+	_, err = c.FetchUniverse()
+	wantRefusal(t, err, Refusal{Code: NoTurnFile})
+	tb.game.mu.Lock()
+	tb.game.broken = false
+	tb.game.mu.Unlock()
 	wantRefusal(t, c.SubmitOrders(ordersFile(1, "x")), Refusal{BadOrders, 29})
 	wantRefusal(t, c.SubmitOrders([]byte("junk")), Refusal{BadOrders, 13})
 	if err := c.SubmitOrders(ordersFile(1, "ok")); err != nil || !bytes.Equal(tb.game.stored(1), ordersFile(1, "ok")) {

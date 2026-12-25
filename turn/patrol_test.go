@@ -36,6 +36,7 @@ func TestPatrol(t *testing.T) {
 		{"everywhere", []uint16{3000}, func(y *year, f *engine.Fleet) { f.Waypoints[0].SetPatrolRange(10) }, 0},
 		{"unseen", []uint16{50}, func(y *year, f *engine.Fleet) { y.Fleets[1].Flags = 0 }, -1},
 		{"nobody to attack", []uint16{50}, func(y *year, f *engine.Fleet) { y.BattlePlans[0][0].AttackWho = attackNobody }, -1},
+		{"any ship", []uint16{50}, func(y *year, f *engine.Fleet) { y.BattlePlans[0][0].Targets = engine.TargetArmed - 1 }, 0},
 		{"chased by another", []uint16{40, 60}, func(y *year, f *engine.Fleet) { y.Fleets[1].Flags |= fleetIsChased }, 1},
 		{"all are chased", []uint16{60, 40}, func(y *year, f *engine.Fleet) {
 			y.Fleets[1].Flags |= fleetIsChased

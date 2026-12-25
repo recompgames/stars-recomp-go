@@ -48,6 +48,12 @@ const (
 	VerbBe
 )
 
+// RaceName is the name of a race that is not in a game.
+func RaceName(race *engine.Player, form NameForm) string {
+	c := &Client{Game: &engine.Game{Players: [engine.MaxPlayers]engine.Player{*race}}}
+	return c.PlayerName(0, form)
+}
+
 // PlayerName is the name of a player's race (format_player_name). A player
 // without a name is "Player n", with 's unless it is plural.
 func (c *Client) PlayerName(player uint16, form NameForm) string {

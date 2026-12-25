@@ -20,15 +20,25 @@ type Message struct {
 	Values  []uint16
 }
 
+// NewPlanet is a planet that the player sees for the first time.
+type NewPlanet struct {
+	Planet engine.Planet // as it was then
+	Race   engine.Player // the player, as it was then
+	Behind int           // how many of the messages of the file stand before the one about it
+}
+
 // Comment is what a player wrote. Next has no meaning in a file.
 type Comment struct {
 	engine.Comment
 	Next uint32
 }
 
-// NewComment packs a text. to is 0 for everybody, else the player + 1.
+// NewComment packs a text, unless that makes it longer. to is 0 for everybody, else the player + 1.
 func NewComment(from, to, about uint16, text string) Comment {
 	b := PackText(text)
+	if len(b) > len(text) {
+		return Comment{Comment: engine.Comment{From: from, To: to, About: about, Length: int16(^len(text)), Text: append([]byte(text), 0)}}
+	}
 	return Comment{Comment: engine.Comment{From: from, To: to, About: about, Length: int16(len(b)), Text: b}}
 }
 

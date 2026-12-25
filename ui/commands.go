@@ -2,6 +2,7 @@ package ui
 
 import (
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -56,7 +57,10 @@ const (
 	CmdProduction    Command = 60002 // q
 	CmdRename        Command = 60003 // r
 	CmdOpenRecent    Command = 60020 // eight more follow: Settings.RecentFiles
-	recentFilesPlace         = 9     // of the first one in the file menu
+	CmdNetHost       Command = 60030 // the two at the end of the file menu are new
+	CmdNetJoin       Command = 60031
+	networkPlace             = 6 // in the file menu, before the first line
+	recentFilesPlace         = 9 // of the first one in the file menu
 )
 
 // handler carries a command out. Without enabled it can always be used.
@@ -116,6 +120,9 @@ func (a *App) menus() []widget.MenuItem {
 		rest = rest[1:] // no second line
 	}
 	*files = append(append((*files)[:recentFilesPlace:recentFilesPlace], recent...), rest...)
+	hostGame, joinGame := a.menuItem(CmdNetHost), a.menuItem(CmdNetJoin)
+	hostGame.Text, joinGame.Text = "&Host Network Game...", "&Join Network Game..."
+	*files = slices.Insert(*files, networkPlace, hostGame, joinGame)
 	return menus
 }
 

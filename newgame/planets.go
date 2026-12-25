@@ -6,6 +6,10 @@ import (
 
 const removedY = 0xff9c // -100, of a planet that is taken out of the table
 
+func sortPlanets(places []engine.Point) {
+	engine.Qsort(places, func(a, b *engine.Point) int { return int(a.X) - int(b.X) })
+}
+
 // wantedPlanets is the number of planets for the size and the density of the universe.
 func (g *game) wantedPlanets() int16 {
 	const areaPerPlanet, packed = 5000, 3
@@ -64,46 +68,6 @@ func removeClosePlanets(places []engine.Point) (removed int) {
 		}
 	}
 	return removed
-}
-
-// sortPlanets sorts by x with the qsort of the original's compiler: planets with the same x may change places, so
-// the order depends on its way of dividing.
-func sortPlanets(places []engine.Point) {
-	for n := 1; n < len(places); n++ {
-		if places[n].X < places[n-1].X {
-			sortPart(places)
-			return
-		}
-	}
-}
-
-// sortPart divides the table around its first entry, and then the two parts.
-func sortPart(p []engine.Point) {
-	if len(p) < 2 {
-		return
-	}
-	last := len(p) - 1
-	up, down, lowerEnd, upperStart := 0, len(p), 0, last
-	for pivot := p[0].X; ; {
-		for up++; up != last && p[up].X <= pivot; up++ {
-			if p[up].X < pivot {
-				lowerEnd = up
-			}
-		}
-		for down--; down != 0 && p[down].X >= pivot; down-- {
-			if p[down].X > pivot {
-				upperStart = down
-			}
-		}
-		if down <= up {
-			break
-		}
-		p[up], p[down] = p[down], p[up]
-		upperStart, lowerEnd = down, up
-	}
-	p[0], p[down] = p[down], p[0]
-	sortPart(p[:lowerEnd+1])
-	sortPart(p[upperStart:])
 }
 
 // drawPlanetsTogether moves planets towards their nearest neighbours, the more the farther away these are.

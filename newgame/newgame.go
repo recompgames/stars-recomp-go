@@ -55,7 +55,7 @@ func Create(s Settings, races []engine.Player, data *gamedata.Data, rnd *engine.
 		g.Header.GameID = tutorialID
 	}
 	for n, race := range races {
-		if !raceCounts(&race) {
+		if !RaceCounts(&race) {
 			return nil, fmt.Errorf("newgame: the race of player %d has traits that do not exist", n+1)
 		}
 		race.DesignCount = 0
@@ -141,8 +141,8 @@ func ComputerRace(kind, level int, data *gamedata.Data) engine.Player {
 	return p
 }
 
-// raceCounts says whether the points of a race can be counted; a damaged race file can hold anything.
-func raceCounts(p *engine.Player) bool {
+// RaceCounts says whether the points of a race can be counted; a damaged race file can hold anything.
+func RaceCounts(p *engine.Player) bool {
 	for _, cost := range p.Attrs[engine.RaceAttrResearchCosts:][:engine.TechFields] {
 		if cost < 0 || cost > 2 {
 			return false

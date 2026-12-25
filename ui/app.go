@@ -37,6 +37,8 @@ type App struct {
 	Game     *client.Client
 	GameName string // of its file, for the title
 
+	files gameFiles // where the open game is, see opengame.go
+
 	commands                 map[Command]handler
 	commandPane, messagePane pane
 	// explain shows the pop-up about something, at a point; reportCommands sets it

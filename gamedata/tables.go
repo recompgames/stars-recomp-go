@@ -408,6 +408,11 @@ var constants = [...]struct {
 	{"ai_rest_two_drivers", 8396, false}, {"ai_rest_one_driver", 8404, false},
 }
 
+// EmptySlotCategories lists the masks of what the slots of the hulls take, in the order of the pictures of empty slots.
+func (d *Data) EmptySlotCategories() []uint16 {
+	return values[uint16](d.Image.Segment(dgroup), 0x0c4c, 21)
+}
+
 func readRules(im *Image) Rules {
 	ds, points, designer := im.Segment(dgroup), im.Segment(28), im.Segment(25)
 	r := Rules{

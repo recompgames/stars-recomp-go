@@ -326,6 +326,24 @@ func (g *Game) MinesLaid(f *Fleet, kind int) int32 {
 // IsMineLayer: the hull is made for laying mines.
 func IsMineLayer(hull uint16) bool { return hull == hullMineLayer || hull == hullSuperLayer }
 
+// OrbitalAdjusters is the number of Orbital Adjusters in a fleet.
+func (g *Game) OrbitalAdjusters(f *Fleet) (total int32) {
+	const itemOrbitalAdjuster = 7
+	for slot := range f.ShipCount {
+		ships := int32(f.Ships(slot))
+		if ships <= 0 {
+			continue
+		}
+		d := &g.ShipDesigns[f.Owner][slot]
+		for _, s := range d.Slots[:d.SlotCount] {
+			if s.Category == PartsRobots && s.Item == itemOrbitalAdjuster {
+				total += ships * int32(s.Count)
+			}
+		}
+	}
+	return total
+}
+
 // NoStargate is the answer of PlanetStargate when there is none.
 const NoStargate = None
 

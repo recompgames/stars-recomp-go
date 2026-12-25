@@ -51,23 +51,6 @@ func (y *year) terraformForClaimAdjusters() {
 	}
 }
 
-func (y *year) orbitalAdjusters(f *engine.Fleet) (total int32) {
-	const itemOrbitalAdjuster = 7
-	for slot := range f.ShipCount {
-		ships := int32(f.Ships(slot))
-		if ships <= 0 {
-			continue
-		}
-		d := &y.ShipDesigns[f.Owner][slot]
-		for _, s := range d.Slots[:d.SlotCount] {
-			if s.Category == engine.PartsRobots && s.Item == itemOrbitalAdjuster {
-				total += ships * int32(s.Count)
-			}
-		}
-	}
-	return total
-}
-
 // terraformFromOrbit: fleets with orbital adjusters improve the planets of friends below them, and spoil those
 // of others that have no starbase (step 16, terraform_from_orbit).
 func (y *year) terraformFromOrbit() {
@@ -79,7 +62,7 @@ func (y *year) terraformFromOrbit() {
 		if p.Owner == engine.None {
 			continue
 		}
-		if adjusters := y.orbitalAdjusters(f); adjusters > 0 {
+		if adjusters := y.OrbitalAdjusters(f); adjusters > 0 {
 			y.adjustPlanet(f, p, adjusters)
 		}
 	}

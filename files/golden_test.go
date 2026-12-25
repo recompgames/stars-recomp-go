@@ -133,6 +133,24 @@ func again(kind string, data []byte, universe *engine.Game, tables *Tables) ([]b
 	return nil, nil
 }
 
+// correctFleet changes the record of a fleet as the original does when it reads it: without ships it is empty, and
+// more damage than 499 is 499 (after jumps through stargates).
+func correctFleet(want Block, have []byte) (corrected bool) {
+	d := want.Data
+	if (want.Type == blkFleet || want.Type == blkFleetFull) && d[12]|d[13] == 0 {
+		d[5] |= engine.FleetEmpty
+		corrected = true
+	}
+	for n := 14; want.Type == blkFleetFull && n+1 < min(len(d), len(have)); n++ {
+		read := le.Uint16(d[n:])&engine.FleetDamagePercentMask | mostDamage<<engine.FleetDamageShift
+		if le.Uint16(d[n:])>>engine.FleetDamageShift > mostDamage && le.Uint16(have[n:]) == read {
+			le.PutUint16(d[n:], read)
+			corrected = true
+		}
+	}
+	return corrected
+}
+
 func TestGoldenRoundTrip(t *testing.T) {
 	t.Parallel()
 	tables, failed := gameTables(t), 0
@@ -149,15 +167,18 @@ func TestGoldenRoundTrip(t *testing.T) {
 		if bytes.Equal(got, data) {
 			return
 		}
-		failed++
 		if kind == "xy" {
+			failed++
 			t.Errorf("%s differs", name)
 			return
 		}
 		want, _, _ := ReadAll(data, tables.Seeds)
 		have, _, err := ReadAll(got, tables.Seeds)
+		corrected := false
 		for n := range want {
+			corrected = n < len(have) && correctFleet(want[n], have[n].Data) || corrected
 			if n >= len(have) || want[n].Type != have[n].Type || !bytes.Equal(want[n].Data, have[n].Data) {
+				failed++
 				t.Errorf("%s: block %d of %d, type %d: % x", name, n, len(want), want[n].Type, want[n].Data)
 				if n < len(have) {
 					t.Errorf("written: type %d: % x (%v)", have[n].Type, have[n].Data, err)
@@ -165,7 +186,10 @@ func TestGoldenRoundTrip(t *testing.T) {
 				return
 			}
 		}
-		t.Errorf("%s: %d bytes, written %d", name, len(data), len(got))
+		if !corrected || len(data) != len(got) {
+			failed++
+			t.Errorf("%s: %d bytes, written %d", name, len(data), len(got))
+		}
 	})
 }
 

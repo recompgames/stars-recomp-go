@@ -28,7 +28,8 @@ type FileExtras struct {
 
 	// The planets that the player sees for the first time, for the messages that
 	// the original makes about them.
-	NewPlanets []uint16
+	NewPlanets []NewPlanet
+	Years      int // turn file: how many years it holds
 
 	// These three are in the history file.
 	ScoreHistory [engine.MaxPlayers][]engine.ScoreRecord // sorted by year, which is in Rank

@@ -218,11 +218,15 @@ func playYear(game string, state savedState, stages []stageState, tables *files.
 		return "", nil, false, err
 	}
 	made, _, err := files.ReadHost(r.Host, next.universe, tables) // without the empty fleets
-	if err == nil {
-		err = made.CheckInvariants()
-	}
 	if err != nil {
 		return "", nil, false, err
+	}
+	original, _, err := files.ReadHost(next.host, next.universe, tables)
+	if err != nil {
+		return "", nil, false, err
+	}
+	if a, b := made.CheckInvariants(), original.CheckInvariants(); fmt.Sprint(a) != fmt.Sprint(b) { // a jump can leave -1 ships, which a design counts
+		return "", nil, false, fmt.Errorf("the new game: %v, that of the original: %v", a, b)
 	}
 	stage = compareStages(stages, have)
 	for n := range next.turns {
@@ -299,6 +303,9 @@ func TestGoldenGamesOwnOrders(t *testing.T) {
 }
 
 func playOwnGame(t *testing.T, folder string, tables *files.Tables) {
+	if _, err := os.Stat(filepath.Join(folder, "orders")); err == nil {
+		t.Skip("its orders are not made by package ai (people_test.go)")
+	}
 	states, err := readStates(folder)
 	if err != nil {
 		t.Fatal(err)

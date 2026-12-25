@@ -39,5 +39,6 @@ func (h hostGame) Players() []Player {
 }
 
 func (h hostGame) TurnFile(player int) ([]byte, error)        { return h.g.TurnFile(player) }
+func (h hostGame) UniverseFile() ([]byte, error)              { return h.g.UniverseFile() }
 func (h hostGame) SubmitOrders(player int, file []byte) error { return h.g.SubmitOrders(player, file) }
 func (h hostGame) Generate(now time.Time) error               { return h.g.Generate(now) }

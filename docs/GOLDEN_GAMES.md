@@ -15,7 +15,18 @@ build/tests/tests_scenarios_test_golden_games crowded                         # 
 build/tests/tests_scenarios_test_golden_games --replay crowded                # make each turn again with the C and compare
 ```
 
-`tests/scenarios/test_golden_games.c` is the program; `tests/golden_defs/` has the games: `games.txt` (name, years, do the computer players play),
+The orders of the game `people` are written by this repository, so it takes three steps (the first is part of `make golden-games`):
+
+```
+build/tests/tests_scenarios_test_golden_games people                          # in the decomp: only year_0, there are no orders yet
+STARS_WRITE_PEOPLE=1 go test ./turn -run TestWritePeopleGame                  # here: writes tests/golden/people/orders/ in the decomp
+build/tests/tests_scenarios_test_golden_games people                          # in the decomp: the original makes the 20 turns
+```
+
+`turn/people_test.go` gives all players technology, planets, starbases and fleets, writes that as the host file to start from, and then draws the
+orders of 20 years at random, always the same ones. Run the three steps again after a change of that test or of `people.def`.
+
+`tests/scenarios/test_golden_games.c` is the program; `tests/golden_defs/` has the games: `games.txt` (name, years, who gives the orders),
 a definition file (`.def`) for each game, and `.players` with what a definition file cannot say. A definition file cannot make the first player a
 computer player nor choose the kinds 4 and 5, so the program changes those players at the start of `create_game`, before anything has been made:
 kind and level in the status flags, and for `table` also the race (from the environment to the traits) that the program has for that kind and
@@ -38,7 +49,7 @@ caller of each draw with `draws.tsv`.
 
 ## The games
 
-Only `empty` has people. `own` = the race of the race file, `table` = the race of the program for that kind and level.
+Only `empty` and the fourth player of `people` are people; they give no orders. `own` = the race of the race file, `table` = the race of the program for that kind and level.
 
 | Game | Universe | Players | Years | Draws |
 |---|---|---|---:|---:|
@@ -56,6 +67,11 @@ Only `empty` has people. `own` = the race of the race file, `table` = the race o
 | `ai_all` | medium | six computer players, kinds 0 to 5, expert, table | 80 | 14,984,430 |
 | `ar` | tiny, dense, accelerated start, public scores | alternate reality (kind 0) against trait 9 (kind 1), level 2, own | 60 | 241,879 |
 | `crowded` | tiny, packed, close, maximum minerals, accelerated start | 16 computer players, kinds 0 to 5 in turn, levels 3 to 1, table | 60 | 20,237,565 |
+| `away` | small | three of kind 7 (a person who is away), traits 9, 7 and 8, own, against kind 0, level 2 | 60 | 190,215 |
+| `people` | tiny | three of kind 7, traits 5, 7 and 6, own, who play from the orders files of `turn/people_test.go`, and a person with trait 9 | 20 | 3,836 |
+
+In `people` the players who give orders are of kind 7, not people: the original checks the key of a person who hands in orders, that check is not part of
+this project, and it does not concern computer players. The original refuses gifts to computer players, so the fourth player is a person without orders.
 
 Random events are on except in `empty`. The seeds are the fourth number of line 2 of the definition files.
 
@@ -80,11 +96,17 @@ computer players, so counting in the files gives far less.
 | `ai_all` | 642 | 8 | 146 | 383 | 64 | 196 | 186 | 127 | 18 | 42 |
 | `ar` | 80 | 1 | 0 | 40 | 0 | 0 | 0 | 0 | 0 | 4 |
 | `crowded` | 788 | 11 | 108 | 203 | 62 | 750 | 102 | 174 | 0 | 16 |
+| `away` | 50 | 1 | 0 | 104 | 0 | 2 | 0 | 0 | 0 | 0 |
+| `people` | 15 | 0 | 0 | 0 | 399 | 230 | 0 | 0 | 0 | 0 |
 
 Landings include the settling of empty planets. Wormholes send no message; the host files of every game
 except `empty` have some.
 
-Not reached by any game: stargates, detonated minefields, orders of a person, and everything that follows from them.
+Only `people` has, counted in the files: 147 orders to jump through a stargate, of which 68 brought the fleet there in that year (65 messages of refusals and
+losses), 339 messages of detonated minefields, 71 patrols at work, 13 merge tasks, 10 tasks to give a fleet away (8 fleets went), and in the orders files 18 merges,
+70 splits and 52 moves of ships between fleets.
+
+Not reached by any game: orders files of a real person, and a person's gift to a player who also gives orders.
 
 ## What need not be equal
 
@@ -103,13 +125,15 @@ So compare year by year, each time starting from the saved files. For a turn: th
 files of year N + 1. For the computer players: the `.HST` and `.M` files of year N, the `.H` files of year N - 1 (they write them) and the state
 before them, against the `.X` and `.H` files of year N.
 
+- A jump through a stargate can leave a fleet with -1 ships of a design (`people`, year 5). The file leaves them out, but the number of ships of the design
+  counts them, so `CheckInvariants` complains about the original's file too. `TestGoldenGames` wants the same answer for both.
 - The salts in the file headers come from the generator and the clock, and the cipher follows from them: compare decrypted records.
 
 ## Computer players: where the C differs
 
 Checked for every year of `crowded` and `ai_all` (kinds 0 to 5), the ten `trait_` games (kind 0) and `ar` (kinds 0 and 1). Each year was played from its saved
 files, by the original and by the C. No mistake was found in the C. The files and the generator's state are enough to repeat a year: the original
-itself, started again for each year, makes the same `.X` and `.H` files (but for a few bits of the noise below). Kind 7 and people are in no game.
+itself, started again for each year, makes the same `.X` and `.H` files (but for a few bits of the noise below). Kind 7 (`away`) was checked in the same way: no difference in 60 years.
 
 Two variables are read before they are set. They change what a player does, so a port has to choose their value:
 
@@ -147,7 +171,7 @@ With `STARS_GOLDEN_GAMES=1`:
 - `TestGoldenGames` (package turn): every turn from the saved files and orders of its year. Every year of every game matches.
 - `TestGoldenOrders` (package ai): every turn of every computer player from the saved files of its year. Orders, notes and generator match for all years.
 - `TestGoldenGamesOwnOrders` (package turn): the whole games from the files of year 0 on, with the orders of package ai and each year made from the one
-  before. All host and turn files match to the last year.
+  before. All host and turn files match to the last year. `people` is left out: its orders do not come from package ai.
 
 One place of the second kind above cannot follow from the files: the mark of `ai_all`, year 48, player 5, where the original's stack held 4 and not 280.
 It stays, because nobody counts down the mark of a planet that is not known, and changes a mineral packet in year 62. `TestGoldenOrders` leaves the mark out,

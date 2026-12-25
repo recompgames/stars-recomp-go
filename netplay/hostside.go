@@ -49,6 +49,7 @@ type Game interface {
 	Year() int         // changes when a turn is made
 	Players() []Player // the index is the player's number in the files
 	TurnFile(player int) ([]byte, error)
+	UniverseFile() ([]byte, error) // what all players may know: names and places of the planets
 	// SubmitOrders makes every check of files.md section 5, reads the whole log
 	// and only then stores the file. When it refuses a file, its error has a
 	// method MessageNumber() int; any other error is trouble of the host.
@@ -234,7 +235,7 @@ func (t *session) refuse(r Refusal) error {
 func (t *session) answer(kind byte, size uint32) ([]byte, error) {
 	limit := uint32(0)
 	switch kind {
-	case msgStatus, msgFetchTurn:
+	case msgStatus, msgFetchTurn, msgFetchUniverse:
 	case msgLogin:
 		limit = loginSize
 	case msgSubmitOrders:
@@ -260,6 +261,11 @@ func (t *session) answer(kind byte, size uint32) ([]byte, error) {
 		return nil, t.login(body)
 	case msgFetchTurn:
 		return t.TurnFile(t.player)
+	case msgFetchUniverse:
+		if t.player < 0 {
+			return nil, Refusal{Code: WrongLogin}
+		}
+		return t.UniverseFile()
 	default:
 		if t.player < 0 {
 			return nil, Refusal{Code: WrongLogin}
@@ -313,6 +319,20 @@ func (s *Server) TurnFile(player int) ([]byte, error) {
 		return nil, Refusal{Code: WrongLogin}
 	}
 	b, err := s.game.TurnFile(player)
+	if err != nil || len(b) > maxTurnFile {
+		return nil, Refusal{Code: NoTurnFile}
+	}
+	return b, nil
+}
+
+// UniverseFile answers the file that every player needs besides the turn file.
+func (s *Server) UniverseFile() ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.making {
+		return nil, Refusal{Code: TryAgain}
+	}
+	b, err := s.game.UniverseFile()
 	if err != nil || len(b) > maxTurnFile {
 		return nil, Refusal{Code: NoTurnFile}
 	}

@@ -100,6 +100,9 @@ func (c *Client) Login(player int, passwordHash uint32) error {
 // FetchTurn downloads the player's turn file.
 func (c *Client) FetchTurn() ([]byte, error) { return c.ask(msgFetchTurn, nil, maxTurnFile) }
 
+// FetchUniverse downloads the universe file, which stays the same for the whole game.
+func (c *Client) FetchUniverse() ([]byte, error) { return c.ask(msgFetchUniverse, nil, maxTurnFile) }
+
 // SubmitOrders uploads the player's orders file.
 func (c *Client) SubmitOrders(file []byte) error {
 	if len(file) > MaxOrdersFile {

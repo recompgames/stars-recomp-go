@@ -397,28 +397,26 @@ func TestFilesDisappear(t *testing.T) {
 // the computer players have to give the same.
 func TestComputerPlayersEqualGolden(t *testing.T) {
 	tables := tables(t)
-	games, _ := filepath.Glob(filepath.Join(golden(t), "*", "state.tsv"))
-	for _, path := range games {
-		game := filepath.Dir(path)
+	_, decomp := need(t)
+	list, err := os.ReadFile(filepath.Join(decomp, "tests", "golden_defs", "games.txt")) // name, years, 1 when the computer players play
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(list)) {
+		f := strings.Fields(line)
+		if len(f) != 3 || f[0] == "#" || f[2] != "1" {
+			continue
+		}
+		game := golden(t, f[0])
 		t.Run(filepath.Base(game), func(t *testing.T) {
 			t.Parallel()
 			all := readStates(t, game)
 			dir := copyOf(t, filepath.Join(game, "year_0"))
-			err := open(dir, tables, func(g *host.Game) error {
-				players, err := g.Status()
-				if slices.ContainsFunc(players, func(p host.PlayerStatus) bool { return !p.Computer }) {
-					t.Skip("people take part")
-				}
-				return err
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
 			old, _ := filepath.Glob(filepath.Join(dir, "GOLD.[XH][0-9]*"))
 			for _, name := range old {
 				os.Remove(name)
 			}
-			err = open(dir, tables, func(g *host.Game) error {
+			err := open(dir, tables, func(g *host.Game) error {
 				g.Random = all[0].computers
 				for year := range min(len(all)-1, 10) {
 					if err := g.Generate(time.UnixMilli(1)); err != nil || len(g.Warnings) != 0 {

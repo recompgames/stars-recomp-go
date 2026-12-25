@@ -128,6 +128,7 @@ func TestStatusLines(t *testing.T) {
 	}
 	// at a planet the waypoint gets the planet's name
 	c.AddWaypoint(at)
+	c.Place.First = client.NearWaypoints
 	status("WP #2", "X: "+itoa(at.X), "Y: "+itoa(at.Y), planet, "40.00 light years from "+c.FleetName(c.ID))
 	c.DeleteWaypoint(true)
 	// there and back again

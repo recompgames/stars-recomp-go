@@ -11,7 +11,7 @@ The port is non-commercial.
 |--|--|
 | Fidelity | **Same game.** Every rule, every random draw and every file format matches the original: the same orders give the same turn, and existing game files open. |
 | Source of truth | The `stars-decomp` repository: its guide `docs/REIMPLEMENTATION.md`, the chapters under `docs/reimplementation/`, and the C in `src/`. When a chapter and the C disagree, the C is right. Its older `docs/FILE_FORMATS.md` is corrected by section 15 of the chapter `files.md`; use the chapter. |
-| Original pictures and texts | Never in this repository or in the app package. The app reads them from the player's own `stars26i.exe`. |
+| Original pictures and texts | Never in this repository or in the app package. The only exception, decided by the owner, are the screenshots of the port in `docs/images`. The app reads them from the player's own `stars26i.exe`. |
 | Interface | Desktop keeps the original's pane layout. Phone and TV show the same content in layouts made for touch and for a D-pad remote. |
 | First release | Everything at once: single player, computer players, play-by-file hosting, network play, all five platforms. |
 | Serial number check | Left out. The port does not reproduce it and gives no help in getting around it in the original. The port behaves as a registered copy: every feature is open to every player. |

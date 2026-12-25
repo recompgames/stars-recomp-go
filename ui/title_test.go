@@ -24,7 +24,23 @@ func TestTitle(t *testing.T) {
 			t.Errorf("button %d: %q at %v and not at %v", n, b[n].Text, b[n].Rect, want)
 		}
 	}
-	expect(t, a, a.Text(551, 2, 60, 'i'))
+	texts := []string{a.Text(551, 2, 60, 'i')} // and the original's line about its distribution is left out
+	for _, w := range a.main().title.children() {
+		texts = append(texts, strings.ReplaceAll(w.(*widget.Button).Text, "&", ""))
+	}
+	got := map[string]bool{}
+	for _, s := range written(a) {
+		got[s] = true // the text of a button that is off is written twice
+	}
+	for _, s := range texts {
+		if !got[s] {
+			t.Errorf("%q is not on the title", s)
+		}
+		delete(got, s)
+	}
+	if len(got) != 0 {
+		t.Errorf("more is on the title: %v", got)
+	}
 	if m := a.main(); m.cursor(m.places.command.Min) != "" || m.Handle(a.Stack, widget.Event{Kind: widget.PointerDown, Pos: image.Pt(m.places.x+1, 300)}) {
 		t.Error("the lines between the panes are there")
 	}

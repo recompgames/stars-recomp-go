@@ -32,6 +32,7 @@ const (
 	CmdParameters    Command = 158
 	CmdWait          Command = 106
 	CmdGenerate      Command = 105
+	CmdGenerateKey   Command = 108 // F9
 	CmdShipDesign    Command = 125
 	CmdResearch      Command = 126
 	CmdBattlePlans   Command = 2012

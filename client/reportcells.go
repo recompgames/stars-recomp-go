@@ -16,7 +16,6 @@ const (
 	InkDarkYellow
 	InkDarkGreen
 	InkDarkBlue
-	InkGray
 	InkCargo // and the kind of cargo
 )
 

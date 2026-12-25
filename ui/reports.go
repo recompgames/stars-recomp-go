@@ -49,7 +49,7 @@ func reportCommands(a *App) {
 	for n := range 9 {
 		around(CmdOpenRecent+Command(n), a.leaveTutorial)
 	}
-	for _, c := range [...]Command{CmdGenerate, CmdGenerate10, CmdGenerate100, CmdGenerate1000} {
+	for _, c := range [...]Command{CmdGenerate, CmdGenerateKey, CmdGenerate10, CmdGenerate100, CmdGenerate1000} {
 		around(c, a.tutorialGenerate)
 	}
 }
@@ -411,8 +411,6 @@ func (w *reportWindow) drawCell(c *widget.Canvas, r image.Rectangle, row, column
 			style.Color = darkGreen
 		case client.InkDarkBlue:
 			style.Color = darkBlue
-		case client.InkGray:
-			style.Color = widget.Shadow
 		default:
 			style.Color = cargoColors[t.Ink-client.InkCargo]
 		}

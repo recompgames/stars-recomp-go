@@ -73,6 +73,8 @@ type App struct {
 	touch, mouseThere bool
 	remote            remoteKeys
 
+	stopKeys func() bool // Shift and Ctrl are down: they end a series of years
+
 	screen screen
 	mouse  widget.Event // the last one of the mouse
 	device float64      // pixels per device-independent pixel
@@ -96,6 +98,7 @@ func DefaultDir() (string, error) {
 func NewApp(dir string, pick func()) *App {
 	a := &App{Stack: &widget.Stack{}, Dir: dir, PickProgram: pick, device: 1, mouseThere: true}
 	a.Input = &deviceInput{scale: a.scale}
+	a.stopKeys = func() bool { return ebiten.IsKeyPressed(ebiten.KeyShift) && ebiten.IsKeyPressed(ebiten.KeyControl) }
 	var settingsErr error
 	a.Settings, settingsErr = LoadSettings(dir)
 	assets, err := loadProgram(dir)

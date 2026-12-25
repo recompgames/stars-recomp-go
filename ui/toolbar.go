@@ -73,11 +73,12 @@ type toolbar struct {
 	inside bool
 	tip    tool // the button the mouse is on
 	rested int  // ticks since it came there
+	noTip  int  // ticks since a tip was visible
 	mouse  image.Point
 }
 
 func newToolbar(a *App) *toolbar {
-	t := &toolbar{app: a, held: toolNone, tip: toolNone}
+	t := &toolbar{app: a, held: toolNone, tip: toolNone, noTip: nextTipAtOnce + 1}
 	t.percent = widget.NewTextField(image.Rectangle{}, "", 4)
 	t.list = widget.NewButton(image.Rectangle{}, "", func() {
 		var items []widget.MenuItem
@@ -139,7 +140,12 @@ func (t *toolbar) isOn(which tool) bool {
 
 func (t *toolbar) Draw(c *widget.Canvas) {
 	c.Fill(t.Rect, widget.Face)
-	c.Frame(t.Rect, widget.Black, widget.Black)
+	r := t.Rect
+	box(c, r.Min.X, r.Min.Y, r.Dx(), 1, widget.Black)
+	box(c, r.Min.X, r.Max.Y-1, r.Dx(), 1, widget.Black)
+	if t.app.Settings.Layout == 0 {
+		box(c, r.Min.X, r.Min.Y, 1, r.Dy(), widget.Black)
+	}
 	for _, item := range toolbarOrder {
 		if item < 0 {
 			continue
@@ -182,11 +188,21 @@ func (t *toolbar) drawButton(c *widget.Canvas, r image.Rectangle, item tool, pre
 	t.app.Assets.part(c, "178", from.Add(image.Pt(int(item)*pictureWidth, 0)), r.Min.Add(image.Pt(2+pressed, 2+pressed)))
 }
 
+// In ticks: a tip comes after 0.7 seconds and goes after ten more. It comes at once when another one was visible less
+// than 0.4 seconds ago.
+const (
+	tipAfter      = 42
+	tipUntil      = tipAfter + 600
+	nextTipAtOnce = 24
+)
+
+func (t *toolbar) tipIsVisible() bool {
+	return !t.Hidden && t.tip != toolNone && t.rested >= tipAfter && t.rested <= tipUntil
+}
+
 // drawTip shows what the button under the mouse is for. It lies above the panes.
 func (t *toolbar) drawTip(c *widget.Canvas) {
-	const after = 42 // ticks: 0.7 seconds
-	const until = after + 600
-	if t.Hidden || t.tip == toolNone || t.rested < after || t.rested > until {
+	if !t.tipIsVisible() {
 		return
 	}
 	n := percentToolText
@@ -202,12 +218,24 @@ func (t *toolbar) drawTip(c *widget.Canvas) {
 	c.Text(r.Min.Add(image.Pt(3, 3)), text, widget.Style{})
 }
 
-func (t *toolbar) Tick(*widget.Stack) { t.rested++ }
+func (t *toolbar) Tick(*widget.Stack) {
+	t.noTip++
+	if t.tipIsVisible() {
+		t.noTip = 0
+	}
+	t.rested++
+}
 
-// hover notes where the mouse is, wherever it is in the main window.
+// hover notes where the mouse is, wherever it is in the main window. After a click there is no tip until it moves.
 func (t *toolbar) hover(p image.Point) {
+	if p == t.mouse {
+		return
+	}
 	if at := t.at(p); at != t.tip {
 		t.tip, t.rested = at, 0
+		if t.noTip <= nextTipAtOnce {
+			t.rested = tipAfter
+		}
 	}
 	t.mouse = p
 }
@@ -221,7 +249,7 @@ func (t *toolbar) Handle(s *widget.Stack, e widget.Event) bool {
 		switch {
 		case e.Right || at < 0:
 		case at == toolMinefields || at == toolDesignMenu || at == toolClassMenu || at == toolZoom:
-			t.press(at)
+			t.pressAt(at, e.Pos)
 		case at > toolLastView || !t.isOn(at):
 			t.held, t.inside = at, true
 		}
@@ -278,8 +306,14 @@ func (t *toolbar) toggle(which tool) {
 	t.changed()
 }
 
-// press does what a button is for.
+// press does what a button is for. A menu opens below it.
 func (t *toolbar) press(which tool) {
+	r := t.place(which)
+	t.pressAt(which, image.Pt(r.Min.X, r.Max.Y))
+}
+
+// pressAt is the same with the place for the menu.
+func (t *toolbar) pressAt(which tool, at image.Point) {
 	var items []widget.MenuItem
 	switch {
 	case which <= toolLastView:
@@ -297,8 +331,7 @@ func (t *toolbar) press(which tool) {
 		t.toggle(which)
 		return
 	}
-	r := t.place(which)
-	widget.OpenMenu(t.app.Stack, image.Pt(r.Min.X, r.Max.Y), items)
+	widget.OpenMenu(t.app.Stack, at, items)
 }
 
 func (t *toolbar) minefieldMenu() []widget.MenuItem {

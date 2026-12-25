@@ -22,7 +22,10 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | tools/coverage | 99.2 % (1 of 120) |
 | tools/icon | 94.0 % (3 of 50) |
 | tools | 88.6 % (9 of 79) |
-| ui, ui/widget, ui/font, mobile, cmd/stars | not finished: their blocks are not in the list yet, so make cover fails on them |
+| ui | UIPCT |
+| ui/widget | 100 % |
+| ui/font | 80 % (1 of 5) |
+| cmd/stars | 33 % (6 of 9: `main` alone) |
 
 ## Functions with blocks that no test runs
 
@@ -40,3 +43,26 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | `tools.thisHost` | The names of Windows and of Intel processors, run only there |
 | `tools/coverage.main` | Only calls `run` |
 | `tools/icon.main` | Only calls `run` |
+| `cmd/stars.main` | Only opens the window and starts the program |
+| `ui.App.LayoutF` | Asks the monitor for its scale; the rest is `ui.App.arrange`, which the tests call |
+| `ui.App.Update` | A file dropped onto the window that is not the program, and a window that is being closed. The tests call `dropped`, `showError` and `closeWindow` |
+| `ui.deviceInput.Events` | Mouse, keys and touches of a real window |
+| `ui.keyOf` | The letters of the keyboard's layout, which only a system with a window knows |
+| `ui.NewAssets` | A picture that is missing or damaged: the program was checked by its checksum when it was imported |
+| `ui.newSprites` | A picture that is missing or damaged: the program was checked by its checksum when it was imported |
+| `ui.newScanner` | A picture that is missing or damaged: the program was checked by its checksum when it was imported |
+| `ui.newInfoPanel` | The field to detonate is shown only for a minefield of the player, so the order is not refused |
+| `ui.techPanel.fillYellow` | A picture that is missing or damaged: the program was checked by its checksum when it was imported |
+| `ui.App.dialog` | A dialog, menu or text that is missing in the program: as above |
+| `ui.App.find` | A dialog, menu or text that is missing in the program: as above |
+| `ui.App.menus` | A dialog, menu or text that is missing in the program: as above |
+| `ui.App.yearText` | A dialog, menu or text that is missing in the program: as above |
+| `ui/font.parsed` | The font is part of this program and can be read |
+| `ui.App.openBattlePlans` | The order that the window makes is always valid, so the client does not refuse it |
+| `ui.App.changePassword` | The order that the window makes is always valid, so the client does not refuse it |
+| `ui.App.createFromFile` | The folder of a file that was read a line before cannot be opened |
+| `ui.App.openAsHost` | The password and the mark of a host file that was read a line before cannot be read |
+| `ui.App.startServer` | The key derivation fails only in the FIPS mode; a connection over the internet needs the network program and the network (TestNetworkGameOverInternet, with STARS_NET_TESTS=1) |
+| `ui.App.connect` | The key derivation fails only in the FIPS mode; a connection over the internet needs the network program and the network (TestNetworkGameOverInternet, with STARS_NET_TESTS=1) |
+| `ui.netHosted.close` | The lines for a game over the internet: as above |
+| `ui.netHosted.show` | The lines for a game over the internet: as above |

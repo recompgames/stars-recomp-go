@@ -2,7 +2,10 @@ package ui
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
+	"image"
 	"net"
 	"os"
 	"path/filepath"
@@ -325,4 +328,301 @@ func TestRaceName(t *testing.T) {
 			t.Errorf("%+v: %q and not %q", form, got, want)
 		}
 	}
+}
+
+// oddGame is a host's game that goes wrong.
+type oddGame struct {
+	netplay.Game
+	universe, turn func() ([]byte, error)
+	generate       func() error
+}
+
+func (g oddGame) UniverseFile() ([]byte, error) {
+	if g.universe != nil {
+		return g.universe()
+	}
+	return g.Game.UniverseFile()
+}
+
+func (g oddGame) TurnFile(player int) ([]byte, error) {
+	if g.turn != nil {
+		return g.turn()
+	}
+	return g.Game.TurnFile(player)
+}
+
+func (g oddGame) Generate(now time.Time) error {
+	if g.generate != nil {
+		return g.generate()
+	}
+	return g.Game.Generate(now)
+}
+
+// serve hosts a game at a free port, and joins it as the first player.
+func serve(t *testing.T, a *App, game netplay.Game) (*netplay.Server, *netJoined) {
+	t.Helper()
+	code := netplay.NewCode()
+	keys, err := netplay.DeriveKeys(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := netplay.LAN{Address: "127.0.0.1:0"}.Host(keys.Topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := netplay.NewServer(game, keys, time.Now)
+	go s.Serve(l)
+	t.Cleanup(s.Close)
+	n := &netJoined{a: a, keys: keys, orders: make(chan []byte, 1), ended: make(chan struct{})}
+	n.way = netplay.LAN{Address: fmt.Sprint("127.0.0.1:", l.(*netplay.LANListener).Port())}
+	n.ctx, n.cancel = context.WithCancel(context.Background())
+	t.Cleanup(func() {
+		n.cancel()
+		if n.client != nil {
+			n.client.Close()
+		}
+	})
+	return s, n
+}
+
+func TestBadFilesOfHost(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder, "abc")
+	game := netplay.HostGame(mustOpenHost(t, a, folder, "Three"))
+	hash := engine.PasswordHash([]byte("abc"))
+	trouble := func() ([]byte, error) { return nil, errors.New("no file") }
+	garbage := func() ([]byte, error) { return []byte("this is no file of a game"), nil }
+	for name, c := range map[string]struct {
+		game oddGame
+		want error // nil = any
+	}{
+		"no universe":      {oddGame{universe: trouble}, nil},
+		"another universe": {oddGame{universe: garbage}, errBadFile},
+		"no turn":          {oddGame{turn: trouble}, nil},
+		"another turn":     {oddGame{turn: garbage}, errBadFile},
+	} {
+		c.game.Game = game
+		_, n := serve(t, a, c.game)
+		n.hash.Store(hash)
+		n.newHash.Store(hash)
+		if err := n.ask(true, n.fetchAll); err == nil || c.want != nil && !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	// the new password counts when the old one is refused
+	_, n := serve(t, a, game)
+	n.newHash.Store(hash)
+	if err := n.ask(true, n.fetchAll); err != nil || !n.loggedIn {
+		t.Fatal("the new password is not tried:", err)
+	}
+
+	// the files cannot be written
+	turn := filepath.Join(n.folder, netBase+".m1")
+	remove(t, turn)
+	if err := os.MkdirAll(filepath.Join(turn, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.ask(true, n.fetchTurn); err == nil {
+		t.Error("the turn is written over a folder")
+	}
+	if err := os.RemoveAll(n.folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(n.folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.ask(true, n.fetchAll); err == nil {
+		t.Error("the universe is written without a folder")
+	}
+
+	// a new year whose turn cannot be fetched
+	_, n = serve(t, a, oddGame{Game: game, turn: trouble})
+	n.newHash.Store(hash)
+	n.year = -1
+	waiting := []byte("orders")
+	if err := n.ask(true, func() error { return n.exchange(&waiting) }); err == nil || n.year != -1 || n.told {
+		t.Error("the year without a turn is taken:", err)
+	}
+}
+
+func TestEnterTrouble(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder)
+	game := netplay.HostGame(mustOpenHost(t, a, folder, "Three"))
+	good, err := game.TurnFile(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	races := func(n *netJoined) *widget.List {
+		var status netplay.GameStatus
+		if err := n.ask(false, func() (err error) { status, err = n.client.Status(); return err }); err != nil {
+			t.Fatal(err)
+		}
+		n.chooseRace(status)
+		list := ofType[*widget.List](t, a)[0]
+		list.Select(0)
+		return list
+	}
+
+	// the player gives up while the turn is on its way
+	asked, answer := make(chan struct{}), make(chan struct{})
+	_, n := serve(t, a, oddGame{Game: game, turn: func() ([]byte, error) { close(asked); <-answer; return good, nil }})
+	races(n).OnOpen(0)
+	<-asked
+	top(t, a).OnEscape()
+	until(t, a, "the end", idle(a))
+	close(answer)
+	if onlyWindow(t, a); a.Game != nil || a.files.net != nil {
+		t.Error("the game is open")
+	}
+
+	// a turn that has the right head but is cut off
+	_, n = serve(t, a, oddGame{Game: game, turn: func() ([]byte, error) { return good[:len(good)/2], nil }})
+	races(n)
+	push(t, a, "Play")
+	until(t, a, "the turn", idle(a))
+	says(t, a, a.fileText(files.MsgDamaged, netBase+".m1"), "OK")
+	if onlyWindow(t, a); a.Game != nil || a.files.net != nil {
+		t.Error("a damaged turn is open")
+	}
+
+	// the host has hung up while the player was thinking
+	_, n = serve(t, a, game)
+	list := races(n)
+	n.client.Close()
+	list.OnOpen(0)
+	until(t, a, "the turn", idle(a))
+	if a.Game == nil || a.files.net != n {
+		t.Fatalf("no turn: %q", written(a))
+	}
+	a.Command(CmdPassword)
+	for _, f := range ofType[*widget.TextField](t, a) {
+		f.SetText("abc")
+	}
+	push(t, a, "OK")
+	if hash := engine.PasswordHash([]byte("abc")); n.newHash.Load() != hash || len(a.Game.Log()) != 1 {
+		t.Errorf("the connection has the password %d; %d orders", n.newHash.Load(), len(a.Game.Log()))
+	}
+	a.closeGame()
+}
+
+func TestBusyHost(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder)
+	h := mustOpenHost(t, a, folder, "Three")
+	game := netplay.HostGame(h)
+	began, end := make(chan struct{}, 1), make(chan error)
+	s, n := serve(t, a, oddGame{Game: game, generate: func() error { began <- struct{}{}; return <-end }})
+	if err := n.ask(true, n.fetchAll); err != nil {
+		t.Fatal(err)
+	}
+
+	// the window of the host
+	host := &netHosted{a: a, game: h, server: s, code: "CODE"}
+	a.files.srv = host
+	a.layout = layoutPhone
+	host.show()
+	if got := strings.Join(written(a), "|"); !strings.Contains(got, "Keep the app open") {
+		t.Errorf("the phone does not say that the app has to stay open: %q", got)
+	}
+	a.layout = layoutDesktop
+	a.Stack.Close(a.Stack.Top())
+	a.Command(CmdNetHost)
+	expect(t, a, "Game code:  CODE")
+
+	s.GenerateNow()
+	<-began
+	if state, making := host.look(); !making || state != "The next turn is being made..." {
+		t.Error("the host says", state)
+	}
+	n.told = true
+	go n.run()
+	n.send([]byte("no orders"))
+	time.Sleep(50 * time.Millisecond) // the host answers that he is busy
+	end <- errors.New("no power")
+	until(t, a, "the refusal of the orders", func() bool { return len(a.Stack.Layers()) == 3 }) // a second later they are sent again
+	push(t, a, "OK")
+	if state, making := host.look(); making || !strings.HasSuffix(state, "no power") {
+		t.Error("the host says", state)
+	}
+	host.ended = errors.New("no cable")
+	hurry(t, a)
+	expect(t, a, "Nobody can connect any more: no cable")
+
+	host.list.Select(-1)
+	layers := len(a.Stack.Layers())
+	if host.export(); len(a.Stack.Layers()) != layers {
+		t.Error("the turn of nobody is exported")
+	}
+	a.files.srv = nil
+	a.Stack.Close(a.Stack.Top())
+	n.close() // while it waits
+	<-n.ended
+
+	// ... and while the host answers
+	asked, answer := make(chan struct{}), make(chan struct{})
+	_, n = serve(t, a, oddGame{Game: game, turn: func() ([]byte, error) { close(asked); <-answer; return nil, errors.New("late") }})
+	n.year = -1
+	go n.run()
+	n.send([]byte("no orders"))
+	<-asked
+	n.close()
+	close(answer)
+	if update(t, a); len(a.Stack.Layers()) != 1 {
+		t.Errorf("the player is told: %q", written(a))
+	}
+}
+
+func TestHostFilesTrouble(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	a.Settings.Extra = map[string]string{folderSetting: folder, portSetting: "4321"}
+	twoPeople(t, a, folder)
+	h := mustOpenHost(t, a, folder, "Three")
+	if a.pearDir() != netplay.PearDir() {
+		t.Error("the network program is looked for in", a.pearDir())
+	}
+	a.Command(CmdNetHost)
+	write(t, a, "Three.hst")
+	push(t, a, "Open")
+	if got := ofType[*widget.TextField](t, a)[0].Text(); got != "4321" {
+		t.Error("the port is", got)
+	}
+	push(t, a, "Cancel")
+	onlyWindow(t, a)
+
+	readOnly(t, folder)
+	complains(t, a, "a host file that cannot be marked", func() { a.startServer(h, overLAN, 0, 0) })
+	if writable(t, folder); a.files.srv != nil {
+		t.Error("the game is hosted")
+	}
+
+	failure := errors.New("no file")
+	bad := oddGame{Game: netplay.HostGame(h), turn: func() ([]byte, error) { return nil, failure }, generate: func() error { return failure }}
+	if err := (servedGame{bad, h}).Generate(time.Now()); err != failure {
+		t.Error("the error of the turn is", err)
+	}
+	s, _ := serve(t, a, bad)
+	host := &netHosted{a: a, game: h, server: s, list: widget.NewList(image.Rect(0, 0, 100, 100), "one", "two")}
+	host.list.Select(0)
+	host.export()
+	complains(t, a, "a turn that cannot be read", func() { push(t, a, "Save"); push(t, a, "Yes") })
+
+	s, _ = serve(t, a, netplay.HostGame(h))
+	host.server = s
+	other := t.TempDir()
+	a.Settings.Extra[folderSetting] = other
+	host.export()
+	readOnly(t, other)
+	complains(t, a, "a turn that cannot be written", func() { push(t, a, "Save") })
+	writable(t, other)
+
+	unreadable(t, filepath.Join(other, "Three.x1"))
+	host.importOrders()
+	write(t, a, "Three.x1")
+	complains(t, a, "orders that cannot be read", func() { push(t, a, "Open") })
 }

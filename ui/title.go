@@ -81,17 +81,16 @@ const titleSize = widget.TextSize * 10 / 8 // 10 point
 
 func (t *title) draw(c *widget.Canvas, r image.Rectangle) {
 	const (
-		picture                      = "449"
-		version                      = 551
-		dataSegment, rights, letters = 35, 1012, 34
+		picture = "449"
+		version = 551
 	)
 	a := t.app
 	c.Picture(a.Assets.Bitmaps[picture], r)
 	st := widget.Style{Size: titleSize, Bold: true, Align: 1, Color: color.RGBA{255, 127, 255, 255}}
 	r.Min.Y = t.buttons[0].Rect.Min.Y - 9*line/2
 	r.Max.Y = r.Min.Y + 3*line/2
+	// The original's second line, about its own distribution, is left out on purpose.
 	c.TextIn(r, a.Text(version, 2, 60, 'i'), st)
-	c.TextIn(r.Add(image.Pt(0, 3*line/2)), string(a.Assets.Data.Image.Segment(dataSegment)[rights:rights+letters]), st)
 	for _, b := range t.children() {
 		b.Draw(c)
 	}

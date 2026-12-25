@@ -415,7 +415,7 @@ func TestTurnsByFiles(t *testing.T) {
 	if all := mustStatus(t, h, folder); all[1].State != 2 || all[0].State != 0 {
 		t.Errorf("the turn was not taken back: %+v", all)
 	}
-	two.Command(CmdGenerate) // with others it means to wait
+	two.Command(CmdGenerateKey) // with others it means to wait
 	hurry(t, h)
 	until(t, h, "the turn", idle(h))
 	hurry(t, two)
@@ -745,5 +745,50 @@ func TestFolders(t *testing.T) {
 	texts := strings.Join(written(a), "|")
 	if !strings.Contains(texts, "a.m1") || len(a.Stack.Layers()) < 3 {
 		t.Error("no message about the folder:", texts)
+	}
+}
+
+func TestGenerateFromMenuAsks(t *testing.T) {
+	const isHosted = 98
+	a, in := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder)
+	a.openPath(filepath.Join(folder, "Three.m1"))
+	turnedIn := func() bool { return mustStatus(t, a, folder)[0].State == 0 }
+	orders := filepath.Join(folder, "Three.x1")
+	a.Command(CmdGenerate)
+	if turnedIn() {
+		t.Error("turned in before the answer")
+	}
+	says(t, a, a.Text(isHosted), "No")
+	if _, err := os.Stat(orders); err == nil || turnedIn() {
+		t.Error("turned in after No")
+	}
+	onlyWindow(t, a)
+	a.Command(CmdGenerate)
+	says(t, a, a.Text(isHosted), "Yes")
+	push(t, a, "Stop Waiting")
+	says(t, a, a.Text(394), "Yes")
+
+	in.key(t, a, widget.Event{Key: widget.KeyF1 + 8})
+	if !turnedIn() {
+		t.Error("F9 does not turn in")
+	}
+	push(t, a, "Stop Waiting")
+	says(t, a, a.Text(394), "Yes")
+}
+
+func TestShiftAndControlEndTheYears(t *testing.T) {
+	a, _ := newProgram(t)
+	newTinyGame(t, a, t.TempDir())
+	a.stopKeys = func() bool { return true }
+	a.makeTurns(mustOpenHost(t, a, a.files.folder, "Tiny"), 100, func(err error) {
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	until(t, a, "the end", idle(a))
+	if got := yearOf(t, a.files.folder, "Tiny"); got != 2401 {
+		t.Error("the years go on to", got)
 	}
 }

@@ -311,24 +311,18 @@ func TestDropDownRowStyle(t *testing.T) {
 	}
 }
 
-func TestTabsAndScrollBar(t *testing.T) {
+func TestScrollBarKeys(t *testing.T) {
 	bar := &ScrollBar{Horizontal: true, Max: 100}
 	bar.Rect = image.Rect(10, 40, 210, 56)
-	first, second := &Panel{Kids: []Widget{bar}}, &Panel{Kids: []Widget{NewButton(image.Rect(10, 40, 60, 60), "x", nil)}}
-	first.Rect, second.Rect = image.Rect(0, 20, 300, 200), image.Rect(0, 20, 300, 200)
-	tabs := &Tabs{Titles: []string{"One", "Two"}, Pages: []*Panel{first, second}}
-	tabs.Rect = image.Rect(0, 0, 300, 200)
-	s := newStack(tabs)
+	s := newStack(bar)
 	s.Next()
-	s.Next()
-	send(s, key(KeyRight), key(KeyRight), key(KeyLeft), key(KeyPageDown))
-	if s.Focused() != bar || bar.Value != 11 {
-		t.Errorf("value %d", bar.Value)
-	}
-	r := tabs.titles()[1].Min.Add(image.Pt(5, 5))
-	send(s, down(r.X, r.Y), up(r.X, r.Y))
-	if tabs.Index != 1 || len(s.Focusables()) != 2 || s.Focused() != tabs {
-		t.Errorf("page %d, %d focusable", tabs.Index, len(s.Focusables()))
+	for _, step := range []struct {
+		key  Key
+		want int
+	}{{KeyRight, 1}, {KeyPageDown, 11}, {KeyLeft, 10}, {KeyPageUp, 0}, {KeyDownArrow, 0}} {
+		if send(s, key(step.key)); bar.Value != step.want {
+			t.Errorf("key %d: value %d and not %d", step.key, bar.Value, step.want)
+		}
 	}
 }
 

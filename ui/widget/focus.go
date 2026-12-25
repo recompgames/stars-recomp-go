@@ -40,6 +40,16 @@ func directionOf(k Key) image.Point {
 	return image.Point{}
 }
 
+// onMap puts the cross at its first place, when it was not on this map.
+func (c *Compact) onMap(at *spot, m Snapper) {
+	if c.crossOn != at.w || !c.cross.In(at.at) {
+		c.crossOn, c.cross = at.w, m.Start()
+	}
+}
+
+// MoveCross puts the cross somewhere else on the map.
+func (c *Compact) MoveCross(p image.Point) { c.cross = p }
+
 // remote handles a key of the remote control; false leaves it to the usual way of keys.
 func (s *Stack) remote(e Event) bool {
 	c := s.Compact
@@ -47,9 +57,7 @@ func (s *Stack) remote(e Event) bool {
 	dir := directionOf(e.Key)
 	if at != nil {
 		if snap, ok := at.w.(Snapper); ok && at.page == nil {
-			if !c.cross.In(at.at) {
-				c.cross = snap.Start()
-			}
+			c.onMap(at, snap)
 			switch {
 			case dir != image.Point{}:
 				c.cross = snap.Snap(c.cross, dir, e.Held)
@@ -90,7 +98,7 @@ func (s *Stack) remote(e Event) bool {
 		if at.w != s.Focused() {
 			if at.cell.w == at.w && at.cell.zoom > 0 { // painted
 				r := at.at.Intersect(at.page.port)
-				c.aiming, c.cross = true, r.Min.Add(r.Max).Div(2)
+				c.aiming, c.crossOn, c.cross = true, at.w, r.Min.Add(r.Max).Div(2)
 				return true
 			}
 			s.click(at.at.Min.Add(at.at.Max).Div(2), e.Right) // in a window above the others
@@ -293,9 +301,8 @@ func (s *Stack) drawRemote(c *Canvas) {
 	}
 	cross := k.aiming
 	if snap, ok := at.w.(Snapper); ok && at.page == nil {
-		if cross = true; !k.cross.In(at.at) {
-			k.cross = snap.Start()
-		}
+		cross = true
+		k.onMap(at, snap)
 	} else {
 		in := c
 		if at.page != nil {

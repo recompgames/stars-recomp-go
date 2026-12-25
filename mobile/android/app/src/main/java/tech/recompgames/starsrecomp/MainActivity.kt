@@ -23,6 +23,7 @@ import tech.recompgames.starsrecomp.mobile.Shell
 
 class MainActivity : Activity(), Shell {
     private lateinit var view: GameView
+    private var television = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -32,7 +33,7 @@ class MainActivity : Activity(), Shell {
             net = NetWorklet(applicationContext.assets).also(Mobile::setNetSink)
         }
         Mobile.setShell(this)
-        val television = getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        television = getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         Mobile.setDevice(!television)
 
         view = GameView(this) {
@@ -113,10 +114,12 @@ class MainActivity : Activity(), Shell {
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(ask, if (program) PROGRAM else GAME_FILE)
-        } catch (e: ActivityNotFoundException) { // so it is on televisions
-            if (!takePushed()) say(getString(R.string.no_picker, getExternalFilesDir(null)?.absolutePath))
+        } catch (e: ActivityNotFoundException) {
+            sayNoPicker()
         }
     }
+
+    private fun sayNoPicker() = say(getString(R.string.no_picker, getExternalFilesDir(null)?.absolutePath))
 
     override fun shareFile(name: String) = runOnUiThread {
         val data = Mobile.exportFile(name)
@@ -142,6 +145,7 @@ class MainActivity : Activity(), Shell {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (result == RESULT_OK) data?.data?.let { take(it, request == PROGRAM) }
+        else if (television) sayNoPicker() // it has only a stand-in that shows nothing
     }
 
     private fun receive(intent: Intent) {
@@ -185,8 +189,8 @@ class MainActivity : Activity(), Shell {
     }
 
     /** Files that were copied into the app's outer folder over a cable, for a television without a file picker. */
-    private fun takePushed(): Boolean {
-        val files = getExternalFilesDir(null)?.listFiles { f -> f.isFile && f.length() <= MOST } ?: return false
+    private fun takePushed() {
+        val files = getExternalFilesDir(null)?.listFiles { f -> f.isFile && f.length() <= MOST } ?: return
         for (file in files.sortedBy { !it.name.endsWith(".exe", true) }) { // the program first
             val wrong = try {
                 val data = file.readBytes()
@@ -197,7 +201,6 @@ class MainActivity : Activity(), Shell {
             if (wrong.isNotEmpty()) say(wrong)
             file.delete()
         }
-        return files.isNotEmpty()
     }
 
     private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()

@@ -2,7 +2,7 @@ package ui
 
 import (
 	"fmt"
-	"image"
+	"image" "image/color"
 	"os"
 	"path/filepath"
 	"slices"
@@ -135,7 +135,7 @@ func TestArrange(t *testing.T) {
 					t.Errorf("large %v, %v, %v: %+v", large, size, start, p)
 				}
 				again := d
-				if arrange(size, large, true, &again); again != d && !large {
+				if arrange(size, large, true, &again); again != d {
 					t.Errorf("large %v, %v: %v is corrected again to %v", large, size, d, again)
 				}
 			}
@@ -535,6 +535,10 @@ func TestToolbarTip(t *testing.T) {
 		return out
 	}
 	for which, want := range map[tool]int{1: 359, toolPercent: 376} {
+		for range 30 { // the one before is forgotten
+			*in = events{{Kind: widget.PointerMove, Pos: image.Pt(300, 300)}}
+			update(t, a)
+		}
 		*in = events{{Kind: widget.PointerMove, Pos: b.place(which).Min.Add(image.Pt(2, 6))}}
 		update(t, a)
 		if tip() != "" {
@@ -557,5 +561,127 @@ func TestToolbarTip(t *testing.T) {
 	update(t, a)
 	if b.tip != toolNone {
 		t.Error("a finger gets a tip")
+	}
+}
+
+func TestFirstOwnGoesOnToFleet(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	c := a.Game
+	planet, fleet := a.byNumber(engine.ObjectPlanet)[0], a.byNumber(engine.ObjectFleet)[0]
+	selectNothing(c)
+	for n, want := range []uint16{engine.ObjectPlanet, engine.ObjectFleet, engine.ObjectPlanet} {
+		id := map[uint16]uint16{engine.ObjectPlanet: planet, engine.ObjectFleet: fleet}[want]
+		if in.typed(t, a, "f"); c.Kind != want || c.ID != id {
+			t.Errorf("f number %d: kind %d, number %d", n+1, c.Kind, c.ID)
+		}
+	}
+	c.Game.PlanetByID(planet).Owner = client.None
+	in.typed(t, a, "ff")
+	if c.Kind != engine.ObjectFleet || c.ID != fleet {
+		t.Error("f leaves the only fleet")
+	}
+}
+
+func TestCaptionName(t *testing.T) {
+	for file, want := range map[string]string{"LONGERNAME.M2": "longerna.m2", "Tiny.m2": "tiny.m2"} {
+		if got := captionName(file, 1); got != want {
+			t.Errorf("%s: %s", file, got)
+		}
+	}
+}
+
+func TestArrangeKeepsWantedHeights(t *testing.T) {
+	for _, large := range []bool{false, true} {
+		d := [3]int{396, 300, 300}
+		p := arrange(image.Pt(1000, 400), large, true, &d)
+		if d != [3]int{396, 300, 300} || p.message.Dy() >= 300 || p.info.Dy() >= 300 {
+			t.Errorf("large %v: %v, messages %v, summary %v", large, d, p.message, p.info)
+		}
+	}
+	a, _ := openGame(t, "turn_1", 1)
+	a.Command(CmdLayoutLarge)
+	m := a.main()
+	a.Settings.Dividers[0] = [3]int{396, 300, 300}
+	m.resize(image.Pt(1000, 400))
+	m.drag.x, m.from, m.begin = true, image.Pt(400, 200), m.places
+	if m.dragTo(image.Pt(390, 200)); a.Settings.Dividers[0] != [3]int{386, 300, 300} {
+		t.Error("the width is dragged, and the heights are", a.Settings.Dividers[0])
+	}
+}
+
+func TestToolbarBorder(t *testing.T) {
+	a, _ := openGame(t, "turn_1", 1)
+	b := a.main().toolbar
+	for _, layout := range []Command{CmdLayoutLarge, CmdLayoutLarge + 1} {
+		a.Command(layout)
+		r := b.Rect
+		var got []image.Rectangle
+		b.Draw(&widget.Canvas{Image: ebiten.NewImage(1000, 720), Scale: 1, OnFill: func(f image.Rectangle, col color.Color) {
+			if col == widget.Black && (f.Dx() == r.Dx() || f.Dy() == r.Dy()) {
+				got = append(got, f)
+			}
+		}})
+		want := []image.Rectangle{image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y+1), image.Rect(r.Min.X, r.Max.Y-1, r.Max.X, r.Max.Y)}
+		if layout == CmdLayoutLarge {
+			want = append(want, image.Rect(r.Min.X, r.Min.Y, r.Min.X+1, r.Max.Y))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("layout %d: %v, not %v", layout-CmdLayoutLarge, got, want)
+		}
+	}
+}
+
+func TestToolbarMenuPlace(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	b := a.main().toolbar
+	for _, which := range []tool{toolMinefields, toolDesignMenu, toolClassMenu, toolZoom} {
+		at := middle(b.place(which))
+		*in = events{{Kind: widget.PointerDown, Pos: at, Clicks: 1}}
+		update(t, a)
+		m, ok := a.Stack.Top().(*widget.Menu)
+		if !ok || m.Rect.Min != at {
+			t.Fatalf("tool %d opens %T at %v, not at %v", which, a.Stack.Top(), a.Stack.Top().Common().Rect, at)
+		}
+		a.Stack.Close(m)
+	}
+	b.press(toolZoom) // without a mouse
+	if r := b.place(toolZoom); a.Stack.Top().Common().Rect.Min != image.Pt(r.Min.X, r.Max.Y) {
+		t.Error("the menu is not below its button")
+	}
+}
+
+func TestNextTipAtOnce(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	b := a.main().toolbar
+	move := func(which tool, ticks int) {
+		at := image.Pt(300, 300)
+		if which != toolNone {
+			at = middle(b.place(which))
+		}
+		for range ticks {
+			*in = events{{Kind: widget.PointerMove, Pos: at}}
+			update(t, a)
+		}
+	}
+	move(1, 50)
+	if !b.tipIsVisible() {
+		t.Fatal("no tip")
+	}
+	if move(2, 1); !b.tipIsVisible() {
+		t.Error("the next tip does not come at once")
+	}
+	move(toolNone, 20)
+	if move(3, 1); !b.tipIsVisible() {
+		t.Error("the tip does not come at once after a third of a second")
+	}
+	move(toolNone, 30)
+	if move(1, 1); b.tipIsVisible() {
+		t.Error("the tip comes at once after half a second")
+	}
+	move(1, 50)
+	*in = events{{Kind: widget.PointerDown, Pos: middle(b.place(toolIdle)), Clicks: 1}, {Kind: widget.PointerUp, Pos: middle(b.place(toolIdle))}}
+	update(t, a)
+	if move(toolIdle, 100); b.tipIsVisible() {
+		t.Error("a tip comes after a click, though the mouse does not move")
 	}
 }

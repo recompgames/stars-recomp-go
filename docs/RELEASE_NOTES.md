@@ -19,6 +19,23 @@ and reads its pictures, texts and tables from it. Nothing of the original is in 
 The desktop packages are not signed by a known developer. macOS refuses the first start until you allow it in System Settings, Privacy &
 Security; Windows shows a warning. The Android package is a debug build.
 
+### Android
+
+Android 10 (API level 29) is the oldest version that the network runtime runs on. The package has the libraries for three processors and is
+about 250 MB large. Files of a game come in and go out through the file menu, "open with" and the share sheet.
+
+A television has no file picker. Copy the program into the app's folder with a computer that has `adb`:
+
+1. Switch on the developer options and debugging of the television, and connect: `adb connect <address of the television>`.
+2. Install the package and start the app once, so that its folder is there.
+3. `adb push stars26i.exe /sdcard/Android/data/tech.recompgames.starsrecomp/files/`
+4. Leave the app with the home key and start it again. It takes the file and deletes this copy. Files of a game come in the same way.
+
+On the map the arrows go to the next planet or fleet, select chooses it, and a long select opens a menu with everything else. In a picture, such as
+the hull in the ship designer, select starts a cross that the arrows move; back ends it. While a window of the tutorial is open, back goes to it.
+
+A player who hosts a network game must keep the app open: Android stops the network of an app in the background.
+
 ## What is in it
 
 - The game with the original's rules, files and computer players: a game can go back and forth between this program and the original.

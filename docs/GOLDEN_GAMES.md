@@ -106,6 +106,10 @@ Only `people` has, counted in the files: 147 orders to jump through a stargate, 
 losses), 339 messages of detonated minefields, 71 patrols at work, 13 merge tasks, 10 tasks to give a fleet away (8 fleets went), and in the orders files 18 merges,
 70 splits and 52 moves of ships between fleets.
 
+In none of these games does a player go out. The final review made four more with the original, which are not kept in the decomp: `kinds12` (170 years),
+`lonely`, `mixfar` and `tiny45` (200 years each). In `mixfar` and `tiny45` a player goes out, and one year later the host file has lost that player's designs.
+Every year of all four matched. `tiny45` is a tiny universe with seed 777004 and two players, kinds 4 and 5, level 3, table.
+
 Not reached by any game: orders files of a real person, and a person's gift to a player who also gives orders.
 
 ## What need not be equal

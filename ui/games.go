@@ -31,9 +31,17 @@ func gameCommands(a *App) {
 	a.handle(CmdParameters, handler{enabled: a.inGame, run: a.showParameters})
 	a.handle(CmdWait, handler{enabled: a.withOthers, run: a.waitForTurn})
 	a.handle(CmdPassword, handler{enabled: func() bool { return a.withOthers() || a.hasPlayer() && int32(a.Game.Me().Password) > 0 }, run: a.changePassword})
-	for command, count := range map[Command]int{CmdGenerate: 1, CmdGenerate10: 10, CmdGenerate100: 100, CmdGenerate1000: 1000} {
+	for command, count := range map[Command]int{CmdGenerateKey: 1, CmdGenerate10: 10, CmdGenerate100: 100, CmdGenerate1000: 1000} {
 		a.handle(command, handler{enabled: a.hasPlayer, run: func() { a.generate(count) }})
 	}
+	a.handle(CmdGenerate, handler{enabled: a.hasPlayer, run: func() {
+		const isHosted = 98
+		if a.forOnePerson() || a.files.net != nil { // a network game has no other host that could work on the files
+			a.generate(1)
+			return
+		}
+		a.Ask(isHosted, func() { a.generate(1) }) // only the menu asks
+	}})
 	a.handle(CmdNetHost, handler{enabled: idle, run: a.netHostDialog})
 	a.handle(CmdNetJoin, handler{enabled: idle, run: a.netJoinDialog})
 }

@@ -20,7 +20,7 @@ Every window and command of sections 2 to 20 of the specification of the user in
 
 ## Files, turns and the host (3)
 
-- [x] Title window with New, Open, Continue and Exit; the two buttons for network games below them are new. On a phone and a television there is none
+- [x] Title window with New, Open, Continue and Exit; the two buttons for network games below them are new; the original's line about its own distribution is left out by decision of the owner. On a phone and a television there is none
 - [x] Options of the command line, as in `stars -g5 GAME.HST`; letters may stand together:
   - a file: open this turn, game to host or race; without an extension it is the game to host
   - `-a` the file is the definition of a new game: make it; `-g`*n* make *n* turns (up to 1000, one without a number); both end the program

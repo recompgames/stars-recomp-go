@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"strconv"
 
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
@@ -440,6 +441,9 @@ func (x *designer) pressList(s *widget.Stack, e widget.Event) {
 		x.app.explainText(reason, textWidth, e.Pos)
 		return
 	}
+	if x.app.layout != layoutDesktop { // slotMenu puts it into a slot
+		return
+	}
 	top := x.list.Rect.Min.Y + 1 + (n-x.list.Top())*partRowHeight
 	x.carry(client.FromList, part, e.Pos.Sub(image.Pt(x.list.Rect.Min.X+2, top+1)))
 }
@@ -464,14 +468,66 @@ func (x *designer) handle(s *widget.Stack, e widget.Event) bool {
 		return false
 	}
 	x.picture.selected = n
+	if x.app.layout != layoutDesktop && x.edited != nil && !e.Right {
+		x.slotMenu(n, e.Pos)
+		return true
+	}
 	switch part := x.shown.Slots[n]; {
 	case part.Count == 0:
 	case e.Right:
 		x.app.showPart(part, e.Pos)
-	case x.edited != nil:
+	case x.edited != nil && x.app.layout == layoutDesktop:
 		x.carry(n, part, e.Pos.Sub(x.picture.slot(n).Min))
 	}
 	return true
+}
+
+// slotMenu does on a phone or a television what a mouse does by carrying parts: it puts the part that is selected in
+// the list into a slot, or takes out what is there.
+func (x *designer) slotMenu(slot int, at image.Point) {
+	const textWidth = 180
+	d := x.edited
+	var menu []widget.MenuItem
+	add := func(text string, from int, part engine.DesignSlot, able bool, do func(count uint8)) {
+		var last uint8
+		for _, keys := range [...]struct{ shift, ctrl bool }{{}, {true, false}, {false, true}} {
+			count := d.DropCount(from, keys.shift, keys.ctrl)
+			words := strconv.Itoa(int(count))
+			if keys.ctrl {
+				words = "all"
+			}
+			if count == last {
+				continue
+			}
+			last = count
+			menu = append(menu, widget.MenuItem{Text: text + words + " " + x.app.Game.Record(part.Category, part.Item).Name, Disabled: !able, Action: func() {
+				do(count)
+				x.app.tutorialStep()
+			}})
+		}
+	}
+	if n := x.list.Index; n >= 0 {
+		part := x.parts[n]
+		if reason := d.WhyNot(part); reason != 0 {
+			menu = append(menu, widget.MenuItem{Text: "Why not " + x.app.Game.Record(part.Category, part.Item).Name + "?",
+				Action: func() { x.app.explainText(reason, textWidth, at) }})
+		} else {
+			add("Put ", client.FromList, part, d.Fits(part, slot), func(count uint8) {
+				part.Count = count
+				d.Put(part, client.FromList, slot)
+			})
+		}
+	}
+	if part := x.shown.Slots[slot]; part.Count != 0 {
+		if len(menu) > 0 {
+			menu = append(menu, widget.MenuItem{})
+		}
+		add("Take out ", slot, part, true, func(count uint8) { d.TakeOut(slot, count) })
+		menu = append(menu, widget.MenuItem{Text: "Explain", Action: func() { x.app.showPart(part, at) }})
+	}
+	if len(menu) > 0 {
+		widget.OpenMenu(x.app.Stack, at, menu)
+	}
 }
 
 // pull is for the moves of the mouse while it carries a part, and drops it when the button is released.

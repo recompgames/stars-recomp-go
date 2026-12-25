@@ -449,7 +449,7 @@ func (a *App) makeTurns(h *host.Game, count int, done func(error)) {
 	const idText = 1071
 	var d *widget.Dialog
 	d = a.work("", func(stop *atomic.Bool) error {
-		for n := 0; n < count && (n == 0 || !stop.Load()); n++ {
+		for n := 0; n < count && (n == 0 || !stop.Load() && !a.stopKeys()); n++ {
 			if t, err := h.Turn(); err == nil {
 				text := a.yearText(t + 1)
 				a.Do(func() { widget.Find[*widget.Label](d, idText).Text = text })
@@ -548,8 +548,7 @@ func (a *App) waitForTurn() {
 			case 0:
 				a.Stack.Close(d)
 				if a.newerTurn() {
-					a.Say(isBeingMade)
-					a.reopen(nil)
+					a.reopen(func() { a.Say(isBeingMade) })
 				} else if err := a.saveTurn(false); err != nil {
 					a.sayError(err)
 				}

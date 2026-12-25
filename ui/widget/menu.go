@@ -53,6 +53,9 @@ func openMenu(s *Stack, p image.Point, items []MenuItem, outside func(Event) boo
 	m.Rect = image.Rectangle{Min: p, Max: p.Add(size)}
 	s.Popup(m, outside, closed)
 	s.SetFocus(m)
+	if s.Compact != nil && s.Compact.Remote {
+		m.step(1)
+	}
 	return m
 }
 
@@ -109,7 +112,9 @@ func (m *Menu) choose(s *Stack, n int) {
 				m.side(direction)
 			}
 		}
-		sub.step(1)
+		if sub.Index < 0 {
+			sub.step(1)
+		}
 		return
 	}
 	s.ClosePopups()
@@ -310,101 +315,5 @@ func (b *MenuBar) Draw(c *Canvas) {
 			st.Color = White
 		}
 		c.caption(r, menus[n].Text, st)
-	}
-}
-
-// Tabs shows one of several pages.
-type Tabs struct {
-	Base
-	Titles   []string
-	Pages    []*Panel // each lies in Body
-	Index    int
-	OnChange func(int)
-}
-
-const tabHeight = 20
-
-// Body is the place for the pages.
-func (t *Tabs) Body() image.Rectangle {
-	r := t.Rect
-	r.Min.Y += tabHeight
-	return r.Inset(2)
-}
-
-func (t *Tabs) Focusable() bool { return true }
-
-// Children has all pages, so that they move together; the others are hidden.
-func (t *Tabs) Children() []Widget {
-	var out []Widget
-	for n, p := range t.Pages {
-		p.Hidden = n != t.Index
-		out = append(out, p)
-	}
-	return out
-}
-
-// Show changes the page.
-func (t *Tabs) Show(n int) {
-	if n < 0 || n >= len(t.Titles) || n == t.Index {
-		return
-	}
-	t.Index = n
-	if t.OnChange != nil {
-		t.OnChange(n)
-	}
-}
-
-func (t *Tabs) titles() []image.Rectangle {
-	var out []image.Rectangle
-	x := t.Rect.Min.X + 2
-	for _, title := range t.Titles {
-		width := Style{}.Width(title) + 16
-		out = append(out, image.Rect(x, t.Rect.Min.Y, x+width, t.Rect.Min.Y+tabHeight))
-		x += width
-	}
-	return out
-}
-
-func (t *Tabs) Handle(_ *Stack, e Event) bool {
-	switch {
-	case e.Kind == PointerDown:
-		for n, r := range t.titles() {
-			if e.Pos.In(r) {
-				t.Show(n)
-				return true
-			}
-		}
-	case e.Kind == KeyDown && t.focused && e.Key == KeyLeft && t.Index > 0:
-		t.Show(t.Index - 1)
-		return true
-	case e.Kind == KeyDown && t.focused && e.Key == KeyRight && t.Index < len(t.Titles)-1:
-		t.Show(t.Index + 1)
-		return true
-	}
-	return false
-}
-
-func (t *Tabs) Draw(c *Canvas) {
-	body := t.Rect
-	body.Min.Y += tabHeight
-	c.Raised(body)
-	for n, r := range t.titles() {
-		if n != t.Index {
-			r.Min.Y += 2
-		}
-		c.Fill(r, Face)
-		c.Frame(r, Light, Shadow)
-		bottom := Light
-		if n == t.Index {
-			bottom = Face
-		}
-		c.Fill(image.Rect(r.Min.X+1, r.Max.Y-1, r.Max.X-1, r.Max.Y+1), bottom)
-		c.TextIn(r, t.Titles[n], Style{Align: 1})
-		if n == t.Index && t.focused {
-			c.focusFrame(r.Inset(3))
-		}
-	}
-	for _, p := range t.Children() {
-		drawWidget(c, p)
 	}
 }

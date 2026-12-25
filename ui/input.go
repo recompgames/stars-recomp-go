@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"math"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -164,8 +165,13 @@ func (d *deviceInput) Events() []widget.Event {
 	}
 
 	d.keys = inpututil.AppendPressedKeys(d.keys[:0])
+	for _, k := range inpututil.AppendJustPressedKeys(nil) { // a key may be released already
+		if !slices.Contains(d.keys, k) {
+			d.keys = append(d.keys, k)
+		}
+	}
 	for _, k := range d.keys {
-		held := inpututil.KeyPressDuration(k)
+		held := max(1, inpututil.KeyPressDuration(k))
 		if held != 1 && (held < keyRepeatFirst || (held-keyRepeatFirst)%keyRepeatNext != 0) {
 			continue
 		}

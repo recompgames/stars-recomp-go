@@ -1,6 +1,9 @@
 package widget
 
-import "image"
+import (
+	"image"
+	"slices"
+)
 
 // touch turns what a finger does into what a mouse does: a tap is a click, a
 // long press the other button. A finger that moves at once scrolls; one that
@@ -142,7 +145,7 @@ func (s *Stack) spots() []spot {
 			})
 		}
 	}
-	for _, f := range s.Floats {
+	for _, f := range s.floats() {
 		if f.Common().Hidden || f.Common().Rect.Empty() {
 			continue
 		}
@@ -158,10 +161,17 @@ func (s *Stack) Targets(f func(w Widget, room image.Rectangle)) {
 	}
 }
 
+// floats are the windows above the one at the top: none while that is a menu or a pop-up.
+func (s *Stack) floats() []Widget {
+	if s.isPopup(s.Top()) {
+		return nil
+	}
+	return s.Floats
+}
+
 // pageAt is the page under a point; covered is false for the main window without a page.
 func (s *Stack) pageAt(at image.Point) *page {
-	for n := range s.Floats {
-		f := s.Floats[len(s.Floats)-1-n]
+	for _, f := range slices.Backward(s.floats()) {
 		if f.Common().Hidden || f.Common().Rect.Empty() {
 			continue
 		}
@@ -207,7 +217,7 @@ func (s *Stack) pan(from, by image.Point) {
 // Pan scrolls the rows. On something enlarged they move a bit faster than the finger.
 func (l *List) Pan(by image.Point) bool {
 	l.layout()
-	if l.bar.Max == 0 || by.Y == 0 {
+	if l.bar.Max == 0 || max(by.X, -by.X) >= max(by.Y, -by.Y) {
 		return false
 	}
 	l.panned -= by.Y

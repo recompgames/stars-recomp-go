@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 
 	"github.com/recompgames/stars-recomp-go/client"
@@ -53,6 +54,9 @@ func (s *scanner) Snap(from, dir image.Point, held bool) image.Point {
 	if s.app.Game == nil {
 		return from
 	}
+	if !from.In(s.view()) { // it is on the panel below the map
+		from = s.Start()
+	}
 	g := s.app.Game.Game
 	here := s.toMap(from)
 	best, least := here, 0
@@ -91,6 +95,13 @@ func (s *scanner) context(at image.Point) {
 		return
 	}
 	c, place := a.Game, s.toMap(at)
+	zoom := func(by int) func() {
+		return func() {
+			s.center(place)
+			s.pinch(by)
+			a.Stack.Compact.MoveCross(s.toWindow(place))
+		}
+	}
 	hit := c.Nearest(place, client.NearAll)
 	menu := []widget.MenuItem{
 		{Text: "Things Here", Items: a.thingMenu(c.ThingsAt(hit), hit.At, func(t client.Thing) { c.Choose(hit, t) })},
@@ -103,9 +114,9 @@ func (s *scanner) context(at image.Point) {
 		{Text: "Summary", Action: m.compact.summary},
 		{Text: "Messages", Action: m.compact.messages},
 		{},
-		{Text: "Zoom In", Action: func() { s.pinch(1) }},
-		{Text: "Zoom Out", Action: func() { s.pinch(-1) }},
-		{Text: "Generate the Next Year", Disabled: !a.CanDo(CmdGenerate), Action: func() { a.Command(CmdGenerate) }},
+		{Text: "Zoom In", Action: zoom(1)},
+		{Text: "Zoom Out", Action: zoom(-1)},
+		{Text: fmt.Sprintf("Generate the Year %d", client.FirstYear+int(c.Game.Header.Turn)+1), Disabled: !a.CanDo(CmdGenerate), Action: func() { a.Command(CmdGenerate) }},
 		{Text: "Menu", Items: a.compactMenu()},
 	}
 	widget.OpenMenu(a.Stack, at, menu)

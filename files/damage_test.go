@@ -442,3 +442,46 @@ func TestDamagedNames(t *testing.T) {
 	}()
 	appendStruct(nil, struct{ s string }{})
 }
+
+// The original drops the designs of a player who is out when it loads the host file, before it makes the turn. The
+// games tiny45 and mixfar of docs/GOLDEN_GAMES.md showed it.
+func TestHostForgetsDesignsOfPlayerOut(t *testing.T) {
+	tables, universe := testTables(), testUniverse()
+	counts := func(g *engine.Game) (have [4]int) {
+		p := &g.Players[2]
+		for n := range g.ShipDesigns[2] {
+			if !g.ShipDesigns[2][n].IsFree() {
+				have[0]++
+			}
+		}
+		for n := range g.StarbaseDesigns[2] {
+			if !g.StarbaseDesigns[2][n].IsFree() {
+				have[1]++
+			}
+		}
+		have[2], have[3] = int(p.DesignCount), int(p.StarbaseDesignCount())
+		return have
+	}
+	for _, c := range []struct {
+		reader int
+		out    uint16
+		want   [4]int
+	}{{Nobody, engine.PlayerTurnOut, [4]int{}}, {Nobody, 0, [4]int{3, 2, 3, 2}}, {2, engine.PlayerTurnOut, [4]int{3, 2, 3, 2}}} {
+		g, x := testWorld(c.reader)
+		g.Players[2].TurnFlags = c.out
+		g.ShipDesigns[2][4], g.ShipDesigns[2][5] = testDesign(4, engine.InfoLevelEverything, "A"), testDesign(5, engine.InfoLevelEverything, "B")
+		g.StarbaseDesigns[2][3] = testDesign(engine.StarbaseDesignBase+3, engine.InfoLevelEverything, "C")
+		var err error
+		if c.reader == Nobody {
+			g, _, err = ReadHost(WriteHost(g, x, tables), universe, tables)
+		} else {
+			g, _, err = ReadTurn(WriteTurn(g, x, tables), universe, nil, tables)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if have := counts(g); have != c.want {
+			t.Errorf("reader %d, flags %d: %v, want %v", c.reader, c.out, have, c.want)
+		}
+	}
+}

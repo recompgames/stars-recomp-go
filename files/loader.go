@@ -278,8 +278,10 @@ func appendQueue(rec []byte, queue []engine.ProdItem) []byte {
 	return rec
 }
 
+// keepsDesigns: a player who is out of the game loses the designs, in the host file too. The original keeps them
+// while it makes turns, but it loads the host file before it notes that it does.
 func (l *loader) keepsDesigns(owner int) bool {
-	return owner == l.player || l.player == Nobody || !l.g.Players[owner].IsOut()
+	return owner == l.player || !l.g.Players[owner].IsOut()
 }
 
 // builder is the player whose technology counts for the designs of owner: the host reckons with that of each,

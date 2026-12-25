@@ -160,7 +160,7 @@ func everyScreen(t *testing.T, l layout, see func(name string, a *App)) {
 	}
 	for _, cmd := range slices.Sorted(maps.Keys(a.commands)) {
 		switch cmd {
-		case CmdExit, CmdClose, CmdGenerate, CmdGenerate10, CmdGenerate100, CmdGenerate1000, CmdWait, CmdSave, CmdSubmit, CmdTutorial:
+		case CmdExit, CmdClose, CmdGenerate, CmdGenerateKey, CmdGenerate10, CmdGenerate100, CmdGenerate1000, CmdWait, CmdSave, CmdSubmit, CmdTutorial:
 			continue // no window of their own
 		}
 		visit(fmt.Sprint("command ", cmd), func() {
@@ -713,6 +713,9 @@ func TestTVScannerSnap(t *testing.T) {
 	}
 
 	c.Game.Positions = all
+	if to := s.Snap(image.Pt(v.Min.X+5, s.Rect.Max.Y-2), image.Pt(1, 0), false); !to.In(v) {
+		t.Error("the cross stays below the map at", to)
+	}
 	// a long select opens the menu, and everything is in it
 	a.Select(true)
 	for range longPress + 1 {
@@ -855,7 +858,7 @@ func TestMoreOfTheMenus(t *testing.T) {
 	years := 0
 	a.handle(CmdGenerate, handler{run: func() { years++ }})
 	s.context(s.toWindow(from))
-	choose(t, a, "Generate the Next Year")
+	choose(t, a, fmt.Sprint("Generate the Year ", year(a)+1))
 	if years != 1 {
 		t.Error("no new year")
 	}
@@ -869,5 +872,132 @@ func TestMoreOfTheMenus(t *testing.T) {
 	things[0].Action()
 	if c.Kind == 0 && c.Place.Planet != home {
 		t.Error("the entry does not choose", things[0].Text)
+	}
+}
+
+// TestDesignerWithoutDragging designs a ship on a phone, where nothing can be carried.
+func TestDesignerWithoutDragging(t *testing.T) {
+	a, in, d := designing(t)
+	d.view("Available Hull Types")
+	d.line("Destroyer")
+	in.button(t, a, "Copy Selected Design")
+	compact(t, a, layoutPhone)
+	engine0 := d.slot(0)
+	menu := func() *widget.Menu {
+		t.Helper()
+		m, ok := a.Stack.Top().(*widget.Menu)
+		if !ok {
+			t.Fatalf("no menu but %T", a.Stack.Top())
+		}
+		return m
+	}
+	spot := func(at image.Point) image.Point { // on the screen
+		t.Helper()
+		for _, x := range targets(a) {
+			if b, ok := x.w.(*area); ok && b.handle != nil {
+				zoom := float64(x.room.Dx()) / float64(b.Rect.Dx())
+				return x.room.Min.Add(image.Pt(int(float64(at.X-b.Rect.Min.X)*zoom), int(float64(at.Y-b.Rect.Min.Y)*zoom)))
+			}
+		}
+		t.Fatal("no hull")
+		return image.Point{}
+	}
+	tapSlot := func(at image.Point) {
+		t.Helper()
+		for _, by := range []image.Point{{X: 150 - spot(at).X}, {Y: 300 - spot(at).Y}} { // so that it can be seen
+			from := image.Pt(200, 600)
+			*in = events{{Kind: widget.PointerDown, Pos: from, Touch: true}, {Kind: widget.PointerMove, Pos: from.Add(by), Touch: true}, {Kind: widget.PointerUp, Pos: from.Add(by), Touch: true}}
+			update(t, a)
+		}
+		in.tap(t, a, spot(at))
+	}
+	choosePart := func(name string) {
+		t.Helper()
+		l := d.list()
+		for n := range l.Rows {
+			if d.name(n) == name {
+				l.Select(n)
+				return
+			}
+		}
+		t.Fatal("no part", name)
+	}
+	d.list().Select(-1)
+	tapSlot(engine0)
+	if _, ok := a.Stack.Top().(*widget.Dialog); !ok {
+		t.Errorf("a menu without anything to do: %T", a.Stack.Top())
+	}
+	choosePart("Quick Jump 5")
+	tapSlot(engine0)
+	choose(t, a, "Put 1 Quick Jump 5")
+	d.slotIs(0, engine.DesignSlot{Category: engine.PartsEngines, Item: 1, Count: 1})
+	tapSlot(engine0)
+	if m := menu(); !m.Items[0].Disabled {
+		t.Error("a full slot takes more")
+	}
+	choose(t, a, "Explain")
+	if _, ok := a.Stack.Top().(*popup); !ok {
+		t.Errorf("no explanation but %T", a.Stack.Top())
+	}
+	a.Stack.ClosePopups()
+	tapSlot(engine0)
+	choose(t, a, "Take out 1 Quick Jump 5")
+	if n := d.screen().Design.Slots[0].Count; n != 0 {
+		t.Error(n, "engines are left")
+	}
+
+	// the picture of a part in the list does not start to move
+	x := d.list()
+	x.press(a.Stack, widget.Event{Pos: x.Rect.Min.Add(image.Pt(5, 5))})
+	for _, w := range a.Stack.Top().(*widget.Dialog).Kids {
+		if b, ok := w.(*area); ok && b.handle == nil && !b.Hidden && b.Rect == a.Stack.Top().(*widget.Dialog).Rect {
+			t.Error("a part is carried")
+		}
+	}
+}
+
+// TestPartOfAnotherHull selects an engine that is for one hull only.
+func TestPartOfAnotherHull(t *testing.T) {
+	a, in := openGame(t, "people/year_10", 1)
+	a.Game.Me().Attrs[engine.RaceAttrPrimaryTrait] = engine.TraitHyperExpansion
+	a.Command(CmdShipDesign)
+	d := &designerTest{t: t, a: a, in: in}
+	d.view("Available Hull Types")
+	d.line("Destroyer")
+	button(a.Stack.Top().(*widget.Dialog), idCopy).OnClick()
+	compact(t, a, layoutTV)
+	for n := range d.list().Rows {
+		d.list().Select(n)
+		for _, w := range a.Stack.Top().(*widget.Dialog).Kids {
+			if b, ok := w.(*area); ok && b.handle != nil {
+				b.handle(a.Stack, widget.Event{Kind: widget.PointerDown, Pos: d.slot(0)})
+			}
+		}
+		menu := a.Stack.Top().(*widget.Menu)
+		if strings.HasPrefix(menu.Items[0].Text, "Why not ") {
+			choose(t, a, menu.Items[0].Text)
+			if _, ok := a.Stack.Top().(*popup); !ok {
+				t.Errorf("no reason but %T", a.Stack.Top())
+			}
+			return
+		}
+		a.Stack.Close(menu)
+	}
+	t.Error("every part can be used")
+}
+
+func TestBrowserLists(t *testing.T) {
+	a, in := compactApp(t, "turn_1", layoutPhone)
+	a.Command(CmdBrowser)
+	a.Stack.Floats = []widget.Widget{widget.NewDialog("Step", image.Pt(200, 80))} // as in the tutorial
+	in.touch(t, a, "the kinds", func(w widget.Widget) bool { _, ok := w.(*widget.DropDown); return ok })
+	list := a.Stack.Top()
+	in.touch(t, a, "a row", func(w widget.Widget) bool { return w == list || len(targets(a)) == 1 })
+	if a.Stack.Top() == list {
+		t.Error("the list stays open")
+	}
+	press(t, a, "Close")
+	if a.browser != nil {
+		t.Error("the browser stays open")
 	}
 }

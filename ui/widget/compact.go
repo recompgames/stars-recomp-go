@@ -27,7 +27,8 @@ type Compact struct {
 	aimed   Widget           // what the remote control is at, when it cannot have the focus
 	aiming  bool             // the arrows move the cross inside of it
 	cross   image.Point      // on the screen
-	crossed int              // ticks since select was pressed there
+	crossOn Widget
+	crossed int // ticks since select was pressed there
 	last    image.Point
 }
 
@@ -189,7 +190,7 @@ func (s *Stack) isPopup(root Widget) bool {
 	return slices.ContainsFunc(s.layers, func(l *layer) bool { return l.root == root && l.popup })
 }
 
-// heading is the title of a group. ponytail: no window of the game has Tabs, so they have no page here.
+// heading is the title of a group.
 type heading struct {
 	Label
 }

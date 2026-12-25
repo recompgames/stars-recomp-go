@@ -8,6 +8,18 @@ to host.
 **Status: before the first release.** The game can be played on the desktop, in the network and by exchanging files. What was tested, what was
 not, and what is left out is in the [release notes](docs/RELEASE_NOTES.md); how it was built is in [docs/PLAN.md](docs/PLAN.md).
 
+## What it looks like
+
+![Eighty years of a game with six computer players, the ship designer, research and a battle](docs/images/gameplay.gif)
+
+The port running natively on macOS on Apple silicon, without an emulator: an empire growing from 2402 to 2480, the ship designer, research, and a
+battle in the viewer. The game was made and played by the port itself, with six computer players.
+
+| | |
+|--|--|
+| ![Title window](docs/images/title.png) | ![Main window with map, planet and messages](docs/images/map.png) |
+| ![Ship and starbase designer](docs/images/designer.png) | ![Battle viewer](docs/images/battle.png) |
+
 ## What "the same game" means
 
 - Every rule, every rounding and every random draw matches the original: the same orders give the same turn.
@@ -18,7 +30,7 @@ not, and what is left out is in the [release notes](docs/RELEASE_NOTES.md); how 
 
 ## You need your own copy of the game
 
-This repository contains no pictures, texts, tables or files of the original. On first start the app
+Apart from the screenshots above, this repository contains no pictures, texts, tables or files of the original. On first start the app
 asks for your own `stars26i.exe` and reads what it needs from it. Only this file is accepted:
 
 ```

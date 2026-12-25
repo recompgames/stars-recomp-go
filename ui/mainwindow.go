@@ -3,8 +3,10 @@ package ui
 import (
 	"fmt"
 	"image"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/recompgames/stars-recomp-go/client"
@@ -99,6 +101,14 @@ func (m *mainScreen) overReport(at image.Point) bool {
 	return r != nil && r.open != nil && at.In(r.open.Rect)
 }
 
+// captionName is the name of a game file as the caption has it: at most 8 characters in small letters, and the
+// number of the player (print_short_file_name).
+func captionName(file string, player uint16) string {
+	const longest = 8
+	name := []rune(strings.TrimSuffix(file, filepath.Ext(file)))
+	return fmt.Sprintf("%s.m%d", strings.ToLower(string(name[:min(longest, len(name))])), player+1)
+}
+
 // ShowGame shows an open turn in the main window, or an empty window for nil. name is that of
 // the file, for the title.
 func (a *App) ShowGame(c *client.Client, name string) {
@@ -109,7 +119,7 @@ func (a *App) ShowGame(c *client.Client, name string) {
 	}
 	title := "Stars!"
 	if c != nil {
-		title = fmt.Sprintf("Stars! -- %s -- %s -- %s", client.Text(c.Game.Header.GameName[:]), c.PlayerName(c.Player, client.NameForm{Plural: true}), name)
+		title = fmt.Sprintf("Stars! -- %s -- %s -- %s", client.Text(c.Game.Header.GameName[:]), c.PlayerName(c.Player, client.NameForm{Plural: true}), captionName(name, c.Player))
 		c.Zoom = a.Settings.ScanZoom
 		c.Notify = func(text int, values ...int) { a.Say(text, values...) }
 	}
@@ -214,7 +224,8 @@ type places struct {
 }
 
 // arrange lays the panes out (layout_panels). d has the width of the left side
-// and the heights of the messages and of the summary, which are corrected.
+// and the heights of the messages and of the summary, which are raised to the least ones. What is cut because the
+// window is low is not kept.
 func arrange(size image.Point, large, bar bool, d *[3]int) places {
 	const leastMap, leastMessages, leastInfo, leastPart = 200, 13*widget.LineHeight/2 + 10, 13*widget.LineHeight - 36, 50
 	p := places{size: size}
@@ -225,6 +236,7 @@ func arrange(size image.Point, large, bar bool, d *[3]int) places {
 	}
 	p.x = max(leastLeft, min(d[0], w-least))
 	messages, info := max(leastMessages, d[1]), max(leastInfo, d[2])
+	d[1], d[2] = messages, info
 	top := menuHeight
 	h -= top
 	below := 0
@@ -235,12 +247,12 @@ func arrange(size image.Point, large, bar bool, d *[3]int) places {
 	if large {
 		if h-info-messages-2*divider < leastPart {
 			together, room := info+messages, h-2*divider-leastPart
-			messages = messages * room / together
-			info = room - messages
+			messages = int(engine.MulDiv(int16(room), int16(messages), int16(together)))
+			info = int(engine.MulDiv(int16(room), int16(info), int16(together)))
 			if messages < leastMessages {
-				messages, info = leastMessages, room-leastMessages
+				messages, info = leastMessages, info+messages-leastMessages
 			} else if info < leastInfo {
-				messages, info = room-leastInfo, leastInfo
+				messages, info = messages+info-leastInfo, leastInfo
 			}
 		}
 		p.y1 = h - info - messages - 2*divider
@@ -264,7 +276,6 @@ func arrange(size image.Point, large, bar bool, d *[3]int) places {
 		p.message = at(0, p.y1+divider, p.x, h)
 		p.info = at(p.x+divider, p.y2+divider, w, h)
 	}
-	d[1], d[2] = messages, info
 	return p
 }
 
@@ -429,7 +440,12 @@ func (m *mainScreen) dragTo(at image.Point) {
 		if m.drag.lower {
 			y2 = max(y1+divider+leastMessages, min(y2+by.Y, h-divider-leastInfo))
 		}
-		d[1], d[2] = y2-y1-divider, h-y2-divider
+		if m.drag.upper || m.drag.lower {
+			d[1] = y2 - y1 - divider
+		}
+		if m.drag.lower {
+			d[2] = h - y2 - divider
+		}
 	}
 	m.resize(p.size)
 }
@@ -477,6 +493,8 @@ func (m *mainScreen) functionKey(e widget.Event) bool {
 	switch {
 	case e.Key == widget.KeyF1+2:
 		c = CmdNextReport
+	case e.Key == widget.KeyF1+8 && !e.Ctrl && !e.Shift:
+		c = CmdGenerateKey
 	case e.Key == widget.KeyF1+11 && e.Ctrl:
 		c = CmdGenerate100
 	case e.Key == widget.KeyF1+11 && e.Shift:
@@ -565,10 +583,11 @@ type charTaker interface {
 	typed(r rune) bool
 }
 
-// firstOwn shows the first planet of the player, or else the first fleet.
+// firstOwn shows the first planet of the player; when that is commanded already or there is none, the first fleet.
 func (m *mainScreen) firstOwn() {
 	for _, kind := range [...]uint16{engine.ObjectPlanet, engine.ObjectFleet} {
-		if ids := m.app.byNumber(kind); len(ids) > 0 {
+		c := m.app.Game
+		if ids := m.app.byNumber(kind); len(ids) > 0 && (c.Kind != kind || c.ID != ids[0]) {
 			m.show(kind, ids[0])
 			return
 		}

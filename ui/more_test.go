@@ -90,6 +90,12 @@ func TestPointerIsDrawn(t *testing.T) {
 			t.Errorf("touch %v: mode %v", touch, got)
 		}
 	}
+	ebiten.SetCursorMode(ebiten.CursorModeCaptured)
+	a.layout = layoutPhone
+	if a.Draw(ebiten.NewImage(1000, 720)); ebiten.CursorMode() != ebiten.CursorModeCaptured {
+		t.Error("a phone has a pointer")
+	}
+	ebiten.SetCursorMode(ebiten.CursorModeVisible)
 }
 
 // TestStatusLines reads the lines below the map.

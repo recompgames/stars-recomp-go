@@ -13,8 +13,8 @@ func designNumber(d *engine.ShipDesign) int {
 }
 
 // readDesign reads the record of a design. A record that is not full has only
-// hull, picture, mass and name. Mass (of a full one) and cost are left 0: they
-// follow from the hull, the parts and the owner's technology.
+// hull, picture, mass and name. Mass (of a full one) and cost are left 0: see
+// engine.Game.RecomputeDesignStats.
 func readDesign(b []byte, t *Tables) (engine.ShipDesign, error) {
 	c := cursor{b: b}
 	var d engine.ShipDesign
@@ -84,7 +84,7 @@ func StoreDesign(table []engine.ShipDesign, base int, d engine.ShipDesign) error
 	return nil
 }
 
-func (l *loader) readDesigns(starbases bool, owner, count int) error {
+func (l *loader) readDesigns(starbases bool, owner int, builder uint16, count int) error {
 	table, base := l.g.ShipDesigns[owner][:], 0
 	if starbases {
 		table, base = l.g.StarbaseDesigns[owner][:], engine.StarbaseDesignBase
@@ -102,6 +102,16 @@ func (l *loader) readDesigns(starbases bool, owner, count int) error {
 		}
 		if err := StoreDesign(table, base, d); err != nil {
 			return err
+		}
+		// QUIRK: the mass of a design that is not fully known becomes that of its bare hull.
+		known := &table[designNumber(&d)-base]
+		if l.t.Data != nil && (known.Version < engine.InfoLevelEverything || known.Version == engine.InfoLevelEverything && builder != engine.None) {
+			raw := known.Mass
+			if known.Version == engine.InfoLevelEverything {
+				raw = known.Strength
+			}
+			l.kept.strength[[2]int{owner, designNumber(&d)}] = raw
+			l.g.RecomputeDesignStats(known, builder)
 		}
 		if err := l.next(); err != nil {
 			return err
@@ -150,6 +160,11 @@ func writeDesigns(w *Writer, table []engine.ShipDesign, owner int, onlyMarked bo
 		}
 		if raw, ok := k.picture[[2]int{owner, designNumber(&d)}]; ok {
 			d.Picture = uint16(raw)
+		}
+		if raw, ok := k.strength[[2]int{owner, designNumber(&d)}]; ok && d.Version == engine.InfoLevelEverything {
+			d.Strength = raw
+		} else if ok {
+			d.Mass = raw
 		}
 		w.Block(blkDesign, appendDesign(nil, &d, t))
 	}

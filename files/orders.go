@@ -447,7 +447,7 @@ func ReadOrders(data []byte, want Want, t *Tables) (o *Orders, message int, err 
 		return nil, MsgFromTheFuture, nil
 	}
 	want.Kind = KindOrders
-	if m, ok := CheckHeader(h, want); !ok {
+	if m, ok := CheckHeader(h, want); !ok && !want.FromProgram {
 		return nil, m, nil
 	}
 	o = &Orders{Header: h}

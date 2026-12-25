@@ -51,6 +51,7 @@ type kept struct {
 	turnFlags  map[int]uint16
 	objectTurn map[uint16]uint16
 	picture    map[[2]int]uint8  // owner and number of a design: a picture that did not fit the hull
+	strength   map[[2]int]uint16 // the same: armor, or mass of a record that is not full, as the record had it
 	counts     map[int][3]uint16 // the counts of the players in the history file
 	wasOwn     map[uint16]bool   // planets in the history file that were the player's own
 }
@@ -111,7 +112,7 @@ func newLoader(universe *engine.Game, t *Tables, player int) (*loader, error) {
 	if n := universe.Header.PlayerCount; n == 0 || n > engine.MaxPlayers || player >= int(n) {
 		return nil, fmt.Errorf("files: player %d of %d", player, n)
 	}
-	g := &engine.Game{Header: universe.Header, Positions: universe.Positions, PlanetNames: universe.PlanetNames}
+	g := &engine.Game{Data: t.Data, Header: universe.Header, Positions: universe.Positions, PlanetNames: universe.PlanetNames}
 	l := &loader{t: t, g: g, x: new(FileExtras), player: player}
 	l.resetKept()
 	for n := range g.ShipDesigns {
@@ -123,7 +124,7 @@ func newLoader(universe *engine.Game, t *Tables, player int) (*loader, error) {
 
 func (l *loader) resetKept() {
 	l.kept = &l.x.kept
-	*l.kept = kept{true, map[uint16]bool{}, map[uint16]bool{}, map[uint16]bool{}, map[[2]int]bool{}, map[int]uint16{}, map[uint16]uint16{}, map[[2]int]uint8{}, map[int][3]uint16{}, map[uint16]bool{}}
+	*l.kept = kept{true, map[uint16]bool{}, map[uint16]bool{}, map[uint16]bool{}, map[[2]int]bool{}, map[int]uint16{}, map[uint16]uint16{}, map[[2]int]uint8{}, map[[2]int]uint16{}, map[int][3]uint16{}, map[uint16]bool{}}
 }
 
 func (l *loader) openGameFile(data []byte, kind Kind) error {
@@ -277,6 +278,15 @@ func (l *loader) keepsDesigns(owner int) bool {
 	return owner == l.player || l.player == Nobody || !l.g.Players[owner].IsOut()
 }
 
+// builder is the player whose technology counts for the designs of owner: the host reckons with that of each,
+// a player with that of the own ones only.
+func (l *loader) builder(owner int) uint16 {
+	if l.player == Nobody || l.player == owner {
+		return uint16(owner)
+	}
+	return engine.None
+}
+
 func (l *loader) shipDesigns() error {
 	for owner := range l.g.Players[:l.g.Header.PlayerCount] {
 		p := &l.g.Players[owner]
@@ -285,7 +295,7 @@ func (l *loader) shipDesigns() error {
 		} else if p.StatusFlags&engine.PlayerStatusInFile == 0 {
 			continue
 		}
-		if err := l.readDesigns(false, owner, int(p.DesignCount)); err != nil {
+		if err := l.readDesigns(false, owner, l.builder(owner), int(p.DesignCount)); err != nil {
 			return err
 		}
 	}
@@ -298,7 +308,7 @@ func (l *loader) shipDesigns() error {
 func (l *loader) starbaseDesigns() error {
 	for owner := range l.g.Players[:l.g.Header.PlayerCount] {
 		if p := &l.g.Players[owner]; p.StatusFlags&engine.PlayerStatusInFile != 0 {
-			if err := l.readDesigns(true, owner, int(p.StarbaseDesignCount())); err != nil {
+			if err := l.readDesigns(true, owner, l.builder(owner), int(p.StarbaseDesignCount())); err != nil {
 				return err
 			}
 		}

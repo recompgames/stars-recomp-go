@@ -1,6 +1,10 @@
 package engine
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/recompgames/stars-recomp-go/gamedata"
+)
 
 // Point is a place in the universe.
 type Point struct{ X, Y uint16 }
@@ -8,6 +12,7 @@ type Point struct{ X, Y uint16 }
 // Game is everything the original keeps in globals. The order of the tables is part of the rules:
 // planets are sorted by id, fleets by id (owner, then number), map objects by IDKind.
 type Game struct {
+	Data            *gamedata.Data // the tables of the player's copy of the program; read only
 	Header          GameHeader
 	Players         [MaxPlayers]Player // Header.PlayerCount of them are in the game
 	Positions       []Point            // of all planets of the universe, by planet id

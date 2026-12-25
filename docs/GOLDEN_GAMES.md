@@ -1,0 +1,98 @@
+# Golden games
+
+Games that the original program made and played by itself, saved year by year with the state of its random generator. The turn (`turn`), the
+computer players (`ai`) and the creation of a game (`newgame`) are compared with them. The files are made by the original, so they stay in the
+decomp (`$STARS_DECOMP/tests/golden/`, not in git there) and are never copied into this repository.
+
+## How to make them
+
+In the decomp, with the original program in its place:
+
+```
+make golden-games                                                             # all games, about two minutes
+make build/tests/tests_scenarios_test_golden_games                            # the program that does it
+build/tests/tests_scenarios_test_golden_games crowded                         # one game
+build/tests/tests_scenarios_test_golden_games --replay crowded                # make each turn again with the C and compare
+```
+
+`tests/scenarios/test_golden_games.c` is the program; `tests/golden_defs/` has the games: `games.txt` (name, years, do the computer players play),
+a definition file (`.def`) for each game, and `.players` with what a definition file cannot say. A definition file cannot make the first player a
+computer player nor choose the kinds 4 and 5, so the program changes those players at the start of `create_game`, before anything has been made:
+kind and level in the status flags, and for `table` also the race (from the environment to the traits) that the program has for that kind and
+level. A port that repeats the creation has to do the same.
+
+The race files `T0.R1` to `T9.R1` are the first standard race with primary trait 0 to 9. The growth is lower where the race would have negative
+points. The clock stands at 15 June 1995, 12:00. The key check is out of play: the scenario stops if it touches a player, and it never does.
+
+## What is in a folder
+
+| File | Content |
+|---|---|
+| `year_N/` | All files after N turns (`GOLD.XY`, `.HST`, `.M1`, `.H1` ...) and the orders files `.X1` ... that the computer players then made in year N. `year_0` is the new game and also has the race files. |
+| `state.tsv` | `year draws a b draws_before_ai a_before_ai b_before_ai`: the generator before the turn from year N to N + 1, that is after the computer players, and before the computer players. Draws count from the seed. The last year has no orders and no turn; its state is the one after the last turn. |
+| `stages.tsv` | `year phase stage draws a b` (no header): the state after each stage that drew numbers. Phase `create`: the stage is the function that drew. Phase `ai`: the player, from 0. Phase `turn`: the function that `generate_turn` calls, in order; `random_below` is the tag of the turn, drawn by `generate_turn` itself. `move_map_objects` and `run_fleet_order_phases` run twice. A stage that is not listed drew nothing. |
+| `draws.tsv` | `year phase draw limit result stage caller` (no header): the single draws, with the function that asked. Of a run with the same limit and caller only the first 40 are listed; the number of the next draw shows how long the run was. |
+
+To find a mistake in a turn: compare the state after each stage with `stages.tsv`; in the first stage that differs compare limit, result and
+caller of each draw with `draws.tsv`.
+
+## The games
+
+Only `empty` has people. `own` = the race of the race file, `table` = the race of the program for that kind and level.
+
+| Game | Universe | Players | Years | Draws |
+|---|---|---|---:|---:|
+| `empty` | tiny, no random events, public scores | two people without orders, traits 9 and 6 | 60 | 1,123 |
+| `trait_he` | small, close | two computer players of kind 0, expert, own race with trait 0 | 40 | 9,775 |
+| `trait_ss` | the same | trait 1 | 40 | 6,890 |
+| `trait_wm` | the same | trait 2 | 40 | 5,783 |
+| `trait_ca` | the same | trait 3 | 40 | 7,624 |
+| `trait_is` | the same | trait 4 | 40 | 7,457 |
+| `trait_sd` | the same | trait 5 | 40 | 5,815 |
+| `trait_pp` | the same | trait 6 | 40 | 7,621 |
+| `trait_it` | the same | trait 7 | 40 | 6,701 |
+| `trait_ar` | the same | trait 8 | 40 | 7,929 |
+| `trait_jt` | the same | trait 9 | 40 | 14,820 |
+| `ai_all` | medium | six computer players, kinds 0 to 5, expert, table | 80 | 14,984,430 |
+| `ar` | tiny, dense, accelerated start, public scores | alternate reality (kind 0) against trait 9 (kind 1), level 2, own | 60 | 241,879 |
+| `crowded` | tiny, packed, close, maximum minerals, accelerated start | 16 computer players, kinds 0 to 5 in turn, levels 3 to 1, table | 60 | 20,237,565 |
+
+Random events are on except in `empty`. The seeds are the fourth number of line 2 of the definition files.
+
+## What they reach
+
+Messages of each kind that the turns of a game sent, counted by `--replay`. The turn files hold no messages of battles and most other events for
+computer players, so counting in the files gives far less.
+
+| Game | battles | wreckage | bombs | landings | mines hit | mines swept | packets flung | packets arrived | trader | comets |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `empty` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `trait_he` | 12 | 6 | 0 | 304 | 0 | 0 | 0 | 0 | 0 | 2 |
+| `trait_ss` | 10 | 7 | 0 | 155 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `trait_wm` | 0 | 5 | 0 | 172 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `trait_ca` | 0 | 3 | 0 | 126 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `trait_is` | 4 | 0 | 0 | 130 | 0 | 0 | 0 | 0 | 0 | 6 |
+| `trait_sd` | 0 | 4 | 0 | 120 | 0 | 0 | 0 | 0 | 0 | 4 |
+| `trait_pp` | 0 | 8 | 0 | 152 | 0 | 0 | 0 | 0 | 0 | 4 |
+| `trait_it` | 6 | 5 | 0 | 126 | 0 | 0 | 0 | 0 | 0 | 2 |
+| `trait_ar` | 8 | 0 | 0 | 63 | 0 | 0 | 0 | 0 | 0 | 4 |
+| `trait_jt` | 24 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
+| `ai_all` | 642 | 8 | 146 | 383 | 64 | 196 | 186 | 127 | 18 | 42 |
+| `ar` | 80 | 1 | 0 | 40 | 0 | 0 | 0 | 0 | 0 | 4 |
+| `crowded` | 788 | 11 | 108 | 203 | 62 | 750 | 102 | 174 | 0 | 16 |
+
+Landings include the settling of empty planets. Wormholes send no message; the host files of every game
+except `empty` have some.
+
+Not reached by any game: stargates, detonated minefields, orders of a person, and everything that follows from them.
+
+## What need not be equal
+
+- **What was on the stack.** The original sometimes writes a waypoint without setting all of it. Known in the turn: bit 13 of the flags of a waypoint
+  that aims at a planet (`WAYPOINT_KEEPS_PLACE`, which has a meaning only when a fleet is followed). The C of the decomp differs from the original in
+  this bit in `trait_ar` (years 7, 8), `trait_pp` (year 7) and `ar` (years 6, 34 to 37), and in nothing else: every other file of all games, the
+  number of draws and the states are the same.
+- The orders files of the computer players hold more such remains, in the waypoints that the computer players build. Played by the C, `.X` files of
+  most games with computer players differ from the saved ones; which bytes has only been looked at roughly. Compare the turn with the saved
+  `.X` files, not with files that the port made.
+- The salts in the file headers come from the generator and the clock, and the cipher follows from them: compare decrypted records.

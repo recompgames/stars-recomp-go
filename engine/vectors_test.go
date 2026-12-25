@@ -28,6 +28,7 @@ func eachVector(t *testing.T, name string, check func(in []int64) []int64) {
 			}
 		}
 	}
+	t.Logf("%s: %d cases", name, cases)
 	if bad > 0 || cases < 5000 {
 		t.Errorf("%s: %d of %d cases differ", name, bad, cases)
 	}

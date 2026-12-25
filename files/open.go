@@ -29,6 +29,7 @@ type Want struct {
 	Tag    uint8
 
 	Tutorial         bool // GAME_TUTORIAL: orders with another tag are accepted
+	FromProgram      bool // ReadOrders: the file is from TutorialOrders, only its game and turn are checked
 	Hosting          bool // a host opens the file, so its mark "in use" does not matter
 	MakingTurns      bool // only files that were turned in are accepted, whatever their kind
 	AcceptUnfinished bool // also while turns are made

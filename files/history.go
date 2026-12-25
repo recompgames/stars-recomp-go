@@ -66,12 +66,12 @@ func (l *loader) history(data []byte) error {
 		l.g.Players[n] = p
 	}
 	for owner, count := range ships {
-		if err := l.readDesigns(false, owner, count); err != nil {
+		if err := l.readDesigns(false, owner, engine.None, count); err != nil {
 			return err
 		}
 	}
 	for owner, count := range starbases {
-		if err := l.readDesigns(true, owner, count); err != nil {
+		if err := l.readDesigns(true, owner, engine.None, count); err != nil {
 			return err
 		}
 	}

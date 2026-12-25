@@ -3,7 +3,7 @@ package files
 import "github.com/recompgames/stars-recomp-go/engine"
 
 // ReadHost reads a host file. universe is what ReadUniverse gave. Mass, armor
-// and cost of the designs are not in the file; work them out before a turn.
+// and cost of the designs are worked out with the technology of their owners.
 func ReadHost(data []byte, universe *engine.Game, t *Tables) (*engine.Game, *FileExtras, error) {
 	l, err := newLoader(universe, t, Nobody)
 	if err != nil {

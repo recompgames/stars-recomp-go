@@ -2,6 +2,7 @@ package files
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -314,4 +315,68 @@ func TestGoldenValues(t *testing.T) {
 	if len(want) != 0 {
 		t.Errorf("not found: %v", want)
 	}
+}
+
+// TestGoldenHistoryWritten makes the history file of a year from that of the
+// year before and the turn file, and compares it with the one of the original.
+func TestGoldenHistoryWritten(t *testing.T) {
+	tables, root, same := gameTables(t), goldenRoot(t), 0
+	for _, game := range []string{"ai_all", "crowded", "trait_he"} {
+		read := func(year int, kind string, player int) []byte {
+			b, _ := os.ReadFile(filepath.Join(root, game, fmt.Sprintf("year_%d", year), fmt.Sprintf("GOLD.%s%d", kind, player+1)))
+			return b
+		}
+		xy, err := os.ReadFile(filepath.Join(root, game, "year_0", "GOLD.XY"))
+		if err != nil {
+			t.Log(err)
+			continue
+		}
+		universe, _, err := ReadUniverse(xy, tables)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for player := range int(universe.Header.PlayerCount) {
+			for year := 1; ; year++ {
+				before, turn, now := read(year-1, "H", player), read(year, "M", player), read(year, "H", player)
+				if turn == nil || now == nil {
+					break
+				}
+				g, x, err := ReadTurn(turn, universe, before, tables)
+				if before == nil || err != nil {
+					t.Errorf("%s year %d player %d: %v", game, year, player, err)
+					break
+				}
+				_, old, err := ReadHistory(now, universe, player, tables)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// In the last year of a game nobody opened the turn, so the file is that of the year before.
+				if old.Header.Turn != x.Header.Turn {
+					continue
+				}
+				want, _, _ := ReadAll(now, tables.Seeds)
+				x.Header, x.Notes, x.Filter = old.Header, old.Notes, old.Filter
+				got, _, _ := ReadAll(WriteHistory(g, x, tables), tables.Seeds)
+				if len(got) != len(want) {
+					t.Errorf("%s year %d player %d: %d blocks, want %d", game, year, player, len(got), len(want))
+					continue
+				}
+				for n := range want {
+					a, b := got[n].Data, want[n].Data
+					switch {
+					case want[n].Type == blkHistory: // the number of fleets is that after the computer's own orders
+						a, b = a[:2], b[:2]
+					case want[n].Type == blkDesign && b[0] != engine.InfoLevelEverything: // the mass is worked out by the engine
+						a[4], a[5], b[4], b[5] = 0, 0, 0, 0
+					}
+					if got[n].Type != want[n].Type || !bytes.Equal(a, b) {
+						t.Errorf("%s year %d player %d block %d of type %d:\n got % x\nwant % x", game, year, player, n, want[n].Type, a, b)
+						break
+					}
+				}
+				same++
+			}
+		}
+	}
+	t.Log(same, "history files compared")
 }

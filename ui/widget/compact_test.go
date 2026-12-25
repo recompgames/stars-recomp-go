@@ -34,7 +34,7 @@ const finger = 40 // logical pixels
 // phoneStack is a phone of 300 by 600 logical pixels with a dialog; television makes it a television.
 func phoneStack(kids ...Widget) (*Stack, *Dialog) {
 	s := &Stack{Size: image.Pt(300, 600), Compact: &Compact{Target: finger}}
-	d := NewDialog("&Title", image.Pt(400, 300))
+	d := NewDialog("Title", image.Pt(400, 300))
 	for _, w := range kids {
 		w.Common().Rect = w.Common().Rect.Add(d.Body().Min)
 		d.Add(w)
@@ -578,5 +578,60 @@ func TestArrowsOnTheMap(t *testing.T) {
 	}
 	if !s.BackToFloat() || !f.Hidden || s.BackToFloat() {
 		t.Error("back does not close it")
+	}
+}
+
+// Two arrows of 15 by 9 pixels, one on the other, as beside many numbers.
+func TestSmallNeighbours(t *testing.T) {
+	pressed := ""
+	upper := NewButton(rect(100, 40, 15, 9), "", func() { pressed += "u" })
+	lower := NewButton(rect(100, 49, 15, 9), "", func() { pressed += "d" })
+	left := NewButton(rect(20, 100, 15, 19), "", func() { pressed += "l" })
+	right := NewButton(rect(36, 100, 15, 19), "", func() { pressed += "r" })
+	p := &painting{idle: true}
+	p.Rect = rect(0, 0, 200, 150)
+	s, d := phoneStack(p, lower, upper, right, left)
+	drawn(s)
+	page := s.page(d, false)
+	if z := page.cells[0].zoom; z > 3 {
+		t.Errorf("the board is enlarged %.1f times", z)
+	}
+	var all []image.Rectangle
+	for _, b := range []*Button{upper, lower, left, right} {
+		r := room(t, s, b)
+		if r.Dx() < finger || r.Dy() < finger || !page.toScreen(page.cells[0], b.Rect).In(r) {
+			t.Errorf("the room of %v is %v", b.Rect, r)
+		}
+		for _, o := range all {
+			if r.Overlaps(o) {
+				t.Errorf("%v overlaps %v", r, o)
+			}
+		}
+		all = append(all, r)
+	}
+	for _, at := range []image.Point{{center(all[0]).X, all[0].Min.Y + 2}, {center(all[1]).X, all[1].Max.Y - 3}, {all[2].Min.X + 2, center(all[2]).Y}, {all[3].Max.X - 3, center(all[3]).Y}} {
+		send(s, down(at.X, at.Y), up(at.X, at.Y))
+	}
+	if pressed != "udlr" {
+		t.Errorf("pressed: %q", pressed)
+	}
+}
+
+func TestCompactTitle(t *testing.T) {
+	s, d := phoneStack()
+	d.Title = "A & B"
+	if got := drawn(s); !slices.Contains(got, "A & B") {
+		t.Errorf("the texts are %q", got)
+	}
+}
+
+func TestPageSize(t *testing.T) {
+	s, _ := phoneStack(NewButton(rect(0, 0, 60, 20), "a", nil))
+	if content, room := s.PageSize(); content.Y <= 0 || room != image.Pt(300, 600-finger) {
+		t.Errorf("%v on %v", content, room)
+	}
+	s.Push(&wholeWindow{})
+	if content, _ := s.PageSize(); content != (image.Point{}) {
+		t.Errorf("a window without a page has %v", content)
 	}
 }

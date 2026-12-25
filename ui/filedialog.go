@@ -132,6 +132,10 @@ func (a *App) chooseFile(f fileChoice) *widget.Dialog {
 			take(path)
 			return
 		}
+		if folder, err := os.Stat(filepath.Dir(path)); err != nil || !folder.IsDir() {
+			a.sayError(fmt.Errorf("there is no folder %s", filepath.Dir(path)))
+			return
+		}
 		if filepath.Ext(path) == "" {
 			path += "." + f.extension
 		}

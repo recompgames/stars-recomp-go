@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"strings"
 	"time"
 
@@ -99,23 +100,46 @@ func disable(all ...widget.Widget) {
 type arrowButton struct {
 	*widget.Button
 	horizontal bool
-	direction  int // -1 left or up, 1 right or down
+	direction  int  // -1 left or up, 1 right or down
+	shaft      bool // for a horizontal arrow in a button of 19 pixels
 }
 
 func newArrow(r image.Rectangle, horizontal bool, direction int, click func()) *arrowButton {
-	b := &arrowButton{widget.NewButton(r, "", click), horizontal, direction}
-	b.Repeat = true
+	b := &arrowButton{Button: widget.NewButton(r, "", click), horizontal: horizontal, direction: direction}
+	b.Repeat, b.LeaveEnter = true, true
 	return b
 }
 
 func (b *arrowButton) Draw(c *widget.Canvas) {
 	b.Button.Draw(c)
 	if !b.Disabled {
-		c.Arrow(b.Rect, b.horizontal, b.direction, widget.Black)
+		b.arrow(c, b.Rect, widget.Black)
 		return
 	}
-	c.Arrow(b.Rect, b.horizontal, b.direction, widget.Light)
-	c.Arrow(b.Rect.Sub(image.Pt(1, 1)), b.horizontal, b.direction, widget.Shadow)
+	b.arrow(c, b.Rect, widget.Light)
+	b.arrow(c, b.Rect.Sub(image.Pt(1, 1)), widget.Shadow)
+}
+
+// arrow draws the head alone, or a head of seven pixels with a shaft (draw_button in src/ui/draw.c).
+func (b *arrowButton) arrow(c *widget.Canvas, r image.Rectangle, col color.Color) {
+	if !b.shaft {
+		c.Arrow(r, b.horizontal, b.direction, col)
+		return
+	}
+	const size, head = 7, 4
+	at := r.Min.Add(image.Pt(6, 7))
+	shaft := image.Rect(head, 2, size+1, size-2)
+	if b.direction > 0 {
+		shaft = shaft.Sub(image.Pt(head, 0))
+	}
+	c.Fill(shaft.Add(at), col)
+	for n := range head {
+		x := head - 1 - n
+		if b.direction > 0 {
+			x = head + n
+		}
+		c.Fill(image.Rect(x, n, x+1, size-n).Add(at), col)
+	}
 }
 
 // upDown are two arrow buttons, one above the other, that change a number.
@@ -149,10 +173,10 @@ func (a *App) sayFile(text int, name string) {
 
 // fileText puts the name of a file into a text of the game.
 func (a *App) fileText(text int, name string) string {
-	return strings.NewReplacer(`\w`, name, `\r`, name, `\h`, name).Replace(a.Assets.Text(text))
+	return strings.NewReplacer(`\w`, name, `\r`, name, `\h`, name, `\f`, name, `\t`, name, `\y`, name).Replace(a.Assets.Text(text))
 }
 
 // sayError shows what this program says itself, for instance about the disk.
 func (a *App) sayError(err error) {
-	widget.Message(a.Stack, "Stars!", err.Error(), []string{"OK"}, nil)
+	widget.Message(a.Stack, "Stars!", inWords(err), []string{"OK"}, nil)
 }

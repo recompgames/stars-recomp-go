@@ -35,6 +35,7 @@ type raceWizard struct {
 	fileName string // proposed when the race is saved
 	number   int    // of the page
 	chosen   int    // on the first page: a predefined race or client.CustomRace
+	dragging bool   // a range by its bar
 	points   func() int
 	done     func(saved bool)
 }
@@ -218,10 +219,10 @@ func (r *raceWizard) takeNames() {
 	r.TakePassword()
 }
 
-// description is the frame with the text about a trait between two controls of a page.
-func (r *raceWizard) description(d *widget.Dialog, above, title int, text func() string) (*widget.GroupBox, *area) {
+// description is the frame with the text about a trait between a control and the buttons of a page, gap above them.
+func (r *raceWizard) description(d *widget.Dialog, above, gap, title int, text func() string) (*widget.GroupBox, *area) {
 	const indent = 12
-	top, bottom := above+indent, button(d, pageButtons[pageCancel]).Rect.Min.Y-6
+	top, bottom := above+indent, button(d, pageButtons[pageCancel]).Rect.Min.Y-gap
 	body := d.Body()
 	frame := &widget.GroupBox{Text: r.a.Text(title)}
 	frame.Rect = image.Rect(body.Min.X+indent, top, body.Max.X-indent, bottom)
@@ -246,7 +247,7 @@ func (r *raceWizard) primary(d *widget.Dialog) {
 	}
 	box := around(d, r.a.Text(title), firstTrait, lastTrait)
 	box.Rect.Min.Y -= 4
-	frame, words := r.description(d, box.Rect.Max.Y, aboutTitle, func() (s string) {
+	frame, words := r.description(d, box.Rect.Max.Y, 6, aboutTitle, func() (s string) {
 		for n := range parts {
 			s += r.a.Text(about + parts*r.Attribute(engine.RaceAttrPrimaryTrait) + n)
 		}
@@ -261,7 +262,7 @@ func (r *raceWizard) lesser(d *widget.Dialog) {
 		names, about      = 302, 316
 	)
 	shown := 0
-	frame, words := r.description(d, check(d, lastBox).Rect.Max.Y, names, func() string { return r.a.Text(about + shown) })
+	frame, words := r.description(d, check(d, lastBox).Rect.Max.Y, 12, names, func() string { return r.a.Text(about + shown) })
 	for n := range lastBox - firstBox + 1 {
 		b := check(d, firstBox+n)
 		b.Text, b.Checked, b.Disabled = r.a.Text(names+n), r.Race.HasTrait(uint(n)), r.viewOnly
@@ -286,10 +287,10 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 	const (
 		firstImmune = 291
 		growthText  = 241
-		row, height = 60, 20
-		wide        = 60
+		height      = 3 * widget.LineHeight / 2
+		wide        = 3 * height       // of the buttons below the bar, and the distance of the axes
 		indent      = 3 * (height + 2) // of the check box between them
-		firstRow    = 40
+		firstRow    = 3 * widget.LineHeight
 		axes        = 3
 		fast        = 10
 	)
@@ -297,16 +298,19 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 	body := d.Body()
 	in := func(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h).Add(body.Min) }
 	width := body.Dx() - left - right
+	var hot [axes][]widget.Widget // besides the arrows
 	for axis := range axes {
-		y := firstRow + axis*row
+		y := firstRow + axis*wide
 		var buttons []*arrowButton
 		arrow := func(x, direction int) {
-			buttons = append(buttons, newArrow(in(x, y, height, height), true, direction, func() { r.ChangeRange(axis, r.faster(direction, fast), 0) }))
+			b := newArrow(in(x, y, height, height), true, direction, func() { r.ChangeRange(axis, r.faster(direction, fast), 0) })
+			b.shaft = true
+			buttons = append(buttons, b)
 		}
 		arrow(left, -1)
 		arrow(left+width-height, 1)
-		wider := widget.NewButton(in(left, y+height+4, wide, height-2), "<<  >>", func() { r.ChangeRange(axis, 0, r.faster(1, fast)) })
-		narrower := widget.NewButton(in(left+width-wide, y+height+4, wide, height-2), ">>  <<", func() { r.ChangeRange(axis, 0, r.faster(-1, fast)) })
+		wider := widget.NewButton(in(left, y+height+4, wide, height), "<<     >>", func() { r.ChangeRange(axis, 0, r.faster(1, fast)) })
+		narrower := widget.NewButton(in(left+width-wide, y+height+4, wide, height), ">>     <<", func() { r.ChangeRange(axis, 0, r.faster(-1, fast)) })
 		wider.Repeat, narrower.Repeat = true, true
 		immune := check(d, firstImmune+axis)
 		immune.Rect = in(left+indent, y+height+4, width-2*indent, height)
@@ -330,16 +334,17 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 		name := &widget.Label{Text: axisNames[axis], Style: widget.Style{Bold: true, Align: 2}}
 		name.Rect = in(0, y+3, left-4, widget.LineHeight+1)
 		d.Add(name, bar, words, buttons[0], buttons[1], wider, narrower)
+		hot[axis] = []widget.Widget{bar, wider, narrower}
 	}
 	caption := r.a.Text(growthText)
 	textWidth := bold.Width(caption)
-	y := firstRow + axes*row
+	y := firstRow + axes*wide
 	growth := &area{draw: func(c *widget.Canvas, box image.Rectangle) {
 		c.TextIn(box, caption, bold)
 		c.TextIn(box, fmt.Sprintf("%d%%", r.Race.GrowthRate), widget.Style{Bold: true, Align: 2})
 	}}
-	growth.Rect = in(left, y, textWidth+30, widget.LineHeight+2)
-	arrows := upDown(image.Pt(growth.Rect.Max.X+4, growth.Rect.Min.Y-3), r.ChangeGrowth)
+	growth.Rect = in(left, y, textWidth+bold.Width("15%"), widget.LineHeight+2)
+	arrows := upDown(image.Pt(growth.Rect.Max.X+4, growth.Rect.Min.Y-3), func(by int) { r.ChangeGrowth(r.faster(by, fast)) })
 	arrows[0].Disabled, arrows[1].Disabled = r.viewOnly, r.viewOnly
 	odds := &area{draw: func(c *widget.Canvas, box image.Rectangle) {
 		text, oneIn := r.PlanetOdds()
@@ -349,13 +354,25 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 		}
 		c.TextBox(box, r.a.Text(text, oneIn), bold)
 	}}
-	odds.Rect = in(left, y+widget.LineHeight+10, textWidth+70, 3*widget.LineHeight)
-	d.Add(growth, arrows[0], arrows[1], odds)
+	odds.Rect = image.Rect(growth.Rect.Min.X, arrows[0].Rect.Min.Y+widget.LineHeight+8, arrows[0].Rect.Max.X+20, arrows[0].Rect.Min.Y+4*widget.LineHeight+8)
+	marks := overMarks(d)
+	d.Add(growth, arrows[0], arrows[1], odds, &pointers{at: func(p image.Point) string {
+		if r.dragging {
+			return pointerGrab
+		}
+		for axis, places := range hot {
+			for _, w := range places {
+				if !r.viewOnly && !r.IsImmune(axis) && p.In(w.Common().Rect) {
+					return pointerHot
+				}
+			}
+		}
+		return marks.at(p)
+	}})
 }
 
 // rangeBar is the black bar of an axis with the range of the race, which can be dragged.
 func (r *raceWizard) rangeBar(axis int) *area {
-	held := false
 	b := &area{draw: func(c *widget.Canvas, box image.Rectangle) {
 		c.Fill(box, widget.Black)
 		if r.IsImmune(axis) {
@@ -371,11 +388,11 @@ func (r *raceWizard) rangeBar(axis int) *area {
 		case r.viewOnly:
 			return false
 		case e.Kind == widget.PointerDown:
-			held = true
+			r.dragging = true
 		case e.Kind == widget.PointerUp:
-			held = false
+			r.dragging = false
 			return true
-		case e.Kind != widget.PointerMove || !held:
+		case e.Kind != widget.PointerMove || !r.dragging:
 			return false
 		}
 		x := max(0, min(e.Pos.X-b.Rect.Min.X, b.Rect.Dx()))
@@ -404,19 +421,20 @@ func (r *raceWizard) production(d *widget.Dialog) {
 		firstText        = 242
 		starbasesText    = 256
 		lines, boxBefore = 7, 4
-		left, step       = 6, 22
+		left, step       = 6, 3 * widget.LineHeight / 2
 		fast             = 3
 	)
+	d.Add(overMarks(d))
 	body := d.Body()
 	starbases := r.Race.LivesInStarbases()
 	light := check(d, lightBox)
 	light.Checked, light.Disabled = r.Race.HasTrait(engine.LesserLightFactories), r.viewOnly || starbases
 	light.OnChange = func(on bool) { r.Race.SetTrait(engine.LesserLightFactories, on) }
-	y := body.Min.Y + 45
+	y := body.Min.Y + 3*(widget.LineHeight+2)
 	for n := range lines {
 		if n == boxBefore {
-			light.Rect = image.Rect(body.Min.X+left, y-2, body.Max.X-left, y+18)
-			y += step + 10
+			light.Rect = image.Rect(body.Min.X+left, y, body.Max.X-left, y+step)
+			y += 5 * widget.LineHeight / 2
 		}
 		text, unit := firstText+2*n, ""
 		off := starbases && n > 0
@@ -448,6 +466,9 @@ func (r *raceWizard) production(d *widget.Dialog) {
 		arrows[0].Disabled, arrows[1].Disabled = off || r.viewOnly, off || r.viewOnly
 		d.Add(line, arrows[0], arrows[1])
 		y += step
+		if n == 0 {
+			y += 2*widget.LineHeight - step // the first line has more room below it
+		}
 	}
 }
 

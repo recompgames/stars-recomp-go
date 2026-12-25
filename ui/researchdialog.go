@@ -93,7 +93,7 @@ func (a *App) openResearch() {
 	}
 	x.page = &area{draw: x.draw, handle: x.press}
 	x.page.Rect = d.Body()
-	behind(d, x.page)
+	behind(d, x.page, over(pointerInfo, func(p image.Point) bool { return x.spot(p) != nil }))
 	current := x.currentBox()
 	valueX, comboY := x.valueX(), current.Min.Y+line+3*researchRow
 	next.Rect = image.Rect(valueX-60, comboY-researchRow+line+2, current.Max.X-10, comboY-researchRow+line+2+next.Rect.Dy())
@@ -255,32 +255,39 @@ func (x *researchDialog) notePlace(n int) image.Point {
 	return image.Pt(r.Min.X, r.Min.Y+line+3*researchRow+3*line+n*(line+2))
 }
 
-// press explains a part that will come, or a trait.
-func (x *researchDialog) press(_ *widget.Stack, e widget.Event) bool {
-	if e.Kind != widget.PointerDown {
-		return false
-	}
+// spot is what explains the thing at a place: a part that will come, or a trait. It is nil elsewhere.
+func (x *researchDialog) spot(at image.Point) func() {
 	const mostParts, noteLines = 8, 3
 	r := x.comingBox()
 	r.Min.Y += line
 	r.Min.X = x.page.Rect.Min.X + boxMargin
-	if items := x.coming(); e.Pos.In(r) && (e.Pos.Y-r.Min.Y)/line < min(len(items), mostParts) {
-		item := items[(e.Pos.Y-r.Min.Y)/line]
-		x.app.showPart(engine.DesignSlot{Category: item.Category, Item: item.Item, Count: 1}, e.Pos)
-		return true
+	if items := x.coming(); at.In(r) && (at.Y-r.Min.Y)/line < min(len(items), mostParts) {
+		item := items[(at.Y-r.Min.Y)/line]
+		return func() { x.app.showPart(engine.DesignSlot{Category: item.Category, Item: item.Item, Count: 1}, at) }
 	}
 	notes := x.notes()
 	if len(notes) == 0 {
-		return false
+		return nil
 	}
 	top := x.notePlace(0)
-	if y := e.Pos.Y - top.Y; y < 0 || y >= noteLines*line || e.Pos.X <= x.page.Rect.Min.X+x.middle {
-		return false
+	if y := at.Y - top.Y; y < 0 || y >= noteLines*line || at.X <= x.page.Rect.Min.X+x.middle {
+		return nil
 	}
 	chosen := notes[0]
-	if e.Pos.Y >= top.Y+researchRow {
+	if at.Y >= top.Y+researchRow {
 		chosen = notes[len(notes)-1]
 	}
-	x.app.explainText(chosen.help, x.right, e.Pos)
+	return func() { x.app.explainText(chosen.help, x.right, at) }
+}
+
+func (x *researchDialog) press(_ *widget.Stack, e widget.Event) bool {
+	if e.Kind != widget.PointerDown {
+		return false
+	}
+	explain := x.spot(e.Pos)
+	if explain == nil {
+		return false
+	}
+	explain()
 	return true
 }

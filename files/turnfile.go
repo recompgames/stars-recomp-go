@@ -2,14 +2,19 @@ package files
 
 import (
 	"errors"
+	"io"
 
 	"github.com/recompgames/stars-recomp-go/engine"
 )
 
+// ErrHistoryCut: the history file ends too early, and the game cannot be opened.
+var ErrHistoryCut = errors.New("files: the history file is cut off")
+
 var errNoPlayer = errors.New("files: the turn file belongs to no player")
 
 // ReadTurn reads the turn file of a player. history is the player's history
-// file, or nil; one that cannot be read is no error, the player only forgets.
+// file, or nil. Without one, or with one that belongs to something else or has wrong
+// content (FileExtras.BadHistory), the player only forgets; one that is cut off is ErrHistoryCut.
 // A file with several years is read year after year: messages and battles of all
 // years stay, and the rest is that of the last year.
 func ReadTurn(data []byte, universe *engine.Game, history []byte, t *Tables) (*engine.Game, *FileExtras, error) {
@@ -30,7 +35,13 @@ func ReadTurn(data []byte, universe *engine.Game, history []byte, t *Tables) (*e
 	}
 	if history != nil {
 		if err := l.history(history); err != nil {
+			// The original says nothing about a file that is not a history file of this game.
+			bad := l.x.Header != (Header{}) // its header was accepted
+			if bad && errors.Is(err, io.ErrUnexpectedEOF) {
+				return nil, nil, ErrHistoryCut
+			}
 			l, _ = newLoader(universe, t, player)
+			l.x.BadHistory = bad
 			history = nil
 		}
 	}

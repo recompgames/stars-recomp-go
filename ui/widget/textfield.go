@@ -44,6 +44,9 @@ func (f *TextField) SetText(s string) {
 	f.caret, f.end, f.scroll = len(f.text), len(f.text), 0
 }
 
+// SelectAll selects the whole text, with the caret at its end.
+func (f *TextField) SelectAll() { f.end, f.caret = 0, len(f.text) }
+
 // Cut leaves only the first letters, and the caret at its place.
 func (f *TextField) Cut(letters int) {
 	f.text = f.text[:letters]
@@ -52,7 +55,7 @@ func (f *TextField) Cut(letters int) {
 
 // FocusChanged selects the whole line, so that typing replaces it.
 func (f *TextField) FocusChanged(focused bool) {
-	f.end, f.caret = 0, len(f.text)
+	f.SelectAll()
 	if !focused || f.Multiline {
 		f.end = f.caret
 	}
@@ -178,7 +181,7 @@ func (f *TextField) Handle(_ *Stack, e Event) bool {
 	case PointerDown:
 		f.moveTo(f.at(e.Pos), e.Shift)
 		if e.Clicks == 2 {
-			f.end, f.caret = 0, len(f.text)
+			f.SelectAll()
 		}
 		return true
 	case PointerMove:
@@ -249,7 +252,7 @@ func (f *TextField) key(e Event) bool {
 		f.Insert("\n")
 	case KeyRune:
 		if e.Ctrl && e.Rune == 'a' {
-			f.end, f.caret = 0, len(f.text)
+			f.SelectAll()
 			return true
 		}
 		return !e.Ctrl && !e.Alt // the character comes as Char

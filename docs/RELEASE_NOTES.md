@@ -35,7 +35,7 @@ On the map the arrows go to the next planet or fleet, select chooses it, and a l
 the hull in the ship designer, select starts a cross that the arrows move; back ends it. While a window of the tutorial is open, back goes to it.
 
 When you leave the app with orders that are not saved, it keeps them in a draft and shows them again at the next start, also when Android has
-ended it in the meantime. They are not saved or submitted by that: File, Save is still needed, and closing the turn still asks.
+ended it in the meantime; in a network game when you join it again. They are not saved or submitted by that: File, Save is still needed, and closing the turn still asks.
 
 A player who hosts a network game must keep the app open: Android stops the network of an app in the background.
 
@@ -48,9 +48,10 @@ A player who hosts a network game must keep the app open: Android stops the netw
 
 ## Tested
 
-- **Whole games.** The original program played 16 games, 740 years, with its own computer players and with random orders of people. From the
-  same files and the same state of the random generator this program makes the same turns, and its computer players give the same orders. One
-  mark in the notes of a computer player, in one year of one game, cannot be worked out from the files.
+- **Whole games.** The original program played 17 games, 940 years, with its own computer players and with random orders of people. From the
+  same files and the same state of the random generator this program makes the same turns. Its computer players give the same orders in 16 of the
+  games; in the longest one, of 200 years, two kinds of them differ in 2 and in 60 years, because the original uses values there that it never set.
+  One mark in the notes of a computer player, in one year of another game, cannot be worked out from the files for the same reason.
 - **New games.** Each of those games is also created the same way from its definition file.
 - **Single functions** against the original's machine code, on many thousands of inputs: costs, planets, battles, movement, orders.
 - **Every statement** of the rules, files, turns, computer players, host and network play is run by a test, but for the few that

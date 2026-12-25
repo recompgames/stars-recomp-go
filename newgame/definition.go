@@ -198,13 +198,14 @@ func (d *definition) readPlayers(count int, readRace func(name string) ([]byte, 
 		}
 		race, message, err := files.ReadRace(file, data.Rules.RandomSeedValues)
 		switch {
-		case err == nil && !RaceCounts(&race):
-			return nil, d.wrong(msgBadPlayer, "the race file is damaged")
 		case err == nil:
 			chosen = race
 		case message != files.MsgNotAGame:
 			return nil, d.wrong(msgBadPlayer, err.Error())
 		} // QUIRK: a file of another version counts as read; the player gets the race of the file before
+		if !RaceCounts(&chosen) { // or there is no file before
+			return nil, d.wrong(msgBadPlayer, "the race file is damaged")
+		}
 		races[n] = chosen
 	}
 	return races, nil

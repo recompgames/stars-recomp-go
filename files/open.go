@@ -8,6 +8,7 @@ const (
 	MsgBadOrders       = 1
 	MsgBadHistory      = 2
 	MsgDamaged         = 3
+	MsgCannotOpen      = 4
 	MsgNotAGame        = 13
 	MsgLogFull         = 16
 	MsgInUse           = 21 // a question: open it anyway?

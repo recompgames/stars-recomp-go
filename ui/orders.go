@@ -408,6 +408,7 @@ func (p *commandPane) pictureTile() *tile {
 		margin, edge, fromLeft  = 12, 70, 95
 		firstPicture, pictures  = 8, 28
 		inRow, height, smallest = 7, line + 85, 10
+		phoneGap                = 7
 	)
 	a := p.app
 	step := func(forward bool) { a.main().neighbour(forward, a.mouse.Shift) }
@@ -426,6 +427,9 @@ func (p *commandPane) pictureTile() *tile {
 			for _, b := range buttons {
 				b.Rect = image.Rect(x, y, r.Max.X-margin+tileMargin, y+h)
 				y += h + p.smaller(3, 2)
+				if a.layout == layoutPhone { // three fingers' breadths, so that the pane needs not be wider than the screen
+					y += phoneGap
+				}
 			}
 			buttons[2].Hidden = !a.Game.HasFleet()
 		},

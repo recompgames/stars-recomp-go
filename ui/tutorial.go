@@ -61,7 +61,7 @@ const (
 
 // isOpen tells whether a dialog of the original is on the screen.
 func (a *App) isOpen(template string) bool {
-	return slices.ContainsFunc(append(a.Stack.Layers(), a.Stack.Floats...), func(w widget.Widget) bool {
+	return slices.ContainsFunc(a.Stack.Windows(), func(w widget.Widget) bool {
 		d, ok := w.(*widget.Dialog)
 		return ok && d.Template == template
 	})
@@ -158,7 +158,7 @@ func (a *App) openTutorialGame() {
 	folder, name := a.folder(), a.Text(fileName)
 	anew := func() {
 		s, races := client.NewTutorialGame(a.Assets.Data, &a.files.random)
-		a.createGame(folder, s, races)
+		a.createGame(folder, s, races, func() {})
 		a.tutorial.setQueue(gamedata.Queue{})
 	}
 	if findFile(folder, name, "xy") == "" {
@@ -365,9 +365,6 @@ func (a *App) endTutorial(restore bool) {
 		return
 	}
 	a.tutorial, a.Stack.Floats = nil, nil
-	if a.browser != nil {
-		a.Stack.Floats = []widget.Widget{a.browser.d}
-	}
 	a.keepPlace(tutorialPlace, t.window.Rect)
 	if a.Game != nil {
 		a.Game.Game.TutorialRuns = false
@@ -469,6 +466,15 @@ func (t *tutorial) draw(c *widget.Canvas, r image.Rectangle) {
 func (t *tutorial) panic() {
 	const redo, complete = 2505, 2506
 	d := t.app.dialog("2504")
+	const helpText = 2 // explains a button that is left out
+	labels := 0
+	d.Kids = slices.DeleteFunc(d.Kids, func(w widget.Widget) bool {
+		if _, ok := w.(*widget.Label); !ok {
+			return false
+		}
+		labels++
+		return labels == helpText+1
+	})
 	for id, play := range map[int]bool{redo: false, complete: true} {
 		button(d, id).OnClick = func() {
 			t.app.Stack.Close(d)
@@ -498,7 +504,7 @@ func (t *tutorial) restartYear(play bool) {
 	}
 	c, message, err := client.Open(f, a.tables())
 	if err != nil {
-		a.sayFile(message, a.GameName)
+		a.sayFile(message, a.files.about(message, 0))
 		return
 	}
 	if play {

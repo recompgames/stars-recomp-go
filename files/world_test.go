@@ -2,6 +2,7 @@ package files
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -243,8 +244,16 @@ func TestWorldTurn(t *testing.T) {
 	if err != nil || len(merged.Planets) != 4 || merged.Players[1].PlanetCount != 1 {
 		t.Errorf("with history: %v, %+v", err, merged)
 	}
-	// A history that cannot be read is no error.
-	alone, _, err := ReadTurn(data, universe, history[:40], tables)
+	// A history that is cut off is refused, one with wrong content is no error.
+	if _, _, err := ReadTurn(data, universe, history[:40], tables); !errors.Is(err, ErrHistoryCut) {
+		t.Errorf("with a cut history: %v", err)
+	}
+	wrong := bytes.Clone(history)
+	wrong[19] ^= 1 << 2 // another type for the first block behind the header
+	alone, x, err := ReadTurn(data, universe, wrong, tables)
+	if err != nil || !x.BadHistory {
+		t.Fatalf("with a bad history: %v", err)
+	}
 	if err != nil || !reflect.DeepEqual(alone.Planets, got.Planets) {
 		t.Errorf("with a bad history: %v", err)
 	}

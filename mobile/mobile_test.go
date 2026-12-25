@@ -66,9 +66,25 @@ func TestImportProgram(t *testing.T) {
 	if got := ImportProgram(data); got != "" {
 		t.Fatal(got)
 	}
+	clear(data) // as gomobile may do after the call
 	update(t)
 	if app.Assets == nil {
-		t.Error("the program is not opened")
+		t.Fatal("the program is not opened")
+	}
+	if d, err := app.Assets.Data.Image.Dialog("93"); err != nil || len(d.Controls) == 0 {
+		t.Error("the program uses bytes that are not its own:", err)
+	}
+}
+
+func TestShell(t *testing.T) {
+	asked := &activity{}
+	s := shellOf(asked)
+	s.PickProgram()
+	s.PickGameFile()
+	s.ShareFile("games/a.x1")
+	s.ShowKeyboard(true)
+	if want := []string{"program", "game file", "share games/a.x1", "keyboard"}; !slices.Equal(asked.asked, want) {
+		t.Errorf("asked for %q", asked.asked)
 	}
 }
 
@@ -82,9 +98,11 @@ func TestFilesAndKeys(t *testing.T) {
 	if want := []string{"program"}; !slices.Equal(shell.asked, want) {
 		t.Errorf("asked for %q", shell.asked)
 	}
-	if got := ImportGameFile("a.x1", []byte("orders")); got != "" {
+	data := []byte("orders")
+	if got := ImportGameFile("a.x1", data); got != "" {
 		t.Fatal(got)
 	}
+	clear(data) // as gomobile may do after the call
 	update(t)
 	if got := ExportFile(filepath.Join("games", "a.x1")); string(got) != "orders" {
 		t.Errorf("the file has %q", got)

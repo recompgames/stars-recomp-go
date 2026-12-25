@@ -51,7 +51,12 @@ func (a *App) askPassword(hash uint32, known bool, right func(text string), canc
 			cancelled()
 		}
 	}
-	wait := &clock{next: time.Now(), run: func() { d.Default.Disabled = false }}
+	wait := &clock{run: func() {
+		if d.Default.Disabled {
+			d.Default.Disabled = false
+			a.refusePassword(incorrect, text)
+		}
+	}}
 	d.Default.OnClick = func() {
 		if engine.PasswordHash(client.Bytes(text.Text())) != hash {
 			p.wrong++
@@ -63,8 +68,6 @@ func (a *App) askPassword(hash uint32, known bool, right func(text string), canc
 				pause *= 5
 			}
 			d.Default.Disabled, wait.next = true, time.Now().Add(pause)
-			text.SetText("")
-			a.Say(incorrect)
 			return
 		}
 		given := text.Text()
@@ -79,7 +82,15 @@ func (a *App) askPassword(hash uint32, known bool, right func(text string), canc
 	a.Stack.SetFocus(text)
 }
 
-// newPassword asks for a new password twice (NEWPASSWORDDLG)..
+// refusePassword says what is wrong and selects what was typed (password_refused).
+func (a *App) refusePassword(message int, typed *widget.TextField) {
+	widget.Message(a.Stack, "Stars!", a.Text(message), []string{"OK"}, func(int) {
+		a.Stack.SetFocus(typed)
+		typed.SelectAll()
+	})
+}
+
+// newPassword asks for a new password twice (NEWPASSWORDDLG).
 func (a *App) newPassword(host bool, set func(text string)) {
 	const (
 		playerPrompt = 843
@@ -98,8 +109,7 @@ func (a *App) newPassword(host bool, set func(text string)) {
 	first.Limit, second.Limit = longest, longest
 	d.Default.OnClick = func() {
 		if first.Text() != second.Text() {
-			a.Say(notTheSame)
-			a.Stack.SetFocus(first)
+			a.refusePassword(notTheSame, first)
 			return
 		}
 		a.Stack.Close(d)

@@ -244,6 +244,8 @@ func TestQueueEntries(t *testing.T) {
 		}
 		expectSent(t, y, want...)
 	}
+	p.SetScanner(engine.PlanetNoScanner)
+	check(engine.ProdScannerFirst, 1, true, 1)
 	p.SetScanner(3)
 	check(engine.ProdScannerFirst, 1, false, 1, 185)
 	check(engine.ProdTerraform, 1, false, 1, 303)

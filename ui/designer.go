@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"strconv"
 
 	"github.com/recompgames/stars-recomp-go/client"
@@ -105,7 +106,7 @@ func (a *App) openDesigner() {
 	x.body.Rect, x.carried.Rect, x.carried.Hidden = d.Body(), d.Body(), true
 	const designTitle, viewTitle = 724, 725
 	frames := [2]*widget.GroupBox{around(d, a.Text(designTitle), idShips, idStarbases), around(d, a.Text(viewTitle), idFirstView, idLastView)}
-	behind(d, x.body, frames[0], frames[1])
+	behind(d, x.body, frames[0], frames[1], &pointers{at: x.pointer})
 	x.choosing = []widget.Widget{frames[0], frames[1]}
 	for _, id := range [...]int{idCopy, idEdit, idDelete} {
 		x.choosing = append(x.choosing, button(d, id))
@@ -422,10 +423,10 @@ func (x *designer) cancel() {
 
 // pressList is called when a line of the part list is selected already.
 func (x *designer) pressList(s *widget.Stack, e widget.Event) {
-	const pictureWidth, textWidth = 64, 180
+	const textWidth = 180
 	x.picture.selected = client.FromList
 	n := x.list.Index
-	if e.Pos.X-x.list.Rect.Min.X >= pictureWidth {
+	if e.Pos.X-x.list.Rect.Min.X >= slotSize {
 		return
 	}
 	part := x.parts[n]
@@ -547,12 +548,34 @@ func (x *designer) pull(e widget.Event) bool {
 			d.Put(part, x.from, slot)
 			x.picture.selected = slot
 		}
-	case x.from >= 0 && e.Pos.X < x.body.Rect.Min.X+designerWidth/2:
+	case x.from >= 0 && x.leftHalf(e.Pos):
 		d.TakeOut(x.from, part.Count)
 	}
 	x.app.tutorialStep()
 	return true
 }
+
+// pointer is set_arrow_cursor, the cursor of FAKELISTPROC and, for a carried part, set_drag_cursor.
+func (x *designer) pointer(at image.Point) string {
+	if x.carrying() {
+		part := x.part
+		part.Count = x.edited.DropCount(x.from, x.app.mouse.Shift, x.app.mouse.Ctrl)
+		switch slot := x.place().slotAt(at); {
+		case slot != nothingSelected && (slot == x.from || x.edited.Fits(part, slot)):
+			return ""
+		case slot == nothingSelected && x.from >= 0 && x.leftHalf(at):
+			return pointerRemove
+		}
+		return pointerCarry
+	}
+	arrow := func(b *arrowButton) bool { return !b.Hidden && at.In(b.Rect) }
+	if arrow(x.arrows[0]) || arrow(x.arrows[1]) || !x.list.Hidden && at.In(x.list.Rect) && at.X-x.list.Rect.Min.X < slotSize {
+		return pointerHot
+	}
+	return ""
+}
+
+func (x *designer) leftHalf(at image.Point) bool { return at.X < x.body.Rect.Min.X+designerWidth/2 }
 
 // ---- drawing
 
@@ -610,13 +633,18 @@ func (x *designer) drawDetails(c *widget.Canvas, r image.Rectangle, part engine.
 }
 
 func (x *designer) drawPart(c *widget.Canvas, n int, r image.Rectangle, selected bool) {
-	st := widget.Style{}
-	if selected {
-		c.Fill(r, widget.Black)
-		st.Color = widget.White
-	}
+	back, front := x.partLineColors(selected)
+	c.Fill(r, back)
 	record := x.app.Game.Record(x.parts[n].Category, x.parts[n].Item)
 	at := r.Min.Add(image.Pt(2, 1))
 	x.app.Assets.drawPart(c, at, record.Picture)
-	c.Text(at.Add(image.Pt(partRowHeight, slotSize/2-line/2)), record.Name, st)
+	c.Text(at.Add(image.Pt(partRowHeight, slotSize/2-line/2)), record.Name, widget.Style{Color: front})
+}
+
+// partLineColors: the selected line is black only while the list has the focus.
+func (x *designer) partLineColors(selected bool) (back, front color.Color) {
+	if selected && x.list.Focused() {
+		return widget.Black, widget.White
+	}
+	return widget.White, widget.Black
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
 	"github.com/recompgames/stars-recomp-go/gamedata"
+	"github.com/recompgames/stars-recomp-go/newgame"
 )
 
 var testTime = time.UnixMilli(1_000_000_000_123)
@@ -773,5 +774,59 @@ func TestTutorialOrders(t *testing.T) {
 	}
 	if !bytes.Equal(made[0].files["GOLD.HST"], made[1].files["GOLD.HST"]) {
 		t.Error("two turns from two generators")
+	}
+}
+
+// A game takes the place of an older one completely, or not at all.
+func TestReplace(t *testing.T) {
+	tables := testTables(t)
+	m, text := definition(t)
+	random := engine.Random{A: 1, B: 2}
+	if _, err := Create(m, text, tables, random, testTime); err != nil {
+		t.Fatal(err)
+	}
+	want := m.copy()
+	other := []byte("old")
+	for name := range want.files {
+		if strings.HasPrefix(name, "GOLD.") {
+			m.files[name] = other
+		}
+	}
+	for _, name := range []string{"GOLD.X1", "GOLD.h2", "gold.m16", "GOLDEN.m1"} {
+		m.files[name] = other
+	}
+	start := m.copy()
+	replace := func(m *memStore) error {
+		readRace := func(name string) ([]byte, error) { return readAnyCase(m, lastPart(name)) }
+		random := random
+		s, races, _, err := newgame.ParseDefinition(text, readRace, tables.Data, &random)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = Replace(m, s, races, tables, random, testTime)
+		return err
+	}
+	want.files["GOLDEN.m1"] = other
+	if err := replace(m); err != nil || !sameFiles(want, m) {
+		t.Errorf("%v, files %v", err, slices.Sorted(maps.Keys(m.files)))
+	}
+	for failAt := 1; ; failAt++ {
+		m := start.copy()
+		m.failAt = failAt
+		err := replace(m)
+		if err == nil {
+			if failAt < 5 {
+				t.Error("nothing has failed")
+			}
+			break
+		}
+		m.failAt, m.dead = 0, false
+		if _, err := listFinished(m); err != nil {
+			t.Fatal(err)
+		}
+		maps.DeleteFunc(m.files, func(name string, _ []byte) bool { return strings.HasSuffix(name, newEnd) })
+		if !sameFiles(start, m) && !sameFiles(want, m) {
+			t.Errorf("after trouble %d: files %v", failAt, slices.Sorted(maps.Keys(m.files)))
+		}
 	}
 }

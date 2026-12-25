@@ -40,9 +40,8 @@ func (p *popup) Handle(s *widget.Stack, e widget.Event) bool {
 	return e.Kind == widget.PointerDown
 }
 
-// openPopup shows a pop-up with room for size, its lower right corner at a point if it fits there (show_info_popup).
+// openPopup shows a pop-up of a size, its border counted in, its lower right corner at a point if it fits there (show_info_popup).
 func (a *App) openPopup(at, size image.Point, face bool, draw func(c *widget.Canvas, r image.Rectangle)) {
-	size = size.Add(image.Pt(2, 2))
 	corner := at.Sub(size)
 	corner.X = max(0, min(corner.X, a.Stack.Size.X-size.X))
 	corner.Y = max(0, min(corner.Y, a.Stack.Size.Y-size.Y))
@@ -190,9 +189,13 @@ func placeSpans(e client.Explanation) (out []span, size image.Point) {
 
 func (a *App) showExplanation(e client.Explanation, at image.Point) {
 	pieces, size := placeSpans(e)
-	a.openPopup(at, size, false, func(c *widget.Canvas, r image.Rectangle) {
+	a.openPopup(at, size.Add(image.Pt(2, 2)), false, func(c *widget.Canvas, r image.Rectangle) {
 		if e.Title != "" {
-			c.TextIn(image.Rect(r.Min.X, r.Min.Y+2, r.Max.X, r.Min.Y+2+widget.LineHeight), e.Title, widget.Style{Bold: true, Align: 1})
+			right := r.Max.X
+			if e.Width != 0 { // these centre it on the width of the lines
+				right -= 2 * popupMargin
+			}
+			c.TextIn(image.Rect(r.Min.X, r.Min.Y+2, right, r.Min.Y+2+widget.LineHeight), e.Title, widget.Style{Bold: true, Align: 1})
 		}
 		for _, s := range pieces {
 			c.Text(r.Min.Add(s.at), s.Text, widget.Style{Bold: s.Bold})
@@ -300,9 +303,9 @@ func (a *App) explainFleet(f *engine.Fleet, at image.Point) {
 	})
 }
 
-// explainText shows a text of the game in lines of a width.
+// explainText shows a text of the game, both margins counted in the width.
 func (a *App) explainText(text, width int, at image.Point) {
-	words := a.Text(text)
-	size := image.Pt(width+2*popupMargin, len(widget.Style{}.Wrap(words, width))*line+2*popupMargin)
-	a.openPopup(at, size, false, func(c *widget.Canvas, r image.Rectangle) { c.TextBox(r.Inset(popupMargin), words, widget.Style{}) })
+	e := client.ExplainText(a.Text(text))
+	e.Width = width - 2*popupMargin
+	a.showExplanation(e, at)
 }

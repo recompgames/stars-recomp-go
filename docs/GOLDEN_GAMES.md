@@ -69,6 +69,7 @@ Only `empty` and the fourth player of `people` are people; they give no orders. 
 | `crowded` | tiny, packed, close, maximum minerals, accelerated start | 16 computer players, kinds 0 to 5 in turn, levels 3 to 1, table | 60 | 20,237,565 |
 | `away` | small | three of kind 7 (a person who is away), traits 9, 7 and 8, own, against kind 0, level 2 | 60 | 190,215 |
 | `people` | tiny | three of kind 7, traits 5, 7 and 6, own, who play from the orders files of `turn/people_test.go`, and a person with trait 9 | 20 | 3,836 |
+| `tiny45` | tiny, packed, maximum minerals, accelerated start | two computer players, kinds 4 and 5, level 3, table | 200 | 23,382,178 |
 
 In `people` the players who give orders are of kind 7, not people: the original checks the key of a person who hands in orders, that check is not part of
 this project, and it does not concern computer players. The original refuses gifts to computer players, so the fourth player is a person without orders.
@@ -98,6 +99,7 @@ computer players, so counting in the files gives far less.
 | `crowded` | 788 | 11 | 108 | 203 | 62 | 750 | 102 | 174 | 0 | 16 |
 | `away` | 50 | 1 | 0 | 104 | 0 | 2 | 0 | 0 | 0 | 0 |
 | `people` | 15 | 0 | 0 | 0 | 399 | 230 | 0 | 0 | 0 | 0 |
+| `tiny45` | 386 | 1 | 94 | 72 | 50 | 296 | 213 | 195 | 34 | 6 |
 
 Landings include the settling of empty planets. Wormholes send no message; the host files of every game
 except `empty` have some.
@@ -106,9 +108,8 @@ Only `people` has, counted in the files: 147 orders to jump through a stargate, 
 losses), 339 messages of detonated minefields, 71 patrols at work, 13 merge tasks, 10 tasks to give a fleet away (8 fleets went), and in the orders files 18 merges,
 70 splits and 52 moves of ships between fleets.
 
-In none of these games does a player go out. The final review made four more with the original, which are not kept in the decomp: `kinds12` (170 years),
-`lonely`, `mixfar` and `tiny45` (200 years each). In `mixfar` and `tiny45` a player goes out, and one year later the host file has lost that player's designs.
-Every year of all four matched. `tiny45` is a tiny universe with seed 777004 and two players, kinds 4 and 5, level 3, table.
+Only in `tiny45` a player goes out, and one year later the host file has lost that player's designs. The final review made it, and three more with the
+original that are not kept in the decomp: `kinds12` (170 years), `lonely` and `mixfar` (200 years each). Every year of all four matched.
 
 Not reached by any game: orders files of a real person, and a person's gift to a player who also gives orders.
 
@@ -116,7 +117,7 @@ Not reached by any game: orders files of a real person, and a person's gift to a
 
 - **What was on the stack.** The original sometimes writes a waypoint without setting all of it. Known in the turn: bit 13 of the flags of a waypoint
   that aims at a planet (`WAYPOINT_KEEPS_PLACE`, which has a meaning only when a fleet is followed). The C of the decomp differs from the original in
-  this bit in `trait_ar` (years 7, 8), `trait_pp` (year 7) and `ar` (years 6, 34 to 37). Apart from that each turn of all games gives the same
+  this bit in `trait_ar` (years 7, 8), `trait_pp` (year 7), `ar` (years 6, 34 to 37) and many of `tiny45`. Apart from that each turn of all games gives the same
   `.HST` and `.M` files and the same state in the C (`--replay`).
 - **What was in the memory.** The original makes the waypoint of a new fleet without clearing it, so bits 14 and 15 of its flags and the words of the
   orders (which its task does not use) can hold anything. It happens in `ai_all` and `crowded`. `TestGoldenGames` leaves these and bit 13 out of the
@@ -191,9 +192,11 @@ With `STARS_GOLDEN_GAMES=1`:
 
 - `TestGoldenGames` (package turn): every turn from the saved files and orders of its year. Every year of every game matches.
 - `TestGoldenOrders` (package ai): every turn of every computer player from the saved files of its year. Orders, notes and generator match for all years
-  of the games in the table above; longer games with kinds 4 and 5 differ in some years, as told in the section before.
+  of the games but `tiny45`: there the orders of kind 4 differ in 2 years and those of kind 5 in 60, as told in the section before. The test lists these
+  years (`stackYears`) and fails when another one differs, or when one of them does not.
 - `TestGoldenGamesOwnOrders` (package turn): the whole games from the files of year 0 on, with the orders of package ai and each year made from the one
-  before. All host and turn files match to the last year. `people` is left out: its orders do not come from package ai.
+  before. All host and turn files match to the last year. `people` is left out: its orders do not come from package ai. `tiny45` is played up to year 71, the
+  first one in which the orders differ.
 
 One place of the second kind above cannot follow from the files: the mark of `ai_all`, year 48, player 5, where the original's stack held 4 and not 280.
 It stays, because nobody counts down the mark of a planet that is not known, and changes a mineral packet in year 62. `TestGoldenOrders` leaves the mark out,

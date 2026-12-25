@@ -3,6 +3,7 @@ package widget
 import (
 	"image"
 	"image/color"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -81,7 +82,7 @@ func (g *GroupBox) Draw(c *Canvas) {
 }
 
 // click is the behaviour of everything that is pressed: the pointer goes down
-// and up inside, or Enter or Space.
+// and up inside, or Enter or Space. With leaveEnter Enter goes on to the default button of the dialog, if it has one.
 type click struct {
 	Base
 	held, inside bool
@@ -89,7 +90,7 @@ type click struct {
 
 func (b *click) Focusable() bool { return true }
 
-func (b *click) handle(e Event) (pressed, used bool) {
+func (b *click) handle(s *Stack, e Event, leaveEnter bool) (pressed, used bool) {
 	switch e.Kind {
 	case PointerDown:
 		if e.Right {
@@ -105,7 +106,7 @@ func (b *click) handle(e Event) (pressed, used bool) {
 		b.held = false
 		return was && e.Pos.In(b.Rect), was
 	case KeyDown:
-		if e.Key == KeyEnter || e.Key == KeySpace {
+		if e.Key == KeySpace || e.Key == KeyEnter && !(leaveEnter && s.enterIsDefault()) {
 			return true, true
 		}
 	}
@@ -116,13 +117,15 @@ func (b *click) handle(e Event) (pressed, used bool) {
 // as the original's stepping buttons do.
 type Button struct {
 	click
-	Text    string
-	Image   *ebiten.Image // instead of the text
-	Repeat  bool
-	Down    bool  // stays pressed, for toolbars
-	Style   Style // of the text, which is always in the middle
-	OnClick func()
-	ticks   int
+	Text   string
+	Image  *ebiten.Image // instead of the text
+	Repeat bool
+	// LeaveEnter is for a button that is only an arrow: Enter presses the default button of the dialog.
+	LeaveEnter bool
+	Down       bool  // stays pressed, for toolbars
+	Style      Style // of the text, which is always in the middle
+	OnClick    func()
+	ticks      int
 }
 
 const (
@@ -136,8 +139,8 @@ func NewButton(r image.Rectangle, text string, onClick func()) *Button {
 	return b
 }
 
-func (b *Button) Handle(_ *Stack, e Event) bool {
-	pressed, used := b.handle(e)
+func (b *Button) Handle(s *Stack, e Event) bool {
+	pressed, used := b.handle(s, e, b.LeaveEnter)
 	if e.Kind == PointerDown && used {
 		b.ticks = 0
 		if b.Repeat {
@@ -233,8 +236,8 @@ func (b *CheckBox) toggle() {
 	}
 }
 
-func (b *CheckBox) Handle(_ *Stack, e Event) bool {
-	pressed, used := b.handle(e)
+func (b *CheckBox) Handle(s *Stack, e Event) bool {
+	pressed, used := b.handle(s, e, true)
 	if pressed {
 		b.toggle()
 	}
@@ -300,8 +303,42 @@ type Radio struct {
 // Index is the button's place in its group.
 func (b *Radio) Index() int { return b.index }
 
-func (b *Radio) Handle(_ *Stack, e Event) bool {
-	pressed, used := b.handle(e)
+// standsForGroup tells whether Tab stops here: at the chosen button, or at the first one that can be used.
+func (b *Radio) standsForGroup(usable []Widget) bool {
+	first := -1
+	for n, other := range b.Group.Buttons {
+		if slices.Contains(usable, Widget(other)) && (first < 0 || n == b.Group.Index) {
+			first = n
+		}
+	}
+	return first == b.index
+}
+
+// walk chooses the next button of the group that can be used, round at the ends.
+func (b *Radio) walk(s *Stack, by int) {
+	all, usable := b.Group.Buttons, s.Focusables()
+	for n := range all {
+		next := all[(b.index+by*(n+1)+len(all)*2)%len(all)]
+		if slices.Contains(usable, Widget(next)) {
+			s.SetFocus(next)
+			b.Group.Choose(next.index)
+			return
+		}
+	}
+}
+
+func (b *Radio) Handle(s *Stack, e Event) bool {
+	if e.Kind == KeyDown && s.Compact == nil {
+		switch e.Key {
+		case KeyUp, KeyLeft:
+			b.walk(s, -1)
+			return true
+		case KeyDownArrow, KeyRight:
+			b.walk(s, 1)
+			return true
+		}
+	}
+	pressed, used := b.handle(s, e, true)
 	if pressed {
 		b.Group.Choose(b.index)
 	}

@@ -516,6 +516,7 @@ func TestParseDefinition(t *testing.T) {
 		"missing race":        {replace("A.R1", "C.R1"), 5, msgBadPlayer},
 		"computer first":      {replace("A.R1", "#1 1"), 5, msgBadPlayer},
 		"damaged race":        {replace("B.R1", "BAD.R1"), 7, msgBadPlayer},
+		"old file first":      {replace("A.R1", "OLD.R1"), 5, msgBadPlayer},
 		"no such trait":       {replace("A.R1", "ODD.R1"), 5, msgBadPlayer},
 		"zero environment":    {replace("B.R1", "ZERO.R1"), 7, msgBadPlayer},
 		"race 5":              {replace("#2 3", "#5 3"), 6, msgBadPlayer},

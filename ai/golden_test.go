@@ -155,11 +155,11 @@ func (g *goldenGame) read(year int, kind string) []byte {
 	return data
 }
 
-// playAll plays all turns, those of a year in one session, as the original did.
+// playAll plays all turns in one session, as the original did.
 func (g *goldenGame) playAll() {
 	g.played = map[[2]int]playedYear{}
+	s := new(Session)
 	for year := range len(g.before) {
-		s := new(Session)
 		for player := range engine.MaxPlayers {
 			if _, played := g.after[[2]int{year, player}]; played {
 				result, kind, err := g.play(s, year, player)
@@ -230,7 +230,7 @@ func TestGoldenOrders(t *testing.T) {
 	if os.Getenv("STARS_DECOMP") == "" || os.Getenv("STARS_GOLDEN_GAMES") == "" {
 		t.Skip("STARS_DECOMP and STARS_GOLDEN_GAMES are not both set")
 	}
-	games := []string{"ai_all", "ar", "away", "crowded", "trait_ar", "trait_ca", "trait_he", "trait_is", "trait_it", "trait_jt", "trait_pp", "trait_sd", "trait_ss", "trait_wm"}
+	games := []string{"ai_all", "ar", "away", "crowded", "tiny45", "trait_ar", "trait_ca", "trait_he", "trait_is", "trait_it", "trait_jt", "trait_pp", "trait_sd", "trait_ss", "trait_wm"}
 	if only := os.Getenv("STARS_GOLDEN_ONLY"); only != "" {
 		games = strings.Split(only, ",")
 	}
@@ -261,6 +261,15 @@ func TestGoldenOrders(t *testing.T) {
 	}
 }
 
+// stackYears are the years of tiny45 in which the orders of a player follow from what the original's stack held, by
+// player: see "Computer players: where the C differs" in GOLDEN_GAMES.md. The generator differs only in some of them.
+var stackYears = map[int][]int{
+	0: {75, 80},
+	1: {71, 86, 110, 113, 115, 116, 118, 137, 138, 141, 143, 145, 147, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163,
+		164, 165, 166, 167, 168, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 183, 184, 185, 186, 187, 188, 189, 190,
+		191, 192, 193, 194, 195, 196, 197, 198, 199},
+}
+
 func (g *goldenGame) comparePlayer(t *testing.T, kind uint8, player int) {
 	years, orders, histories, randoms := 0, 0, 0, 0
 	for year := range len(g.before) {
@@ -276,10 +285,14 @@ func (g *goldenGame) comparePlayer(t *testing.T, kind uint8, player int) {
 			continue
 		}
 		years++
+		stack := filepath.Base(g.folder) == "tiny45" && slices.Contains(stackYears[player], year)
+		if stack && result.orders == "" {
+			t.Errorf("player %d year %d: the orders are equal now; take the year out of stackYears", player, year)
+		}
 		count := func(matched *int, what, difference string) {
 			if difference == "" {
 				*matched++
-			} else {
+			} else if !stack || what == "history" {
 				t.Errorf("player %d year %d: %s: %.700s", player, year, what, difference)
 			}
 		}

@@ -453,7 +453,7 @@ func (m *mainScreen) dragTo(at image.Point) {
 // ---- keys
 
 // Shortcut gets the keys that no widget has used.
-func (m *mainScreen) Shortcut(_ *widget.Stack, e widget.Event) bool {
+func (m *mainScreen) Shortcut(s *widget.Stack, e widget.Event) bool {
 	a := m.app
 	if e.Alt || a.Game == nil {
 		return false
@@ -466,6 +466,10 @@ func (m *mainScreen) Shortcut(_ *widget.Stack, e widget.Event) bool {
 	}
 	switch e.Key {
 	case widget.KeyEscape:
+		if a.browser != nil {
+			a.browser.close()
+			return true
+		}
 		if a.reports.open != nil {
 			a.reports.open.close()
 			return true
@@ -481,6 +485,10 @@ func (m *mainScreen) Shortcut(_ *widget.Stack, e widget.Event) bool {
 		return true
 	case widget.KeyRune:
 		return false // the character follows
+	case widget.KeyEnter:
+		if _, ok := s.Focused().(*widget.TextField); ok {
+			return false // it ends the typing of a number
+		}
 	}
 	if k, ok := a.messagePane.(keyTaker); ok {
 		return k.key(e)

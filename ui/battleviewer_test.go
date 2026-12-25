@@ -318,3 +318,25 @@ func TestStacksOfASquare(t *testing.T) {
 		t.Error("a small square or one ship has", got)
 	}
 }
+
+func TestBattleFocus(t *testing.T) {
+	a, in := openGame(t, richYear, 1)
+	v := viewerOf(t, a, biggestBattle(t, a.Game))
+	play, done := button(v.Dialog, firstStepButton+playButton), button(v.Dialog, widget.IDOK)
+	if a.Stack.Focused() != play {
+		t.Errorf("%T has the focus at the beginning", a.Stack.Focused())
+	}
+	v.goTo(v.LastPhase, false)
+	if a.Stack.Focused() != done {
+		t.Errorf("%T has the focus at the end", a.Stack.Focused())
+	}
+	v.goTo(v.Phase-1, false)
+	if a.Stack.Focused() != done {
+		t.Error("a step back moves the focus")
+	}
+	v.goTo(-1, false)
+	in.key(t, a, widget.Event{Key: widget.KeySpace})
+	if !v.playing {
+		t.Error("the space bar does not play")
+	}
+}

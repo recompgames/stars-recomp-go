@@ -119,6 +119,8 @@ android-apk: APK = dist/stars-$(VERSION)-android
 android-apk:
 	@test -z "$$(ls $(APK)-*.apk 2> /dev/null)" || { echo "$(APK)-*.apk are there already: delete them to build again"; exit 2; }
 	$(MAKE) android-aar
+# Gradle leaves a hole in an old package where a library was replaced.
+	rm -f $(ANDROID)/app/build/outputs/apk/debug/*.apk
 	cd $(ANDROID) && ./gradlew --console=plain $(if $(BARE_KIT_ZIP),-PbareKitZip=$(abspath $(BARE_KIT_ZIP))) assembleDebug
 	mkdir -p dist
 	for abi in $(ABIS); do cp $(ANDROID)/app/build/outputs/apk/debug/app-$$abi-debug.apk $(APK)-$$abi.apk || exit 1; done

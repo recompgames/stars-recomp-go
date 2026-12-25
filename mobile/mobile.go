@@ -4,6 +4,7 @@
 package mobile
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 
@@ -33,13 +34,15 @@ func SetDataDir(path string) {
 }
 
 // SetShell gives the game the activity; after a new activity again.
-func SetShell(s Shell) {
-	app.SetShell(ui.Shell{
+func SetShell(s Shell) { app.SetShell(shellOf(s)) }
+
+func shellOf(s Shell) ui.Shell {
+	return ui.Shell{
 		PickProgram:  func() { s.PickFile(true) },
 		PickGameFile: func() { s.PickFile(false) },
 		ShareFile:    s.ShareFile,
 		ShowKeyboard: s.ShowKeyboard,
-	})
+	}
 }
 
 // SetDevice says whether the player has a finger. If not, there is the remote
@@ -50,13 +53,17 @@ func SetDevice(touch bool) { app.SetDevice(touch, false) }
 // Start hands the game to the view. It may be called once in a process.
 func Start() { mobile.SetGame(app) }
 
+// The bytes that Kotlin hands over are only there until the function returns, so what is kept has to be copied.
+
 // ImportProgram takes the player's copy of the original program. It answers with
 // the reason when the file cannot be used, else with "".
-func ImportProgram(data []byte) string { return text(app.ImportProgram(data)) }
+func ImportProgram(data []byte) string { return text(app.ImportProgram(bytes.Clone(data))) }
 
 // ImportGameFile stores a file of a game (a turn, orders, a map, a race, a host
 // file) in the folder of the games, and opens it when it can be opened.
-func ImportGameFile(name string, data []byte) string { return text(app.ImportGameFile(name, data)) }
+func ImportGameFile(name string, data []byte) string {
+	return text(app.ImportGameFile(name, bytes.Clone(data)))
+}
 
 // ExportFile answers with the content of a file that ShareFile has named, nil
 // when there is none.

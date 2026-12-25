@@ -17,12 +17,13 @@ type productionDialog struct {
 	edit             *client.Production
 	available, queue *widget.List
 	leftovers        *widget.CheckBox
+	row              int // on a phone or television the check box has a row of its own, so high
 }
 
 // mark is the place of the blue mark that has the menu of the templates.
 func (x *productionDialog) mark() image.Rectangle {
 	body := x.Body()
-	corner := image.Pt(body.Min.X+6, body.Max.Y-5*line/2-12)
+	corner := image.Pt(body.Min.X+6, body.Max.Y-5*line/2-12-x.row)
 	return image.Rectangle{Min: corner, Max: corner.Add(image.Pt(line, line|1))}
 }
 
@@ -40,6 +41,14 @@ func (a *App) editProduction() {
 		size = image.Pt(narrow, (line+1)*linesHigh)
 	}
 	size = image.Pt(min(size.X, a.Stack.Size.X), min(size.Y, a.Stack.Size.Y))
+	column := 0
+	if c := a.Stack.Compact; c != nil { // the page scrolls, so the dialog can be as large as its buttons need
+		const leastWide, middle = 380, 80
+		x.row, column = tileButton+gap, middle
+		list := (max(c.Target, tileButton+2)-tileButton+gap/2)*steps + line*9 + line
+		around := x.Rect.Dy() - x.Body().Dy()
+		size = image.Pt(max(size.X, leastWide), max(size.Y, list+line*linesOf/2+panelMargin+x.row+around))
+	}
 	x.Rect.Max = x.Rect.Min.Add(size)
 	x.available, x.queue = widget.Find[*widget.List](x.Dialog, availableID), widget.Find[*widget.List](x.Dialog, queueID)
 	x.leftovers = widget.Find[*widget.CheckBox](x.Dialog, leftoversID)
@@ -52,18 +61,23 @@ func (a *App) editProduction() {
 	// the lists at the sides, the buttons for them between, the others below
 	body := x.Body()
 	inner := body.Size()
-	listHeight := -(line*linesOf)/2 + inner.Y - panelMargin
+	listHeight := -(line*linesOf)/2 + inner.Y - panelMargin - x.row
 	put := func(w widget.Widget, left, y, width, height int) {
 		w.Common().Rect = image.Rect(left, y, left+width, y+height).Add(body.Min)
 	}
 	left := inner.X*11/20 + 16
 	width, y := (inner.X-left)/4, inner.Y-(tileButton+gap)
-	put(x.leftovers, gap, y, left-2*gap, tileButton)
+	if column == 0 {
+		column = width + 24
+		put(x.leftovers, gap, y, left-2*gap, tileButton)
+	} else {
+		left, width = gap, (inner.X-gap)/4
+		put(x.leftovers, gap, y-x.row, inner.X-2*gap, tileButton)
+	}
 	previous, next := button(previousID, func() { x.neighbour(false) }), button(nextID, func() { x.neighbour(true) })
 	for n, b := range []*widget.Button{previous, next, x.Default, x.Cancel} {
 		put(b, left+n*width, y, width-gap, tileButton)
 	}
-	column := width + 24
 	left = inner.X/2 - (column-gap)/2
 	step := (listHeight-line*9)/steps + tileButton - gap/2
 	y = top
@@ -98,7 +112,7 @@ func (a *App) editProduction() {
 	}
 	panel := &area{draw: x.drawPanel, handle: x.clickPanel}
 	panel.Rect = body
-	x.Kids = append([]widget.Widget{panel}, x.Kids...)
+	x.Kids = append([]widget.Widget{panel, over(pointerInfo, func(p image.Point) bool { return p.In(x.mark()) })}, x.Kids...)
 	x.open()
 	a.showAt(x.Dialog, productionPlace)
 }

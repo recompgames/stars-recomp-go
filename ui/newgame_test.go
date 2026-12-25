@@ -322,8 +322,8 @@ func TestRacePages(t *testing.T) {
 	before = written(a)
 	a.mouse.Shift = true
 	arrows[4].OnClick()
-	push(t, a, ">>  <<")
-	push(t, a, "<<  >>")
+	push(t, a, ">>     <<")
+	push(t, a, "<<     >>")
 	a.mouse.Shift = false
 	if slices.Equal(before, written(a)) {
 		t.Error("the buttons do nothing")
@@ -365,8 +365,10 @@ func TestSaveRace(t *testing.T) {
 	page(t, a, pageFinish)
 	field(top(t, a), idPasswordText).SetText("a")
 	top(t, a).Default.OnClick()
-	write(t, a, filepath.Join("gone", "x.r1")) // a folder that is not there
+	write(t, a, "x.r1")
+	readOnly(t, folder)
 	push(t, a, "Save")
+	writable(t, folder)
 	says(t, a, a.Text(263), "OK")
 	expect(t, a, a.Text(266, 1))
 	page(t, a, pageFinish)
@@ -401,8 +403,8 @@ func TestRangeButtonsWidth(t *testing.T) {
 	d := top(t, a)
 	count := 0
 	for _, b := range ofType[*widget.Button](t, a) {
-		if b.Text == "<<  >>" || b.Text == ">>  <<" {
-			if count++; b.Rect.Dx() != 60 {
+		if b.Text == "<<     >>" || b.Text == ">>     <<" {
+			if count++; b.Rect.Dx() != 57 {
 				t.Errorf("%q is %d wide", b.Text, b.Rect.Dx())
 			}
 			for n := range 3 {
@@ -461,4 +463,77 @@ func TestPlayerMenuIsCentred(t *testing.T) {
 	button(top(t, a), idAdvanced).OnClick()
 	page(t, a, pageNext)
 	centred("new game", ofType[*playerMark](t, a)[2])
+}
+
+func TestNewGameBadFolder(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	a.Settings.Extra = map[string]string{folderSetting: folder}
+	a.Command(CmdNew)
+	button(top(t, a), idAdvanced).OnClick()
+	radios(top(t, a), idFirstSize).Choose(0)
+	radios(top(t, a), idFirstDensity).Choose(3)
+	page(t, a, pageFinish)
+	write(t, a, filepath.Join("no", "such.xy"))
+	push(t, a, "Save")
+	says(t, a, "there is no folder", "OK")
+
+	// a game that cannot be written: the question comes again too
+	ofType[*widget.TextField](t, a)[0].SetText("One")
+	readOnly(t, folder)
+	push(t, a, "Save")
+	until(t, a, "the message", idle(a))
+	push(t, a, "OK")
+	writable(t, folder)
+	write(t, a, "Two")
+	push(t, a, "Save")
+	until(t, a, "the new game", idle(a))
+	if a.Game == nil {
+		t.Fatalf("no game: %q", written(a))
+	}
+	if h := &a.Game.Game.Header; h.UniverseSize != 0 || h.PlanetDensity != 3 || findFile(folder, "Two", "xy") == "" {
+		t.Errorf("the settings are lost: %+v", h)
+	}
+}
+
+func TestFailedGameKeepsOld(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	newTinyGame(t, a, folder)
+	a.Command(CmdSave)
+	all := func() string {
+		var out strings.Builder
+		entries, err := os.ReadDir(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			data, err := os.ReadFile(filepath.Join(folder, e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out.WriteString(e.Name() + ":" + string(data))
+		}
+		return out.String()
+	}
+	before := all()
+	again := func() {
+		a.Command(CmdNew)
+		button(top(t, a), idStart).OnClick()
+		write(t, a, "Tiny")
+		push(t, a, "Save")
+		says(t, a, "Tiny.xy already exists", "Yes")
+		until(t, a, "the end", idle(a))
+	}
+	readOnly(t, folder)
+	again()
+	push(t, a, "OK")
+	push(t, a, "Cancel")
+	writable(t, folder)
+	if all() != before || a.Game == nil || a.GameName != "Tiny.m1" {
+		t.Error("the old game is changed or closed")
+	}
+	if again(); all() == before || findFile(folder, "Tiny", "x1") != "" {
+		t.Error("the old game is not replaced")
+	}
 }

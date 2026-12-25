@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -131,9 +132,9 @@ func TestNetworkGame(t *testing.T) {
 	if used, err := srv.game.InUse(); err != nil || !used {
 		t.Error("the game is not marked as in use any more", err)
 	}
-	// the programs ask every 30 seconds; new orders make them talk with the host at once
-	one.files.net.send([]byte("x"))
-	two.files.net.send([]byte("x"))
+	// the programs ask every 30 seconds; this makes them talk with the host at once
+	one.files.net.wake <- struct{}{}
+	two.files.net.wake <- struct{}{}
 	for _, a := range []*App{one, two} {
 		until(t, a, "the next year", func() bool {
 			return len(a.Stack.Layers()) > 1 && len(ofType[*clock](t, a)) == 0 || a == two && len(ofType[*widget.TextField](t, a)) > 0
@@ -192,7 +193,7 @@ func TestNetworkGame(t *testing.T) {
 	push(t, h, "Import Orders...")
 	write(t, h, "bad.x1")
 	push(t, h, "Open")
-	says(t, h, h.fileText(files.MsgNotAGame, "the orders file"), "OK")
+	says(t, h, h.fileText(files.MsgNotAGame, "bad.x1"), "OK")
 	push(t, h, "Generate Now")
 	says(t, h, "Make the next turn now", "Yes")
 	until(t, h, "the turn", func() bool { st, _ := srv.server.Status(); return st.Year == 2 })
@@ -212,6 +213,330 @@ func TestNetworkGame(t *testing.T) {
 	until(t, two, "the message", func() bool { return len(two.Stack.Layers()) > 1 })
 	says(t, two, "the host cannot be reached", "OK")
 	two.leaveProgram()
+}
+
+// stateOf is the state of a player at the host.
+func stateOf(a *App, player int) (year int, state netplay.State) {
+	st, _ := a.files.srv.server.Status()
+	if len(st.Players) == 0 { // the turn is being made
+		return -1, -9
+	}
+	return st.Year, st.Players[player].State
+}
+
+func arrives(t *testing.T, a, h *App, want netplay.State) {
+	t.Helper()
+	until(t, a, "the state at the host", func() bool { _, s := stateOf(h, 0); return s == want })
+}
+
+// makeYear makes the next turn at the host by hand.
+func makeYear(t *testing.T, h *App) {
+	t.Helper()
+	before, _ := stateOf(h, 0)
+	push(t, h, "Generate Now")
+	says(t, h, "Make the next turn now", "Yes")
+	until(t, h, "the turn", func() bool { y, _ := stateOf(h, 0); return y == before+1 })
+}
+
+// joinLate joins as the first player, in a program that may have files of the game already.
+func joinLate(t *testing.T, a, h *App, port int) {
+	t.Helper()
+	a.connect(h.files.srv.code, overLAN, fmt.Sprint("127.0.0.1:", port))
+	until(t, a, "the connection", idle(a))
+	ofType[*widget.List](t, a)[0].Select(0)
+	push(t, a, "Play")
+	until(t, a, "the turn", idle(a))
+	if a.Game == nil {
+		t.Fatalf("no turn: %q", written(a))
+	}
+}
+
+// A turn file has several years when the player has missed some.
+func TestJoinAfterMissedYear(t *testing.T) {
+	for _, missed := range []int{0, 1, 3} {
+		t.Run(fmt.Sprint(missed), func(t *testing.T) {
+			h, _ := newProgram(t)
+			folder := t.TempDir()
+			twoPeople(t, h, folder)
+			port := hostNet(t, h, folder, "0")
+			for range missed {
+				makeYear(t, h)
+			}
+			a, _ := newProgram(t)
+			joinLate(t, a, h, port)
+			for len(a.Stack.Layers()) > 1 { // years of data read
+				push(t, a, "OK")
+			}
+			if year(a) != 2400+missed {
+				t.Fatal("year", year(a))
+			}
+			a.Command(CmdSubmit)
+			arrives(t, a, h, netplay.TurnedIn)
+			onlyWindow(t, a)
+
+			// two years are made while the player is there, one without orders and one with orders that come too late
+			a.Command(CmdSave) // takes the orders back
+			arrives(t, a, h, netplay.NotSubmitted)
+			for n := range 2 {
+				makeYear(t, h)
+				if n == 1 {
+					a.Command(CmdSubmit)
+					until(t, a, "the message", func() bool { return len(a.Stack.Layers()) > 1 })
+					says(t, a, "the host has made the next turn without your last orders", "OK")
+				} else {
+					a.files.net.wake <- struct{}{}
+				}
+				until(t, a, "the next year", func() bool { return len(a.Stack.Layers()) > 1 })
+				says(t, a, a.Text(694), "OK")
+				for len(a.Stack.Layers()) > 1 {
+					push(t, a, "OK")
+				}
+				if year(a) != 2401+missed+n {
+					t.Fatal("year", year(a))
+				}
+			}
+			if a.files.net.waiting() != nil {
+				t.Error("orders of an old year are waiting")
+			}
+			a.Command(CmdSubmit)
+			arrives(t, a, h, netplay.TurnedIn)
+			if y, _ := stateOf(h, 0); y != missed+2 {
+				t.Error("the host is in year", y)
+			}
+
+			// orders that the player takes back too late are nothing to tell about
+			makeYear(t, h)
+			a.Command(CmdSave)
+			until(t, a, "the next year", func() bool { return len(a.Stack.Layers()) > 1 })
+			says(t, a, a.Text(694), "OK")
+			if a.files.net.waiting() != nil {
+				t.Error("orders of an old year are waiting")
+			}
+			a.closeGame()
+			h.leaveProgram()
+		})
+	}
+}
+
+func TestOrdersSentAfterRejoin(t *testing.T) {
+	h, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, h, folder)
+	port := hostNet(t, h, folder, "0")
+	a, _ := newProgram(t)
+	joinLate(t, a, h, port)
+	hostAgain := func() {
+		h.closeGame()
+		port = hostNet(t, h, folder, "0")
+	}
+	goAway := func() {
+		push(t, h, "Stop Hosting")
+		until(t, h, "the end", idle(h))
+	}
+
+	// orders that were only saved are not sent
+	a.Command(CmdSave)
+	a.Command(CmdClose)
+	onlyWindow(t, a)
+	joinLate(t, a, h, port)
+	if a.files.net.waiting() != nil || a.files.net.submitted {
+		t.Error("orders are sent that were not submitted")
+	}
+
+	// the host goes away, and the player submits, and orders a new password
+	goAway()
+	a.Command(CmdPassword)
+	for _, id := range []int{idPasswordText, idPasswordAgain} {
+		field(top(t, a), id).SetText("new")
+	}
+	top(t, a).Default.OnClick()
+	a.Command(CmdWait)
+	hurry(t, a)
+	expect(t, a, "The host does not have your orders yet...")
+	until(t, a, "the message", func() bool { return a.files.net.cutOff.Load() && len(a.Stack.Layers()) > 2 })
+	says(t, a, "the host cannot be reached", "OK")
+	push(t, a, "Stop Waiting")
+	says(t, a, a.Text(394), "No")
+	a.Command(CmdClose)
+	until(t, a, "the question", idle(a))
+	says(t, a, "The host does not have your orders yet", "No")
+	if a.Game == nil {
+		t.Fatal("the game is closed")
+	}
+	a.Command(CmdClose)
+	until(t, a, "the question", idle(a))
+	says(t, a, "The host does not have your orders yet", "Yes")
+	if a.Game != nil {
+		t.Fatal("the game is open")
+	}
+	hostAgain()
+	if _, s := stateOf(h, 0); s != netplay.NoOrders {
+		t.Fatal("state", s)
+	}
+	joinLate(t, a, h, port)
+	arrives(t, a, h, netplay.TurnedIn)
+	until(t, a, "that nothing waits", func() bool { return a.files.net.waiting() == nil })
+	if _, err := os.Stat(a.files.net.mark()); err == nil {
+		t.Error("the mark stays")
+	}
+	if a.files.net.newHash.Load() != engine.PasswordHash([]byte("new")) {
+		t.Error("the ordered password is forgotten")
+	}
+
+	// the host has them: joining again sends nothing, but the player can take them back, even while the host is away
+	a.Command(CmdClose)
+	joinLate(t, a, h, port)
+	if a.files.net.waiting() != nil || !a.files.net.submitted {
+		t.Error("the orders are sent again")
+	}
+	goAway()
+	a.Command(CmdSave)
+	until(t, a, "the message", func() bool { return len(a.Stack.Layers()) > 1 })
+	says(t, a, "the host cannot be reached", "OK")
+	a.Command(CmdClose)
+	until(t, a, "the question", idle(a))
+	says(t, a, "The host does not have your orders yet", "Yes")
+	hostAgain()
+	joinLate(t, a, h, port)
+	arrives(t, a, h, netplay.NotSubmitted)
+
+	// closing right after Submit still sends them
+	a.Command(CmdSubmit)
+	a.Command(CmdClose)
+	until(t, a, "the end", func() bool { return a.Game == nil })
+	if _, s := stateOf(h, 0); s != netplay.TurnedIn {
+		t.Error("the orders are lost", s)
+	}
+
+	// orders of an older year are not sent, whatever their mark says
+	makeYear(t, h)
+	net := filepath.Join(a.Dir, "network")
+	marks, _ := filepath.Glob(filepath.Join(net, "*"))
+	if len(marks) != 1 {
+		t.Fatal(marks)
+	}
+	if err := os.WriteFile(filepath.Join(marks[0], "Game.x1.unsent"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.connect(h.files.srv.code, overLAN, fmt.Sprint("127.0.0.1:", port))
+	until(t, a, "the connection", idle(a))
+	ofType[*widget.List](t, a)[0].Select(0)
+	ofType[*widget.TextField](t, a)[0].SetText("new")
+	push(t, a, "Play")
+	until(t, a, "the turn", idle(a))
+	if a.Game == nil || year(a) != 2401 || a.files.net.waiting() != nil || a.files.net.submitted {
+		t.Fatalf("an old order file is sent: %q", written(a))
+	}
+	if _, err := os.Stat(a.files.net.mark()); err == nil {
+		t.Error("the mark stays")
+	}
+	onlyWindow(t, a)
+	a.closeGame()
+	h.leaveProgram()
+}
+
+// pipes is a transport in memory. The host can go away and come back.
+type pipes struct {
+	calls chan net.Conn
+	gone  chan struct{} // closed when the present host has gone
+}
+
+type pipeEnd struct{ net.Conn }
+
+func (pipeEnd) RemoteID() string { return "pipe" }
+
+type pipeListener struct {
+	pipes
+	close func()
+}
+
+func (p *pipes) Host([32]byte) (netplay.Listener, error) {
+	gone := make(chan struct{})
+	p.gone = gone
+	return &pipeListener{*p, sync.OnceFunc(func() { close(gone) })}, nil
+}
+
+func (l *pipeListener) Accept() (netplay.Conn, error) {
+	select {
+	case c := <-l.calls:
+		return pipeEnd{c}, nil
+	case <-l.gone:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *pipeListener) Close() error { l.close(); return nil }
+
+func (p *pipes) Join(ctx context.Context, _ [32]byte) (netplay.Conn, error) {
+	a, b := net.Pipe()
+	select {
+	case p.calls <- b:
+		return pipeEnd{a}, nil
+	case <-p.gone:
+		return nil, errors.New("nobody is there")
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// The same over a transport in memory: years missed before joining, and orders for a host that is away.
+func TestMissedYearsInMemory(t *testing.T) {
+	for _, missed := range []int{1, 3} {
+		h, _ := newProgram(t)
+		folder := t.TempDir()
+		twoPeople(t, h, folder)
+		game := mustOpenHost(t, h, folder, "Three")
+		for range missed {
+			if err := game.Generate(time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keys, err := netplay.DeriveKeys(netplay.NewCode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		way := &pipes{calls: make(chan net.Conn)}
+		a, _ := newProgram(t)
+		var server *netplay.Server
+		host := func() {
+			l, _ := way.Host(keys.Topic)
+			server = netplay.NewServer(netplay.HostGame(mustOpenHost(t, h, folder, "Three")), keys, time.Now)
+			go server.Serve(l)
+		}
+		play := func() {
+			n := &netJoined{a: a, keys: keys, way: way, wake: make(chan struct{}, 1), ended: make(chan struct{})}
+			n.ctx, n.cancel = context.WithCancel(context.Background())
+			races := widget.NewDialog("Races", image.Pt(100, 100))
+			races.Show(a.Stack)
+			n.enter(races)
+			until(t, a, "the turn", idle(a))
+			for len(a.Stack.Layers()) > 1 { // years of data read
+				push(t, a, "OK")
+			}
+			if a.Game == nil || year(a) != 2400+missed {
+				t.Fatalf("no turn of this year: %q", written(a))
+			}
+		}
+		turnedIn := func() bool { st, _ := server.Status(); return st.Players[0].State == netplay.TurnedIn }
+
+		host()
+		play()
+		server.Close()
+		a.Command(CmdSubmit)
+		until(t, a, "the message", func() bool { return len(a.Stack.Layers()) > 1 })
+		says(t, a, "the host cannot be reached", "OK")
+		a.Command(CmdClose)
+		until(t, a, "the question", idle(a))
+		says(t, a, "The host does not have your orders yet", "Yes")
+		host()
+		if turnedIn() {
+			t.Fatal("the host has the orders already")
+		}
+		play()
+		until(t, a, "the orders", turnedIn)
+		a.closeGame()
+		server.Close()
+	}
 }
 
 func TestJoinFails(t *testing.T) {
@@ -281,6 +606,30 @@ func TestInternetNotInstalled(t *testing.T) {
 	push(t, a, "Join")
 	until(t, a, "the refusal", idle(a))
 	says(t, a, netplay.ErrNotInstalled.Error(), "OK")
+	push(t, a, "Cancel") // the dialog is there again
+	onlyWindow(t, a)
+}
+
+func TestJoinKeepsCode(t *testing.T) {
+	a, _ := newProgram(t)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nobody := l.Addr().String()
+	l.Close()
+	a.Command(CmdNetJoin)
+	fields := ofType[*widget.TextField](t, a)
+	fields[0].SetText("ABCD-EFGH-JKLM")
+	fields[1].SetText(nobody)
+	push(t, a, "Join")
+	until(t, a, "the message", idle(a))
+	says(t, a, "nobody answers at this address (", "OK")
+	fields = ofType[*widget.TextField](t, a)
+	if fields[0].Text() != "ABCD-EFGH-JKLM" || fields[1].Text() != nobody || fields[1].Disabled {
+		t.Errorf("the fields have %q and %q", fields[0].Text(), fields[1].Text())
+	}
+	push(t, a, "Cancel")
 	onlyWindow(t, a)
 }
 
@@ -373,7 +722,7 @@ func serve(t *testing.T, a *App, game netplay.Game) (*netplay.Server, *netJoined
 	s := netplay.NewServer(game, keys, time.Now)
 	go s.Serve(l)
 	t.Cleanup(s.Close)
-	n := &netJoined{a: a, keys: keys, orders: make(chan []byte, 1), ended: make(chan struct{})}
+	n := &netJoined{a: a, folder: t.TempDir(), keys: keys, wake: make(chan struct{}, 1), ended: make(chan struct{})}
 	n.way = netplay.LAN{Address: fmt.Sprint("127.0.0.1:", l.(*netplay.LANListener).Port())}
 	n.ctx, n.cancel = context.WithCancel(context.Background())
 	t.Cleanup(func() {
@@ -418,6 +767,21 @@ func TestBadFilesOfHost(t *testing.T) {
 		t.Fatal("the new password is not tried:", err)
 	}
 
+	// the connection is gone; the mark of unsent orders cannot be written
+	if n.client.Close(); n.fetchAll() == nil {
+		t.Error("files from a host that is gone")
+	}
+	n.client = nil
+	if err := n.ask(true, n.fetchAll); err != nil {
+		t.Fatal(err)
+	}
+	readOnly(t, n.folder)
+	complains(t, a, "a mark that cannot be written", func() { n.send([]byte("orders")) })
+	writable(t, n.folder)
+	if n.waiting() == nil {
+		t.Error("the orders do not wait")
+	}
+
 	// the files cannot be written
 	turn := filepath.Join(n.folder, netBase+".m1")
 	remove(t, turn)
@@ -441,8 +805,7 @@ func TestBadFilesOfHost(t *testing.T) {
 	_, n = serve(t, a, oddGame{Game: game, turn: trouble})
 	n.newHash.Store(hash)
 	n.year = -1
-	waiting := []byte("orders")
-	if err := n.ask(true, func() error { return n.exchange(&waiting) }); err == nil || n.year != -1 || n.told {
+	if err := n.ask(true, n.exchange); err == nil || n.year != -1 || n.told {
 		t.Error("the year without a turn is taken:", err)
 	}
 }
@@ -612,7 +975,7 @@ func TestHostFilesTrouble(t *testing.T) {
 	host.export()
 	complains(t, a, "a turn that cannot be read", func() { push(t, a, "Save"); push(t, a, "Yes") })
 
-	s, _ = serve(t, a, netplay.HostGame(h))
+	s, _ = serve(t, a, netplay.HostGame(mustOpenHost(t, a, folder, "Three"))) // the first server still looks at h
 	host.server = s
 	other := t.TempDir()
 	a.Settings.Extra[folderSetting] = other

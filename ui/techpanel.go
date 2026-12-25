@@ -71,12 +71,18 @@ func diagonal(c *widget.Canvas, r image.Rectangle, text string, col color.Color)
 	}
 }
 
+// panelFrame draws the edge and the line above the remark, and answers where the remark begins.
+func panelFrame(c *widget.Canvas, r image.Rectangle) (remarkTop int) {
+	c.Frame(r, widget.Light, widget.Shadow)
+	remarkTop = r.Max.Y - 2*line
+	box(c, r.Min.X+4, remarkTop-2, r.Dx()-8, 1, widget.Light)
+	return remarkTop
+}
+
 func (p *techPanel) draw(c *widget.Canvas, r image.Rectangle) {
 	const bleedingEdge = "Bleeding Edge"
 	a, g := p.a, p.a.Game
-	c.Frame(r, widget.Light, widget.Shadow)
-	remarkTop := r.Max.Y - 2*line
-	box(c, r.Min.X+4, remarkTop-2, r.Dx()-8, 1, widget.Light)
+	remarkTop := panelFrame(c, r)
 	record := g.Record(p.part.Category, p.part.Item)
 	c.TextIn(image.Rect(r.Min.X, r.Min.Y+3, r.Max.X, r.Min.Y+3+panelTitle), record.Name, widget.Style{Size: 13.75, Bold: true, Align: 1})
 	if at := r.Min.Add(image.Pt(partPictureX, partPictureY)); isHull(p.part.Category) {
@@ -394,30 +400,26 @@ func (p *techPanel) drawScanner(c *widget.Canvas, r image.Rectangle, part *gamed
 }
 
 func (p *techPanel) drawProtection(c *widget.Canvas, r image.Rectangle, part *gamedata.Part) int {
-	const shields, armor, megaPolyShellText = 837, 838, 917
+	const shields, armor = 837, 838
 	label := armor
 	if p.part.Category == engine.PartsShields {
 		label = shields
 	}
 	name := p.a.Text(label)
 	c.Text(r.Min, name, bold)
-	c.Text(r.Min.Add(image.Pt(bold.Width(name), 0)), fmt.Sprint(part.Value), bold)
+	c.Text(r.Min.Add(image.Pt(bold.Width(name), 0)), fmt.Sprint(part.Value), plain)
 	extras := [...]struct {
 		category     uint16
 		item         uint8
 		text, remark int
 	}{
 		{engine.PartsShields, 3, 63, 59}, {engine.PartsShields, 4, 60, 58}, {engine.PartsShields, 6, 64, originUnknown},
-		{engine.PartsArmor, 6, 62, 1221}, {engine.PartsArmor, 7, 61, 58}, {engine.PartsArmor, 9, megaPolyShellText, originUnknown},
+		{engine.PartsArmor, 6, 62, 1221}, {engine.PartsArmor, 7, 61, 58}, {engine.PartsArmor, 9, 917, originUnknown},
 	}
 	for _, e := range extras {
 		if e.category == p.part.Category && e.item == p.part.Item {
-			st := bold
-			if e.text == megaPolyShellText {
-				st = plain
-			}
 			r.Min.Y += line + 4
-			c.TextBox(r, p.a.Text(e.text), st)
+			c.TextBox(r, p.a.Text(e.text), plain)
 			return e.remark
 		}
 	}
@@ -558,7 +560,7 @@ func (p *techPanel) drawOrbital(c *widget.Canvas, r image.Rectangle, part *gamed
 	put := func(label int, value string) {
 		name := p.a.Text(label)
 		c.Text(r.Min, name, bold)
-		c.Text(r.Min.Add(image.Pt(bold.Width(name), 0)), value, bold)
+		c.Text(r.Min.Add(image.Pt(bold.Width(name), 0)), value, plain)
 		r.Min.Y += line
 	}
 	var warning string

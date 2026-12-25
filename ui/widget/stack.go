@@ -85,6 +85,7 @@ type layer struct {
 	popup   bool
 	outside func(Event) bool
 	closed  func()
+	beside  []Widget // see ShowBeside
 }
 
 // Stack is all that is on the screen: the main window at the bottom, dialogs
@@ -118,11 +119,38 @@ func (s *Stack) Top() Widget {
 	return nil
 }
 
+// Under is the window that the mouse works on at a place: the one that holds it, or else what a press would reach.
+func (s *Stack) Under(p image.Point) Widget {
+	l := s.top()
+	if l == nil {
+		return nil
+	}
+	if !l.popup {
+		for _, w := range slices.Backward(append(slices.Clone(l.beside), s.Floats...)) {
+			holds := s.capture == nil && p.In(w.Common().Rect)
+			Walk(w, func(part Widget) { holds = holds || part == s.capture })
+			if holds {
+				return w
+			}
+		}
+	}
+	return l.root
+}
+
 // Layers returns the windows from the bottom up.
 func (s *Stack) Layers() []Widget {
 	var out []Widget
 	for _, l := range s.layers {
 		out = append(out, l.root)
+	}
+	return out
+}
+
+// Windows returns the layers and the windows that lie beside or above them.
+func (s *Stack) Windows() []Widget {
+	out := append(s.Layers(), s.Floats...)
+	for _, l := range s.layers {
+		out = append(out, l.beside...)
 	}
 	return out
 }
@@ -144,8 +172,21 @@ func (s *Stack) Popup(root Widget, outside func(Event) bool, closed func()) {
 	l.popup, l.outside, l.closed = true, outside, closed
 }
 
-// Close takes a window away, and everything above it.
+// ShowBeside shows a window above the one at the top, which stays in use. What is opened later lies above both. It
+// gets no keys. When the window below is closed it stays.
+func (s *Stack) ShowBeside(w Widget) {
+	l := s.top()
+	l.beside = append(l.beside, w)
+}
+
+// Close takes a window away, and everything above it but the windows beside.
 func (s *Stack) Close(root Widget) {
+	for _, l := range s.layers {
+		if at := slices.Index(l.beside, root); at >= 0 {
+			l.beside = slices.Delete(l.beside, at, at+1)
+			return
+		}
+	}
 	at := slices.IndexFunc(s.layers, func(l *layer) bool { return l.root == root })
 	if at < 0 {
 		return
@@ -153,6 +194,11 @@ func (s *Stack) Close(root Widget) {
 	gone := s.layers[at:]
 	s.layers = slices.Clone(s.layers[:at])
 	s.capture = nil
+	for _, l := range gone {
+		if at > 0 {
+			s.layers[at-1].beside = append(s.layers[at-1].beside, l.beside...)
+		}
+	}
 	for _, l := range slices.Backward(gone) {
 		setFocused(l.focus, false)
 		if l.closed != nil {
@@ -268,7 +314,13 @@ func (s *Stack) step(by int) {
 	if at < 0 && by < 0 {
 		at = 0
 	}
-	s.SetFocus(all[(at+by+len(all))%len(all)])
+	for range all {
+		at = (at + by + len(all)) % len(all)
+		if b, ok := all[at].(*Radio); !ok || s.Compact != nil || b.standsForGroup(all) {
+			break
+		}
+	}
+	s.SetFocus(all[at])
 }
 
 // Activate does what Enter does on the focused widget.
@@ -349,6 +401,12 @@ func (s *Stack) dispatchPointer(l *layer, e Event) bool {
 		for _, f := range slices.Backward(s.Floats) {
 			if at := path(f, e.Pos); at != nil && !l.popup {
 				s.hand(at, e, func() bool { return s.top() == l && slices.Contains(s.Floats, f) })
+				return true
+			}
+		}
+		for _, f := range slices.Backward(l.beside) {
+			if at := path(f, e.Pos); at != nil {
+				s.hand(at, e, func() bool { return s.top() == l && slices.Contains(l.beside, f) })
 				return true
 			}
 		}
@@ -444,7 +502,7 @@ func (s *Stack) Tick() {
 		})
 	}
 	var all []Ticker
-	for _, root := range append(s.Layers(), s.Floats...) {
+	for _, root := range s.Windows() {
 		Walk(root, func(w Widget) {
 			if t, ok := w.(Ticker); ok {
 				all = append(all, t)
@@ -470,6 +528,13 @@ func (s *Stack) Draw(c *Canvas) {
 			}
 		}
 		drawWidget(c, root)
+		for _, l := range s.layers {
+			if l.root == root {
+				for _, w := range l.beside {
+					drawWidget(c, w)
+				}
+			}
+		}
 	}
 	if s.Compact != nil && s.Compact.Remote {
 		s.drawRemote(c)

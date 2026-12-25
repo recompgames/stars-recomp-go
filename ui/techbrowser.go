@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"slices"
 
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
@@ -41,7 +40,7 @@ func (a *App) openBrowser() {
 	put(usable, gap, bottom, right-gap, row)
 	b.page = &area{draw: b.draw, handle: b.press}
 	put(b.page, gap, row+2*gap, panelWidth, panelHeight)
-	behind(d, b.page)
+	behind(d, b.page, over(pointerInfo, b.overHull))
 
 	for n := range len(a.Assets.Data.Rules.BrowserCategories) + 1 {
 		list.Rows = append(list.Rows, a.Text(firstKind+n))
@@ -54,7 +53,7 @@ func (a *App) openBrowser() {
 	middle := d.Rect.Add(a.Stack.Size.Sub(d.Rect.Size()).Div(2))
 	widget.Move(d, a.placeOf(browserPlace, middle).Min.Sub(d.Rect.Min))
 	if a.layout == layoutDesktop {
-		a.Stack.Floats = append(a.Stack.Floats, d)
+		a.Stack.ShowBeside(d)
 	} else { // no room for anything beside it
 		a.Stack.Push(d)
 	}
@@ -64,7 +63,6 @@ func (a *App) openBrowser() {
 func (b *techBrowser) close() {
 	a := b.app
 	a.Stack.Close(b.d)
-	a.Stack.Floats = slices.DeleteFunc(a.Stack.Floats, func(w widget.Widget) bool { return w == widget.Widget(b.d) })
 	a.browser = nil
 	a.keepPlace(browserPlace, b.d.Rect)
 	a.SaveSettings()
@@ -91,7 +89,7 @@ func (a *App) browsePart(part engine.DesignSlot) {
 func (b *techBrowser) draw(c *widget.Canvas, r image.Rectangle) {
 	const noItem = 828
 	if b.Empty {
-		c.Frame(r, widget.Light, widget.Shadow)
+		panelFrame(c, r)
 		diagonal(c, r.Inset(5), b.app.Text(noItem), widget.Black)
 		return
 	}
@@ -99,11 +97,16 @@ func (b *techBrowser) draw(c *widget.Canvas, r image.Rectangle) {
 	b.panel.draw(c, r)
 }
 
-// press shows the slots of a hull, when its picture is clicked. The designer uses the same pictures, so not while it is open.
+// overHull tells whether a place is in the picture of a hull. The designer uses the same pictures, so not while it is open.
+func (b *techBrowser) overHull(at image.Point) bool {
+	picture := square(slotSize, 0, 0).Add(b.page.Rect.Min).Add(image.Pt(partPictureX, partPictureY))
+	return !b.Empty && isHull(b.Category) && b.app.designing == nil && at.In(picture)
+}
+
+// press shows the slots of a hull, when its picture is clicked.
 func (b *techBrowser) press(_ *widget.Stack, e widget.Event) bool {
 	a := b.app
-	picture := square(slotSize, 0, 0).Add(b.page.Rect.Min).Add(image.Pt(partPictureX, partPictureY))
-	if e.Kind != widget.PointerDown || b.Empty || !isHull(b.Category) || a.designing != nil || !e.Pos.In(picture) {
+	if e.Kind != widget.PointerDown || !b.overHull(e.Pos) {
 		return false
 	}
 	number := uint16(b.Item)

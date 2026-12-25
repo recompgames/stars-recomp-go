@@ -95,7 +95,7 @@ func (s *importScreen) Handle(_ *widget.Stack, e widget.Event) bool {
 
 func (s *importScreen) showError(err error) {
 	// "&" would mark a letter
-	s.status.Text = strings.ReplaceAll("This file cannot be used: "+err.Error(), "&", "&&")
+	s.status.Text = strings.ReplaceAll("This file cannot be used: "+inWords(err), "&", "&&")
 }
 
 func (s *importScreen) importPath() {

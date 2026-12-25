@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -59,7 +60,9 @@ type netJoined struct {
 }
 
 // netJoinDialog asks how the host is found.
-func (a *App) netJoinDialog() {
+func (a *App) netJoinDialog() { a.joinDialog("", overLAN) }
+
+func (a *App) joinDialog(code string, way int) {
 	const width, height = 330, 190
 	d := widget.NewDialog("Join Network Game", image.Pt(width, height))
 	in := d.Body().Inset(12)
@@ -73,9 +76,11 @@ func (a *App) netJoinDialog() {
 		d.Add(f)
 		return f
 	}
-	codeField := text(2, "Game code:", "")
+	codeField := text(2, "Game code:", code)
 	address := text(3, "Address of the host:", a.Settings.Extra[addressSetting])
 	over.OnChange = func(n int) { address.Disabled = n != overLAN }
+	over.Choose(way)
+	address.Disabled = way != overLAN
 	d.Default = widget.NewButton(image.Rect(in.Max.X-168, in.Max.Y-23, in.Max.X-88, in.Max.Y), "Join", func() {
 		code, err := netplay.ParseCode(codeField.Text())
 		host := strings.TrimSpace(address.Text())
@@ -96,7 +101,7 @@ func (a *App) netJoinDialog() {
 		}
 		a.closeTurn(func() {
 			a.closeGame()
-			a.connect(code, over.Index, host)
+			a.connectOr(code, over.Index, host, func() { a.joinDialog(code, over.Index) })
 		})
 	})
 	d.Cancel = widget.NewButton(image.Rect(in.Max.X-80, in.Max.Y-23, in.Max.X, in.Max.Y), "Cancel", func() { a.Stack.Close(d) })
@@ -107,6 +112,11 @@ func (a *App) netJoinDialog() {
 
 // connect looks for the host and asks which races there are.
 func (a *App) connect(code string, over int, address string) {
+	a.connectOr(code, over, address, func() {})
+}
+
+// connectOr calls failed when there is no connection, before it says why.
+func (a *App) connectOr(code string, over int, address string, failed func()) {
 	n := &netJoined{a: a, way: netplay.LAN{Address: address}, wake: make(chan struct{}, 1), ended: make(chan struct{})}
 	if over == overInternet {
 		n.pear = a.newPear()
@@ -126,6 +136,7 @@ func (a *App) connect(code string, over int, address string) {
 		if err != nil {
 			stopped := n.ctx.Err() != nil
 			n.giveUp()
+			failed()
 			if !stopped {
 				a.sayRefusal(err)
 			}
@@ -261,6 +272,11 @@ var errBadFile = errors.New("the host has sent a file that does not belong to th
 
 // fetchAll brings the universe and the turn into the folder of the game.
 func (n *netJoined) fetchAll() error {
+	status, err := n.client.Status()
+	if err != nil {
+		return err
+	}
+	n.atHost = n.player < len(status.Players) && status.Players[n.player].State == netplay.TurnedIn
 	universe, err := n.client.FetchUniverse()
 	if err != nil {
 		return err
@@ -269,11 +285,6 @@ func (n *netJoined) fetchAll() error {
 	if !ok {
 		return errBadFile
 	}
-	status, err := n.client.Status()
-	if err != nil {
-		return err
-	}
-	n.atHost = n.player < len(status.Players) && status.Players[n.player].State == netplay.TurnedIn
 	n.gameID = h.GameID
 	n.folder = filepath.Join(n.a.Dir, "network", fmt.Sprintf("%08x-%d", h.GameID, n.player+1))
 	if err := writeFile(n.folder, netBase+".xy", universe); err != nil {
@@ -303,8 +314,8 @@ func (n *netJoined) opened(c *client.Client) {
 	n.hash.Store(c.Me().Password)
 	n.newHash.Store(c.Me().Password)
 	for _, o := range c.Log() {
-		if p, ok := o.(files.PasswordOrder); ok {
-			n.newHash.Store(p.Hash)
+		if o.Kind == files.OrderPassword {
+			n.newHash.Store(binary.LittleEndian.Uint32(o.Data))
 		}
 	}
 	atHost := n.atHost
@@ -431,7 +442,7 @@ func (n *netJoined) run() {
 			pause = again
 			if !n.cutOff.Swap(true) {
 				n.a.Do(func() {
-					n.a.sayError(fmt.Errorf("the host cannot be reached; the program goes on trying (%w)", err))
+					n.a.sayError(fmt.Errorf("the host cannot be reached, the program goes on trying: %s", inWords(err)))
 				})
 			}
 		}
@@ -453,6 +464,9 @@ func (n *netJoined) exchange() error {
 		if late != nil {
 			n.taken(late)
 			n.a.Do(func() {
+				if !n.submitted {
+					return // the player had taken them back
+				}
 				n.a.sayError(errors.New("the host has made the next turn without your last orders, because they came too late"))
 			})
 		}

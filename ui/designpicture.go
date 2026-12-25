@@ -140,6 +140,15 @@ func (a *Assets) pattern(c *widget.Canvas, r image.Rectangle, bitmap string) {
 	}
 }
 
+// dotted draws a frame of black and white dots, one pixel wide.
+func (a *Assets) dotted(c *widget.Canvas, r image.Rectangle) {
+	const dots = "SCREEN50BMP"
+	a.pattern(c, image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y+1), dots)
+	a.pattern(c, image.Rect(r.Min.X, r.Max.Y-1, r.Max.X, r.Max.Y), dots)
+	a.pattern(c, image.Rect(r.Min.X, r.Min.Y+1, r.Min.X+1, r.Max.Y-1), dots)
+	a.pattern(c, image.Rect(r.Max.X-1, r.Min.Y+1, r.Max.X, r.Max.Y-1), dots)
+}
+
 // patternDisc fills a circle with it.
 func (a *Assets) patternDisc(c *widget.Canvas, r image.Rectangle, bitmap string) {
 	radius, middle := r.Dx()/2, r.Min.Add(r.Size().Div(2))
@@ -182,8 +191,8 @@ func (p *designPicture) drawSlot(c *widget.Canvas, n int) {
 	}
 	c.Text(image.Pt(r.Min.X+(slotSize-bold.Width(text))/2, r.Max.Y-textHeight), text, bold)
 	if n == p.selected {
-		c.Frame(r, widget.Black, widget.Black)
-		c.Frame(r.Inset(1), widget.White, widget.White)
+		p.app.Assets.dotted(c, r)
+		p.app.Assets.dotted(c, r.Inset(1))
 	}
 }
 

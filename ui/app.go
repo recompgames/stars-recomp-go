@@ -239,7 +239,9 @@ func (a *App) Draw(img *ebiten.Image) {
 	mode := ebiten.CursorModeVisible
 	if m, ok := a.screen.(*mainScreen); ok && a.Stack.Top() == widget.Widget(m) {
 		m.toolbar.drawTip(c)
-		if pointer, ok := a.Assets.Cursors[m.cursor(a.mouse.Pos)]; ok && !a.mouse.Touch {
+	}
+	if a.Assets != nil {
+		if pointer, ok := a.Assets.Cursors[a.pointer()]; ok {
 			mode = ebiten.CursorModeHidden
 			at := a.mouse.Pos.Sub(image.Pt(pointer.X, pointer.Y))
 			c.Picture(pointer.Image, pointer.Image.Bounds().Add(at))

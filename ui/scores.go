@@ -39,7 +39,7 @@ func (a *App) showScores() {
 	fmt.Sscan(a.Settings.Extra[scoreChartKey], &s.chart)
 	s.chart &= client.ScoreNumbers - 1
 	s.page = &area{draw: s.draw, handle: s.click}
-	behind(s.Dialog, s.page)
+	behind(s.Dialog, s.page, over(pointerHot, s.inTitle))
 	button(s.Dialog, switchView).OnClick = func() {
 		a.scoreView = (a.scoreView + 1) % scoreViews
 		s.place()
@@ -285,9 +285,14 @@ func (s *scoreDialog) drawChart(c *widget.Canvas, body image.Rectangle) {
 }
 
 // click opens the menu of the title of the chart: which number it shows.
+// inTitle tells whether a place is in the title of the chart.
+func (s *scoreDialog) inTitle(at image.Point) bool {
+	y := at.Y - s.page.Rect.Min.Y
+	return s.app.scoreView == viewChart && at.In(s.page.Rect) && y > 2 && y < cellHeight+line-2
+}
+
 func (s *scoreDialog) click(_ *widget.Stack, e widget.Event) bool {
-	y := e.Pos.Y - s.page.Rect.Min.Y
-	if s.app.scoreView != viewChart || e.Kind != widget.PointerDown || y <= 2 || y >= cellHeight+line-2 {
+	if e.Kind != widget.PointerDown || !s.inTitle(e.Pos) {
 		return false
 	}
 	var items []widget.MenuItem

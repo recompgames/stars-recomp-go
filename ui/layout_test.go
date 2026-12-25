@@ -1001,3 +1001,92 @@ func TestBrowserLists(t *testing.T) {
 		t.Error("the browser stays open")
 	}
 }
+
+// upright and on its side, in device-independent pixels
+var phones = [][2]float64{{360, 800}, {411, 860}, {800, 360}}
+
+func TestPhoneSheetsFit(t *testing.T) {
+	for _, size := range phones {
+		a, _ := compactApp(t, "ai_all/year_65", layoutPhone)
+		a.arrange(size[0], size[1])
+		c, m := a.Game, a.main().compact
+		see := func(name string, open func()) {
+			atMain(a)
+			open()
+			if content, room := a.Stack.PageSize(); content.X > room.X {
+				t.Errorf("%v: %s is %d wide on a page of %d", size, name, content.X, room.X)
+			}
+		}
+		see("a planet", func() { c.Show(engine.ObjectPlanet, c.Me().HomePlanetID); m.commands() })
+		see("a fleet", func() {
+			c.Show(engine.ObjectFleet, a.order(engine.ObjectFleet)[0])
+			c.AddWaypoint(engine.Point{X: c.At.X + 60, Y: c.At.Y})
+			m.commands()
+		})
+		see("the messages", m.messages)
+		see("the summary", m.summary)
+
+		atMain(a)
+		a.Command(CmdResearch) // its arrows are 9 pixels high
+		if content, _ := a.Stack.PageSize(); content.X > 1300 {
+			t.Errorf("%v: the page of the research is %d wide", size, content.X)
+		}
+	}
+}
+
+func TestProductionButtonsApart(t *testing.T) {
+	check := func(name string, a *App) *widget.Dialog {
+		c := a.Game
+		c.Show(engine.ObjectPlanet, c.Me().HomePlanetID)
+		a.Command(CmdProduction)
+		x := top(t, a)
+		leftovers := widget.Find[*widget.CheckBox](x, 139)
+		var all []*widget.Button
+		for _, w := range x.Kids {
+			b, ok := w.(*widget.Button)
+			if !ok || b.Hidden {
+				continue
+			}
+			for _, o := range all {
+				if b.Rect.Overlaps(o.Rect) {
+					t.Errorf("%s: %q %v lies on %q %v", name, b.Text, b.Rect, o.Text, o.Rect)
+				}
+			}
+			all = append(all, b)
+			if a.layout != layoutDesktop && b.Rect.Dx() < 8+(widget.Style{}).Width(strings.ReplaceAll(b.Text, "&", "")) {
+				t.Errorf("%s: %q is cut to %d pixels", name, b.Text, b.Rect.Dx())
+			}
+			if b.Rect.Overlaps(leftovers.Rect) {
+				t.Errorf("%s: %q lies on the check box", name, b.Text)
+			}
+		}
+		if len(all) != 9 {
+			t.Errorf("%s: %d buttons", name, len(all))
+		}
+		return x
+	}
+	a, _ := compactApp(t, "ai_all/year_65", layoutTV)
+	check("television", a)
+	for _, size := range phones {
+		a, _ := compactApp(t, "ai_all/year_65", layoutPhone)
+		a.arrange(size[0], size[1])
+		x := check(fmt.Sprint(size), a)
+		if size[0] < size[1] {
+			continue
+		}
+		for _, k := range targets(a) {
+			seen := k.room.Intersect(screenOf(a))
+			if b, ok := k.w.(*widget.Button); ok && b.Text == "&Add" && !k.room.In(screenOf(a)) {
+				t.Errorf("Add is at %v", k.room)
+			}
+			if k.w == widget.Widget(widget.Find[*widget.List](x, 1046)) && seen.Dy() < 5*a.Stack.Compact.Target {
+				t.Errorf("the list has only %v", seen)
+			}
+		}
+	}
+	a, _ = openGame(t, "ai_all/year_65", 1)
+	x := check("desktop", a)
+	if got := x.Rect.Size(); got != image.Pt(760, 580) {
+		t.Errorf("the dialog of the desktop is %v", got)
+	}
+}

@@ -63,23 +63,21 @@ func (a *App) mergeFleets() {
 		list.Rows = append(list.Rows, name)
 		chosen[n] = len(fleets) == 2 || id == a.Game.ID
 	}
-	list.DrawRow = func(c *widget.Canvas, n int, r image.Rectangle, _ bool) {
+	list.Index = slices.Index(fleets, a.Game.ID)
+	list.DrawRow = func(c *widget.Canvas, n int, r image.Rectangle, marked bool) {
 		st := widget.Style{}
 		c.Fill(r, widget.White)
 		if chosen[n] {
 			c.Fill(r, widget.Selection)
 			st.Color = widget.White
 		}
+		if marked && list.Focused() {
+			c.Frame(r, widget.Shadow, widget.Shadow)
+		}
 		r.Min.X += 3
 		c.TextIn(r, list.Rows[n], st)
 	}
-	// a click turns a line on or off
-	list.OnSelect = func(n int) {
-		if n >= 0 {
-			chosen[n] = !chosen[n]
-			list.Index = -1
-		}
-	}
+	list.Toggle = func(n int) { chosen[n] = !chosen[n] }
 	all := func(on bool) func() {
 		return func() {
 			for n := range chosen {

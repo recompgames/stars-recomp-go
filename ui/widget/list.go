@@ -181,6 +181,9 @@ type List struct {
 	Index     int   // the selected row, -1 = none
 	OnSelect  func(int)
 	OnOpen    func(int) // double click or Enter
+	// Toggle is for a list of which several rows are chosen: a click, Space or the select key of a remote control
+	// turns a row on or off, and Index is only the mark that the arrows move.
+	Toggle func(int)
 	// DrawRow draws a row instead of its text; the background is painted already.
 	DrawRow func(c *Canvas, row int, r image.Rectangle, selected bool)
 
@@ -277,6 +280,9 @@ func (l *List) Handle(s *Stack, e Event) bool {
 		}
 		if row := l.RowAt(e.Pos); row >= 0 {
 			l.Select(row)
+			if l.Toggle != nil {
+				l.Toggle(row)
+			}
 			if e.Clicks == 2 && !e.Right {
 				l.open()
 			}
@@ -294,6 +300,10 @@ func (l *List) Handle(s *Stack, e Event) bool {
 		return l.bar.Handle(s, e)
 	case KeyDown:
 		to := l.Index
+		if l.Toggle != nil && to >= 0 && (e.Key == KeySpace || e.Key == KeyEnter && s.isRemote()) {
+			l.Toggle(to)
+			return true
+		}
 		switch e.Key {
 		case KeyUp:
 			to--
@@ -400,7 +410,7 @@ func (d *DropDown) Handle(s *Stack, e Event) bool {
 		d.open(s)
 		return true
 	}
-	pressed, used := d.handle(e)
+	pressed, used := d.handle(s, e, true)
 	if pressed {
 		d.open(s)
 	}

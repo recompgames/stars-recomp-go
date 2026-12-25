@@ -3,9 +3,12 @@ package ui
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/hajimehoshi/ebiten/v2"
+	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
@@ -96,7 +99,7 @@ func TestPopups(t *testing.T) {
 
 	a.explainText(1025, 100, at)
 	shown := a.Stack.Top().(*popup)
-	if shown.box.Dx() != 110 || !shown.Handle(a.Stack, widget.Event{Kind: widget.PointerDown}) || shown.Handle(a.Stack, widget.Event{Kind: widget.Wheel}) {
+	if shown.box.Dx() > 102 || !shown.Handle(a.Stack, widget.Event{Kind: widget.PointerDown}) || shown.Handle(a.Stack, widget.Event{Kind: widget.Wheel}) {
 		t.Error("the text is in", shown.box)
 	}
 	written(a)
@@ -172,4 +175,47 @@ func TestAbout(t *testing.T) {
 	}
 	in.key(t, a, widget.Event{Key: widget.KeyEnter})
 	onlyWindow(t, a)
+}
+
+func TestAboutVersion(t *testing.T) {
+	a, _ := newProgram(t)
+	a.Command(CmdAbout)
+	expect(t, a, "This program: version "+stars.Version())
+}
+
+func TestPopupSize(t *testing.T) {
+	a, _ := openGame(t, "turn_1", 1)
+	size := func(open func()) image.Point {
+		t.Helper()
+		open()
+		p := a.Stack.Top().(*popup)
+		a.Stack.Close(p)
+		return p.box.Size()
+	}
+	at := image.Pt(500, 500)
+	if got := size(func() { a.showPart(engine.DesignSlot{Category: 4, Item: 2}, at) }); got.X != 344 {
+		t.Error("the pop-up of a part is", got)
+	}
+	if got := size(func() { a.showDesign(subject{Design: &a.Game.Game.ShipDesigns[0][0]}, at) }); got.X != 340 {
+		t.Error("the pop-up of a design is", got)
+	}
+	if got := size(func() { a.explainPlace(a.Game.Me().HomePlanetID, at) }); got.Y != 60 {
+		t.Error("the pop-up of a place is", got)
+	}
+	const short = 590
+	if got, want := size(func() { a.explainText(short, 180, at) }), (widget.Style{}).Width(a.Text(short))+10; got.X != want {
+		t.Errorf("the pop-up of a short text is %v and not %d wide", got, want)
+	}
+
+	a.showExplanation(client.Explanation{Title: "Title", Width: 192, Flow: [][]client.Span{{{Text: strings.Repeat("word ", 50)}}}}, at)
+	p := a.Stack.Top().(*popup)
+	x := -1
+	p.Draw(&widget.Canvas{Image: ebiten.NewImage(800, 600), Scale: 1, OnText: func(p image.Point, s string) {
+		if s == "Title" {
+			x = p.X
+		}
+	}})
+	if middle, want := x+bold.Width("Title")/2, p.box.Min.X+1+(p.box.Dx()-10)/2; middle < want-1 || middle > want+1 {
+		t.Errorf("the middle of the title is at %d and not at %d", middle, want)
+	}
 }

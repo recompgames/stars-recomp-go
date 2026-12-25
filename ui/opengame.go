@@ -49,6 +49,20 @@ func (f *gameFiles) path(ext string) string {
 	return filepath.Join(f.folder, f.base+"."+ext)
 }
 
+// about is the name of the file that a message about the turn of a player means.
+func (f *gameFiles) about(message, player int) string {
+	ext := numbered("m", player)
+	switch message {
+	case files.MsgBadUniverse:
+		ext = "xy"
+	case files.MsgCannotOpen: // of client.Open, where only the history file leads to it
+		ext = numbered("h", player)
+	case files.MsgBadOrders, files.MsgFromTheFuture:
+		ext = numbered("x", player)
+	}
+	return filepath.Base(f.path(ext))
+}
+
 // findFile looks for a file whose name may be written in other letters, "" when there is none.
 func findFile(folder, base, ext string) string {
 	entries, _ := os.ReadDir(folder)
@@ -144,7 +158,7 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 	const cannotOpen = 4
 	next := a.files
 	next.folder, next.base = folder, base
-	var f client.Files
+	f := client.Files{Network: next.net != nil}
 	var err error
 	name := filepath.Base(next.path(numbered("m", player)))
 	if f.Universe, err = readFile(next.path("xy")); err != nil {
@@ -164,7 +178,7 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 	}
 	c, message, err := client.Open(f, a.tables())
 	if err != nil {
-		a.sayFile(message, name)
+		a.sayFile(message, next.about(message, player))
 		return
 	}
 	if int(c.Player) != player {
@@ -188,7 +202,10 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 		}
 		a.SaveSettings()
 		if message != files.NoMessage {
-			a.sayFile(message, name)
+			a.sayFile(message, a.files.about(message, player))
+		}
+		if c.Extras.BadHistory { // comes last, so it lies on top: the original says it first
+			a.sayFile(files.MsgBadHistory, filepath.Base(a.files.path(numbered("h", player))))
 		}
 		if opened != nil {
 			opened()
@@ -353,25 +370,11 @@ func (f *gameFiles) leave() {
 	f.net, f.host, f.folder, f.base = nil, nil, "", ""
 }
 
-// createGame makes the files of a new game and opens it: the turn of the only person, or the host's window.
-func (a *App) createGame(folder string, s newgame.Settings, races []engine.Player) {
+// createGame makes the files of a new game and opens it: the turn of the only person, or the host's window. The player
+// has said yes to replacing a game of the same name. When it cannot be made, all files stay as they are and failed is
+// called before the message.
+func (a *App) createGame(folder string, s newgame.Settings, races []engine.Player, failed func()) {
 	a.closeTurn(func() {
-		for _, ext := range []string{"xy", "hst"} { // the player has said yes to replacing them
-			if old := findFile(folder, s.FileName, ext); old != "" {
-				if err := os.Remove(old); err != nil {
-					a.sayError(err)
-					return
-				}
-			}
-		}
-		for player := range engine.MaxPlayers { // of an older game with this name
-			for _, ext := range []string{"m", "x", "h"} {
-				if old := findFile(folder, s.FileName, numbered(ext, player)); old != "" {
-					_ = os.Remove(old) // what stays belongs to another game and is refused when it is read
-				}
-			}
-		}
-		a.closeGame()
 		var made *host.Game
 		random, tables := a.files.random, a.tables()
 		a.work("", func(*atomic.Bool) error {
@@ -379,13 +382,15 @@ func (a *App) createGame(folder string, s newgame.Settings, races []engine.Playe
 			if err != nil {
 				return err
 			}
-			made, err = host.CreateFrom(store, s, races, tables, random, time.Now())
+			made, err = host.Replace(store, s, races, tables, random, time.Now())
 			return err
 		}, func(err error) {
 			if err != nil {
+				failed()
 				a.sayError(err)
 				return
 			}
+			a.closeGame()
 			a.files.random = made.Random
 			all, err := made.Status()
 			if err != nil {

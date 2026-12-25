@@ -109,7 +109,7 @@ func (s *Stack) page(root Widget, float bool) *page {
 	p.whole = true
 	var content []Widget
 	if d := dialogOf(root); d != nil {
-		p.title = textOf(d.Title)
+		p.title = d.Title
 		p.head = image.Rect(0, 0, s.Size.X, c.Target)
 		p.port.Min.Y = c.Target
 		p.back = func() { s.leave(d) }

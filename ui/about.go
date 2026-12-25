@@ -4,6 +4,7 @@ import (
 	"image"
 	"time"
 
+	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -17,7 +18,11 @@ func (a *App) about() {
 	)
 	d := a.dialog("90")
 	widget.Find[*widget.Label](d, versionLabel).Text = a.Text(version, 2, 60, 'i')
-	button(d, orderInfo).Hidden = true // the original can no longer be ordered
+	order := button(d, orderInfo)
+	order.Hidden = true // the original can no longer be ordered
+	own := &widget.Label{Text: "This program: version " + stars.Version()}
+	own.Rect = image.Rect(d.Body().Min.X+widget.LineHeight/2, order.Rect.Min.Y+5, d.Default.Rect.Min.X, order.Rect.Max.Y)
+	d.Add(own)
 	top, offset := first, 0
 	page := &area{draw: func(c *widget.Canvas, r image.Rectangle) {
 		for n := range shown {

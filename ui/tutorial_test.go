@@ -123,6 +123,12 @@ func TestTutorialWindow(t *testing.T) {
 	a.Command(CmdTutorial)
 
 	tutorPress(t, a, in, tutorPanic)
+	buttons := ofType[*widget.Button](t, a)
+	for _, l := range ofType[*widget.Label](t, a) { // each explains the button beside it
+		if !slices.ContainsFunc(buttons, func(b *widget.Button) bool { return b.Rect.Min.Y < l.Rect.Max.Y && l.Rect.Min.Y < b.Rect.Max.Y }) {
+			t.Errorf("no button for %q", l.Text)
+		}
+	}
 	button(top(t, a), never).OnClick()
 	onlyWindow(t, a)
 	tutorPress(t, a, in, tutorPanic)

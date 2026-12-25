@@ -197,6 +197,7 @@ func (m *hostMode) addPlayers() {
 		b.Disabled = m.readOnly
 		m.dialog.Add(b, words)
 	}
+	m.dialog.Add(overMarks(m.dialog))
 }
 
 // stateText is the state of a player, with the name.

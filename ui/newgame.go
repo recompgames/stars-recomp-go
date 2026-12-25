@@ -276,6 +276,7 @@ func (n *newGame) chosenPlayers(d *widget.Dialog) {
 		words.Rect = image.Rect(diamond.Rect.Max.X+6, y, body.Max.X, y+mark)
 		d.Add(label, diamond, words)
 	}
+	d.Add(overMarks(d))
 }
 
 // knownPlayer is what the player knows about another one of the open game.
@@ -428,6 +429,7 @@ func (n *newGame) victory(d *widget.Dialog) {
 		h := engine.GameHeader{UniverseSize: s.UniverseSize, VictoryConditions: s.VictoryConditions}
 		return int(turn.ConditionValue(&h, condition))
 	}
+	d.Add(overMarks(d))
 	body := d.Body()
 	digit := bold.Width("8")
 	condition := 0
@@ -496,11 +498,12 @@ func (n *newGame) askName(cancelled func()) {
 			return
 		}
 		base := filepath.Base(path)
-		n.settings.FileName = strings.TrimSuffix(base, filepath.Ext(base))
-		if n.settings.Name == "" {
-			n.settings.Name = n.settings.FileName
+		s := n.settings
+		s.FileName = strings.TrimSuffix(base, filepath.Ext(base))
+		if s.Name == "" {
+			s.Name = s.FileName
 		}
-		n.a.createGame(filepath.Dir(path), n.settings, races)
+		n.a.createGame(filepath.Dir(path), s, races, func() { n.askName(cancelled) })
 	}})
 }
 

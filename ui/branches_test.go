@@ -286,13 +286,13 @@ func TestNewGameTrouble(t *testing.T) {
 		}
 		return s, r
 	}()
-	complains(t, a, "no folder", func() { a.createGame(filepath.Join(folder, "none"), settings, races) })
+	complains(t, a, "no folder", func() { a.createGame(filepath.Join(folder, "none"), settings, races, func() {}) })
 	old := filepath.Join(folder, "Old.hst")
 	if err := os.WriteFile(old, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	readOnly(t, folder)
-	complains(t, a, "a game that cannot be replaced", func() { a.createGame(folder, settings, races) })
+	complains(t, a, "a game that cannot be replaced", func() { a.createGame(folder, settings, races, func() {}) })
 	writable(t, folder)
 	if _, err := os.Stat(old); err != nil {
 		t.Error("the old game is gone")
@@ -506,7 +506,7 @@ func TestGenerateTrouble(t *testing.T) {
 	path := func(ext string) string { return filepath.Join(folder, "Tiny."+ext) }
 
 	// the new game cannot be read
-	a.createGame(folder, settings, races)
+	a.createGame(folder, settings, races, func() {})
 	afterWork(t, a, func() { unreadable(t, path("x1")) })
 	complains(t, a, "orders that cannot be read", func() { update(t, a) })
 	if a.Game != nil {
@@ -558,7 +558,7 @@ func TestOrdersOfTheFuture(t *testing.T) {
 	if a.Game == nil || year(a) != 2400 || len(a.Stack.Layers()) != 2 {
 		t.Fatalf("no message: %q", written(a))
 	}
-	says(t, a, a.fileText(files.MsgFromTheFuture, "Three.m1"), "OK")
+	says(t, a, a.fileText(files.MsgFromTheFuture, "Three.x1"), "OK")
 }
 
 func TestOpenOwnRace(t *testing.T) {
@@ -876,7 +876,7 @@ func TestTutorialBranches(t *testing.T) {
 	a.Game.Game.Header.Turn = 30
 	left := false
 	a.leaveTutorial(func() { left = true })
-	if !left || a.tutorial != nil || len(a.Stack.Floats) != 1 || a.Stack.Floats[0] != widget.Widget(a.browser.d) {
+	if !left || a.tutorial != nil || len(a.Stack.Floats) != 0 || !a.isOpen("128") {
 		t.Error("the tutorial is not left, or the browser is gone:", len(a.Stack.Floats))
 	}
 

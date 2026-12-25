@@ -36,7 +36,8 @@ How the parts fit together, for who adds a pane or a dialog:
     planet pane lets the player click on a target for packets or a route.
   - Tutorial. tutorialWatch looks at everything that a step can depend on whenever it changes. A window that only has
     to be looked at calls a.tutorialLooked when it closes; dialogs are recognised by Dialog.Template.
-  - Windows beside the main window. Stack.Floats lie above it and leave it in use; a.placeOf and a.keepPlace remember
+  - Windows beside the main window. Stack.Floats lie above everything and Stack.ShowBeside puts a window below the dialogs that
+    open later; both leave the main window in use. a.placeOf and a.keepPlace remember
     where a window was.
   - Without a game the main window of a desktop is the title (title.go). App.CommandLine takes the options of the original
     (commandline.go); App.line is what is still to be done of them.

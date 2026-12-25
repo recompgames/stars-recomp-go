@@ -1,7 +1,9 @@
 package client
 
 import (
+	"bytes"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -382,6 +384,42 @@ func TestNewLegWarp(t *testing.T) {
 		warp := c.legWarp(1)
 		if years := (n.distance + warp*warp - 1) / (warp * warp); warp != n.warp || years != n.years {
 			t.Errorf("a leg of %d ly gets warp %d, %d years", n.distance, warp, years)
+		}
+	}
+}
+
+// load_game goes on without a history file whose content is wrong, and says so. One
+// with a header that does not fit the game is passed over in silence, and with one that is cut off no game is opened.
+func TestDamagedHistory(t *testing.T) {
+	folder := filepath.Join(decomp(t), "tests", "golden", richYear)
+	f := Files{Universe: read(t, filepath.Join(folder, "GOLD.XY")), Turn: read(t, filepath.Join(folder, "GOLD.M1"))}
+	history := read(t, filepath.Join(folder, "GOLD.H1"))
+	wrong := bytes.Clone(history)
+	wrong[19] ^= 1 << 2 // another type for the first block behind the header
+	known := map[string]int{}
+	for _, test := range []struct {
+		name    string
+		history []byte
+		bad     bool
+	}{{"none", nil, false}, {"good", history, false}, {"wrong", wrong, true}, {"cut in the header", history[:10], false}, {"empty", []byte{}, false}, {"no history", f.Turn, false}} {
+		f.History = test.history
+		c, message, err := Open(f, gameTables(t))
+		if err != nil || message != files.NoMessage || c.Extras.BadHistory != test.bad {
+			t.Fatalf("%s: message %d, %v", test.name, message, err)
+		}
+		for n := range c.Game.Planets {
+			if c.Game.Planets[n].InfoLevel != 0 {
+				known[test.name]++
+			}
+		}
+	}
+	if known["wrong"] != known["none"] || known["wrong"] >= known["good"] {
+		t.Errorf("planets known: %v", known)
+	}
+	for _, size := range []int{18, 40, len(history) - 1} { // between two blocks, and inside of one
+		f.History = history[:size]
+		if c, message, err := Open(f, gameTables(t)); c != nil || message != files.MsgCannotOpen || !errors.Is(err, files.ErrHistoryCut) {
+			t.Errorf("cut after %d bytes: message %d, %v", size, message, err)
 		}
 	}
 }

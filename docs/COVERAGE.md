@@ -14,16 +14,17 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | host | 100 % |
 | internal/vectors | 100 % |
 | turn | 99.98 % (1 of 5135 not run) |
-| client | 99.98 % (1 of 4437) |
-| newgame | 99.9 % (1 of 932) |
+| client | 99.98 % (1 of 4441) |
+| newgame | 99.8 % (2 of 937) |
 | gamedata | 99.8 % (1 of 405) |
 | netplay | 99.3 % (5 of 693) |
 | cmd/starshost | 98.2 % (2 of 113) |
 | tools/coverage | 99.2 % (1 of 120) |
 | tools/icon | 94.0 % (3 of 50) |
 | tools | 88.6 % (9 of 79) |
-| ui | 99.2 % (72 of 8528) |
+| ui | 99.2 % (72 of 8766) |
 | ui/widget | 100 % |
+| mobile | 96.4 % (1 of 28) |
 | ui/font | 80 % (1 of 5) |
 | cmd/stars | 40.7 % (16 of 27: `main` alone) |
 
@@ -43,7 +44,9 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | `tools.thisHost` | The names of Windows and of Intel processors, run only there |
 | `tools/coverage.main` | Only calls `run` |
 | `tools/icon.main` | Only calls `run` |
+| `newgame.ParseDefinition` | The races were looked at when they were read, so the second look cannot refuse one |
 | `cmd/stars.main` | Only opens the window and starts the program |
+| `mobile.Start` | Only hands the game to the view, which exists on Android alone |
 | `ui.App.LayoutF` | Asks the monitor for its scale; the rest is `ui.App.arrange`, which the tests call |
 | `ui.App.Update` | A file dropped onto the window that is not the program, and a window that is being closed. The tests call `dropped`, `showError` and `closeWindow` |
 | `ui.deviceInput.Events` | Mouse, keys and touches of a real window |
@@ -63,6 +66,6 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | `ui.App.createFromFile` | The folder of a file that was read a line before cannot be opened |
 | `ui.App.openAsHost` | The password and the mark of a host file that was read a line before cannot be read |
 | `ui.App.startServer` | The key derivation fails only in the FIPS mode; a connection over the internet needs the network program and the network (TestNetworkGameOverInternet, with STARS_NET_TESTS=1) |
-| `ui.App.connect` | The key derivation fails only in the FIPS mode; a connection over the internet needs the network program and the network (TestNetworkGameOverInternet, with STARS_NET_TESTS=1) |
+| `ui.App.connectOr` | The key derivation fails only in the FIPS mode; a connection over the internet needs the network program and the network (TestNetworkGameOverInternet, with STARS_NET_TESTS=1) |
 | `ui.netHosted.close` | The lines for a game over the internet: as above |
 | `ui.netHosted.show` | The lines for a game over the internet: as above |

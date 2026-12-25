@@ -47,7 +47,7 @@ func (a *App) showBattle(b *client.Battle) {
 	const arrow = 14
 	slower := newArrow(image.Rect(x, y, x+arrow, y+arrow), true, -1, func() { v.changeSpeed(-1) })
 	faster := newArrow(slower.Rect.Add(image.Pt(arrow, 0)), true, 1, func() { v.changeSpeed(1) })
-	behind(v.Dialog, v.page, slower, faster, &viewerClock{v: v})
+	behind(v.Dialog, v.page, slower, faster, &viewerClock{v: v}, over(pointerHot, v.overBoard))
 	for n, press := range [...]func(steps int){
 		func(int) { v.goTo(-1, false) },
 		func(steps int) { v.goTo(max(-1, v.Phase-steps), false) },
@@ -85,8 +85,8 @@ func (a *App) showBattle(b *client.Battle) {
 	}
 	button(v.Dialog, widget.IDOK).OnClick = done
 	v.OnEscape = done
-	v.enable()
 	a.showAt(v.Dialog, battlePlace)
+	v.enable()
 }
 
 const (
@@ -148,10 +148,25 @@ func (v *battleViewer) goTo(phase int, shots bool) {
 	v.enable()
 }
 
+// enable is enable_battle_buttons: which buttons can be used, and which one has the focus.
 func (v *battleViewer) enable() {
 	for n := range 5 {
 		button(v.Dialog, firstStepButton+n).Disabled = n < playButton && v.Phase < 0 || n >= playButton && v.Phase >= v.LastPhase
 	}
+	switch { // so that Enter or the space bar plays, and then closes
+	case v.Phase < 0:
+		v.app.Stack.SetFocus(button(v.Dialog, firstStepButton+playButton))
+	case v.Phase >= v.LastPhase:
+		v.app.Stack.SetFocus(button(v.Dialog, widget.IDOK))
+	}
+}
+
+// overBoard is set_board_cursor.
+func (v *battleViewer) overBoard(at image.Point) bool {
+	const end = 38
+	at = at.Sub(v.page.Rect.Min)
+	last := v.cell*boardSide + end
+	return at.X > boardEdge && at.X < last && at.Y >= boardEdge && at.Y < last
 }
 
 // viewerClock goes on while the battle plays.

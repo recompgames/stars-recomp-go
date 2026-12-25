@@ -1,11 +1,18 @@
 package ui
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"image"
+	"io"
+	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -335,11 +342,12 @@ func TestHostMode(t *testing.T) {
 	b.openPath(hst) // not in use any more, but with a password
 	field(top(t, b), idPasswordText).SetText("two")
 	top(t, b).Default.OnClick()
-	says(t, b, b.Text(230), "OK")
-	if !top(t, b).Default.Disabled {
+	asked := top(t, b)
+	if !asked.Default.Disabled {
 		t.Error("the next try is possible at once")
 	}
-	until(t, b, "the next try", func() bool { return !top(t, b).Default.Disabled })
+	until(t, b, "the message", func() bool { return top(t, b) != asked })
+	says(t, b, b.Text(230), "OK")
 	field(top(t, b), idPasswordText).SetText("one")
 	top(t, b).Default.OnClick()
 	expect(t, b, "2412")
@@ -454,6 +462,47 @@ func TestTurnsByFiles(t *testing.T) {
 	until(t, h, "the turn", idle(h))
 	if all := mustStatus(t, h, folder); all[1].Password != engine.PasswordHash([]byte("new")) {
 		t.Error("the password is the old one")
+	}
+}
+
+// A turn opens without a history file whose content is wrong. The message about it comes before that about the orders.
+// With one that is cut off it does not open, and the file stays.
+func TestDamagedHistory(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder)
+	turn := filepath.Join(folder, "Three.m1")
+	a.openPath(turn)
+	if a.Game == nil {
+		t.Fatal("no game")
+	}
+	history := a.Game.History(0)
+	wrong := bytes.Clone(history)
+	wrong[19] ^= 1 << 2       // another type for the first block behind the header
+	a.Game.Game.Header.Turn++ // the orders are for another year
+	orders := a.Game.Save(a.zipPreset(), false, 0)
+	for name, data := range map[string][]byte{"Three.h1": wrong, "Three.x1": orders} {
+		if err := os.WriteFile(filepath.Join(folder, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.openPath(turn)
+	says(t, a, a.fileText(files.MsgBadHistory, "Three.h1"), "OK")
+	says(t, a, a.fileText(files.MsgFromTheFuture, "Three.x1"), "OK")
+	if a.Game == nil || a.Game.Game.Header.Turn != 0 {
+		t.Error("the turn is not open")
+	}
+
+	a, _ = newProgram(t)
+	cut := history[:len(history)/2]
+	path := filepath.Join(folder, "Three.h1")
+	if err := os.WriteFile(path, cut, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.openPath(turn)
+	says(t, a, a.fileText(files.MsgCannotOpen, "Three.h1"), "OK")
+	if data, err := os.ReadFile(path); a.Game != nil || err != nil || !bytes.Equal(data, cut) {
+		t.Errorf("the game is open, or the file has changed: %v", err)
 	}
 }
 
@@ -635,7 +684,7 @@ func TestOnlyComputers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.createGame(folder, s, races)
+	a.createGame(folder, s, races, func() {})
 	until(t, a, "the new game", idle(a))
 	if !button(top(t, a), idHostAuto).Disabled {
 		t.Error("the host can wait for computers")
@@ -709,7 +758,6 @@ func TestWrongPasswordsCostTime(t *testing.T) {
 		cancelled := false
 		a.askPassword(1, false, func(string) { t.Error("a wrong password is right") }, func() { cancelled = true })
 		top(t, a).Default.OnClick()
-		says(t, a, a.Text(230), "OK")
 		if left := time.Until(ofType[*clock](t, a)[0].next); left > want || left < want-time.Second/2 {
 			t.Errorf("after %d wrong ones: %v and not %v", before, left, want)
 		}
@@ -790,5 +838,61 @@ func TestShiftAndControlEndTheYears(t *testing.T) {
 	until(t, a, "the end", idle(a))
 	if got := yearOf(t, a.files.folder, "Tiny"); got != 2401 {
 		t.Error("the years go on to", got)
+	}
+}
+
+func TestFileTexts(t *testing.T) {
+	a, _ := newProgram(t)
+	for _, n := range []int{0, 1, 2, 17, 18, 19, 20, 21, 25, 27, 28, 30, 527, 528} {
+		if text := a.fileText(n, "GAME.X1"); strings.Contains(text, `\`) || !strings.Contains(text, "GAME.X1") {
+			t.Errorf("text %d: %q", n, text)
+		}
+	}
+}
+
+func TestMessageNamesFile(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	newTinyGame(t, a, folder)
+	a.Command(CmdSave)
+	a.Command(CmdClose)
+	for _, test := range []struct {
+		file string
+		text int
+	}{{"Tiny.x1", files.MsgBadOrders}, {"Tiny.xy", files.MsgBadUniverse}} {
+		path := filepath.Join(folder, test.file)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bad := []byte("garbage")
+		if test.text == files.MsgBadOrders {
+			bad = data[:30]
+		}
+		if err := os.WriteFile(path, bad, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a.openPath(filepath.Join(folder, "Tiny.m1"))
+		says(t, a, a.fileText(test.text, test.file), "OK")
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestInWords(t *testing.T) {
+	_, missing := os.Stat(filepath.Join(t.TempDir(), "x"))
+	for want, err := range map[string]error{
+		"there is no such file or folder (":         missing,
+		"nobody answers at this address (":          &net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)},
+		"the other side has ended the connection (": io.EOF,
+		"there was no answer in time (":             context.DeadlineExceeded,
+		"this address is not known (":               &net.DNSError{Name: "x"},
+		"this file or folder may not be used (":     fs.ErrPermission,
+		"the port must be a number":                 errors.New("the port must be a number"),
+	} {
+		if got := inWords(err); !strings.HasPrefix(got, want) || !strings.Contains(got, err.Error()) {
+			t.Errorf("%q and not %q", got, want)
+		}
 	}
 }

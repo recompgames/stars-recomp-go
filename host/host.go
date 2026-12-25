@@ -213,11 +213,21 @@ func Create(store Store, definition []byte, tables *files.Tables, random engine.
 // CreateFrom makes a new game out of settings and races; the files get the name of Settings.FileName. A game of the
 // same name is refused with ErrExists.
 func CreateFrom(store Store, s newgame.Settings, races []engine.Player, tables *files.Tables, random engine.Random, now time.Time) (*Game, error) {
+	return create(store, s, races, tables, random, now, false)
+}
+
+// Replace is CreateFrom for a name that may be taken: all files of the old game go, but only when those of the new one
+// are written.
+func Replace(store Store, s newgame.Settings, races []engine.Player, tables *files.Tables, random engine.Random, now time.Time) (*Game, error) {
+	return create(store, s, races, tables, random, now, true)
+}
+
+func create(store Store, s newgame.Settings, races []engine.Player, tables *files.Tables, random engine.Random, now time.Time, replace bool) (*Game, error) {
 	h := &Game{store: store, tables: tables, base: lastPart(s.FileName)}
 	if err := h.look(); err != nil {
 		return nil, err
 	}
-	if h.names[extUniverse] != "" || h.names[extHost] != "" {
+	if !replace && (h.names[extUniverse] != "" || h.names[extHost] != "") {
 		return nil, ErrExists
 	}
 	g, err := newgame.Create(s, races, tables.Data, &random, clock(now))
@@ -229,6 +239,13 @@ func CreateFrom(store Store, s newgame.Settings, races []engine.Player, tables *
 	c.write(extUniverse, r.Universe)
 	for n, file := range r.Turns {
 		c.write(numbered(extTurn, n), file)
+	}
+	for n := range engine.MaxPlayers {
+		for _, ext := range []string{extTurn, extOrders, extHistory} {
+			if h.names[numbered(ext, n)] != "" && (ext != extTurn || n >= len(r.Turns)) {
+				c.remove(numbered(ext, n))
+			}
+		}
 	}
 	c.write(extHost, r.Host)
 	if err := c.run(); err != nil {

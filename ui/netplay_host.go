@@ -285,7 +285,7 @@ func (s *netHosted) look() (state string, making bool) {
 		state += fmt.Sprintf(", the turn is made in %d:%02d:%02d", st.SecondsLeft/3600, st.SecondsLeft/60%60, st.SecondsLeft%60)
 	}
 	if err := s.server.Err(); err != nil {
-		state = "The turn could not be made: " + err.Error()
+		state = "The turn could not be made: " + inWords(err)
 	}
 	return state, false
 }
@@ -331,16 +331,18 @@ func (s *netHosted) importOrders() {
 			return
 		}
 		if err := s.server.ImportOrders(data); err != nil {
-			a.sayRefusal(err)
+			a.sayRefusalOf(err, filepath.Base(path))
 		}
 	}})
 }
 
 // sayRefusal shows why the host did not do something.
-func (a *App) sayRefusal(err error) {
+func (a *App) sayRefusal(err error) { a.sayRefusalOf(err, "with your orders") }
+
+func (a *App) sayRefusalOf(err error, file string) {
 	var r netplay.Refusal
 	if errors.As(err, &r) && r.Code == netplay.BadOrders && r.Message > files.NoMessage {
-		a.sayFile(r.Message, "the orders file")
+		a.sayFile(r.Message, file)
 		return
 	}
 	a.sayError(err)

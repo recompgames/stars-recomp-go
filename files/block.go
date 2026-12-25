@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 )
 
 // Block types.
@@ -78,7 +79,7 @@ func (r *Reader) nextIsHeader() bool {
 // Raw takes n bytes that are not in a block and not ciphered.
 func (r *Reader) Raw(n int) ([]byte, error) {
 	if n < 0 || n > len(r.data) {
-		return nil, fmt.Errorf("files: %d bytes wanted, %d left", n, len(r.data))
+		return nil, fmt.Errorf("files: %d bytes wanted, %d left: %w", n, len(r.data), io.ErrUnexpectedEOF)
 	}
 	b := r.data[:n]
 	r.data = r.data[n:]

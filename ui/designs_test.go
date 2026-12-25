@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -568,7 +569,7 @@ func TestTechBrowser(t *testing.T) {
 		t.Error("the browser closed")
 	}
 	a.Command(CmdBrowser)
-	if a.browser != nil || len(a.Stack.Floats) != 0 {
+	if a.browser != nil || a.isOpen("128") {
 		t.Error("the browser stays open")
 	}
 	a.Command(CmdBrowser)
@@ -904,4 +905,107 @@ func TestScoreViewIsKept(t *testing.T) {
 	onlyWindow(t, a)
 	a.Command(CmdScore)
 	expect(t, a, a.Text(1194))
+}
+
+func TestEscapeClosesBrowser(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	press := func(k widget.Key) { in.key(t, a, widget.Event{Key: k}) }
+	press(widget.KeyF1 + 1)
+	if a.browser == nil {
+		t.Fatal("no browser")
+	}
+	press(widget.KeyF1 + 2)
+	if a.reports.open == nil {
+		t.Fatal("no report")
+	}
+	if press(widget.KeyEscape); a.browser != nil || a.reports.open == nil {
+		t.Error("Escape does not close the browser first")
+	}
+	if press(widget.KeyEscape); a.reports.open != nil {
+		t.Error("the report stays")
+	}
+
+	// a dialog lies above it
+	press(widget.KeyF1 + 1)
+	press(widget.KeyF1 + 7)
+	d := top(t, a)
+	in.press(t, a, widget.Event{Pos: middle(d.Cancel.Rect)})
+	if a.Stack.Top() == widget.Widget(d) || a.browser == nil {
+		t.Error("the browser hides the button of the dialog")
+	}
+	press(widget.KeyEscape)
+
+	// the window of the tutorial stays above dialogs
+	a.newTutorial()
+	a.tutorial.window.Rect = image.Rect(0, 0, 300, 300)
+	a.Stack.Floats = append(a.Stack.Floats, a.tutorial.window)
+	press(widget.KeyF1 + 4)
+	if windows := a.Stack.Floats; len(windows) == 0 || windows[len(windows)-1] != widget.Widget(a.tutorial.window) || len(a.Stack.Layers()) != 2 {
+		t.Error("the tutorial is not above the dialog")
+	}
+}
+
+func TestPartLineColour(t *testing.T) {
+	a, _, d := designing(t)
+	d.view("Components")
+	x := a.Stack.Top().(*widget.Dialog)
+	list := d.list()
+	list.Select(1)
+	colors := func(row int) (back color.Color) {
+		c := &widget.Canvas{Image: ebiten.NewImage(300, 100), Scale: 1, OnFill: func(_ image.Rectangle, col color.Color) {
+			if back == nil {
+				back = col
+			}
+		}}
+		list.DrawRow(c, row, image.Rect(0, 0, 200, partRowHeight), row == list.Index)
+		return back
+	}
+	a.Stack.SetFocus(list)
+	if colors(1) != widget.Black || colors(0) != widget.White {
+		t.Error("the selected line is not black in a list with the focus")
+	}
+	a.Stack.SetFocus(x.Cancel)
+	if colors(1) != widget.White {
+		t.Error("the selected line is black although the focus is elsewhere")
+	}
+}
+
+// partStyles draws a part in the technology browser and tells how each text looks.
+func partStyles(a *App, category uint16, item uint8) map[string]widget.Style {
+	all := map[string]widget.Style{}
+	p := techPanel{a: a, part: engine.DesignSlot{Category: category, Item: item, Count: 1}}
+	p.draw(&widget.Canvas{Image: ebiten.NewImage(panelWidth, panelHeight), Scale: 1, OnStyle: func(s string, st widget.Style) { all[s] = st }}, image.Rect(0, 0, panelWidth, panelHeight))
+	return all
+}
+
+func TestTechPanelFonts(t *testing.T) {
+	a, _ := openGame(t, "turn_1", 1)
+	check := func(category uint16, item uint8, label int, value string, more int) {
+		t.Helper()
+		got := partStyles(a, category, item)
+		first := func(text int) string { return plain.Wrap(a.Text(text), panelWidth-100)[0][:12] }
+		if v, ok := got[value]; !ok || v.Bold || !got[a.Text(label)].Bold {
+			t.Errorf("%q is written with %+v and its label with %+v", value, v, got[a.Text(label)])
+		}
+		for s, st := range got {
+			if more != 0 && strings.HasPrefix(s, first(more)) && st.Bold {
+				t.Errorf("%q is bold", s)
+			}
+		}
+	}
+	check(engine.PartsShields, 3, 837, fmt.Sprint(a.Game.Game.Part(engine.PartsShields, 3).Value), 63)
+	check(engine.PartsArmor, 6, 838, fmt.Sprint(a.Game.Game.Part(engine.PartsArmor, 6).Value), 62)
+	check(engine.PartsOrbital, 0, 1089, "100kT", 720)
+	check(engine.PartsOrbital, 8, 836, fmt.Sprint(a.Game.Game.Part(engine.PartsOrbital, 8).Value), 721)
+
+	a.Command(CmdBrowser)
+	b := a.browser
+	b.Empty = true
+	line := false
+	b.draw(&widget.Canvas{Image: ebiten.NewImage(panelWidth, panelHeight), Scale: 1, OnFill: func(r image.Rectangle, col color.Color) {
+		line = line || r == image.Rect(4, panelHeight-2*13-2, panelWidth-4, panelHeight-2*13-1) && col == widget.Light
+	}}, image.Rect(0, 0, panelWidth, panelHeight))
+	if !line {
+		t.Error("no line above the remark when there is no item")
+	}
 }

@@ -592,3 +592,88 @@ func TestSmallLayout(t *testing.T) {
 	show(a, engine.ObjectPlanet, homePlanet)
 	expect(t, a, "Stove Top", "Unlimited")
 }
+
+func TestEnterInAmountStays(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	c := a.Game
+	pane := a.messagePane.(*messagePane)
+	for n := range c.Messages { // one that leads somewhere else
+		c.Message = n
+		a.Refresh()
+		written(a)
+		if kind, _ := c.Goto(); kind == client.GotoPlanet && !pane.goOn.Disabled {
+			break
+		}
+	}
+	if pane.goOn.Disabled {
+		t.Fatal("no message with a target")
+	}
+	show(a, engine.ObjectFleet, teamster)
+	dropDown(t, a, "Colonize").Choose(engine.TaskTransport)
+	kinds, amount := dropDown(t, a, "Germanium"), inWindow[*widget.TextField](a)[1]
+	actions := dropDown(t, a, "Load Optimal")
+	kinds.Choose(3)
+	actions.Choose(engine.OrderSetAmount)
+	written(a)
+	in.press(t, a, widget.Event{Pos: middle(amount.Rect)})
+	amount.SetText("")
+	in.typed(t, a, "50")
+	in.key(t, a, widget.Event{Key: widget.KeyEnter})
+	if got := c.Game.FleetByID(teamster).Waypoints[0].Orders[2]; got != engine.OrderSetAmount<<engine.OrderActionShift|50 {
+		t.Errorf("the order is %x", got)
+	}
+	if c.Kind != engine.ObjectFleet || c.ID != teamster {
+		t.Error("Enter in the field goes to the target of the message:", c.Kind, c.ID)
+	}
+	a.Stack.SetFocus(nil)
+	in.key(t, a, widget.Event{Key: widget.KeyEnter})
+	if c.Kind == engine.ObjectFleet && c.ID == teamster && len(a.Stack.Layers()) == 1 {
+		t.Error("Enter does not go to the target")
+	}
+}
+
+func TestMergeByKeys(t *testing.T) {
+	a, in := openGame(t, "ai_all/year_65", 1)
+	c := a.Game
+	fleet := slices.IndexFunc(c.Game.Fleets, func(f *engine.Fleet) bool {
+		c.Show(engine.ObjectFleet, f.ID)
+		return f.Owner == c.Player && c.ID == f.ID && len(c.MergeChoice()) >= 4
+	})
+	if fleet < 0 {
+		t.Fatal("no four fleets")
+	}
+	choice := slices.Clone(c.MergeChoice())
+	show(a, engine.ObjectFleet, choice[0])
+	orders := len(c.Log())
+	a.mergeFleets()
+	list := widget.Find[*widget.List](a.Stack.Top(), 81)
+	a.Stack.SetFocus(list)
+	written(a) // with the mark
+	press := func(k widget.Key) { in.key(t, a, widget.Event{Key: k}) }
+	press(widget.KeyDownArrow)
+	press(widget.KeySpace)
+	press(widget.KeySpace) // off again, and the mark stays
+	press(widget.KeyDownArrow)
+	press(widget.KeySpace)
+	press(widget.KeyEnter)
+	left := c.MergeChoice()
+	if len(a.Stack.Layers()) != 1 || len(c.Log()) == orders || len(left) != len(choice)-1 || slices.Contains(left, choice[2]) || !slices.Contains(left, choice[1]) {
+		t.Errorf("of %v there are %v", choice, left)
+	}
+}
+
+func TestEnterInCargoDialog(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	c := a.Game
+	show(a, engine.ObjectFleet, teamster)
+	in.press(t, a, widget.Event{Pos: tileOf(t, a, 'B').inside().Min.Add(image.Pt(80, 1+line+4+3))})
+	for _, b := range inWindow[*giveButton](a) {
+		if b.side == 0 && b.what == 0 {
+			in.press(t, a, widget.Event{Pos: middle(b.Rect)})
+		}
+	}
+	in.key(t, a, widget.Event{Key: widget.KeyEnter})
+	if got := c.Game.FleetByID(teamster).Cargo[0]; got != 1 || len(a.Stack.Layers()) != 1 {
+		t.Errorf("%d kT, %d windows", got, len(a.Stack.Layers()))
+	}
+}

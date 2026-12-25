@@ -365,7 +365,7 @@ func TestFromTemplate(t *testing.T) {
 		t.Error("wrong OK and Cancel")
 	}
 	s.SetFocus(b)
-	s.Activate()
+	s.Dispatch(key(KeySpace))
 	s.Dispatch(Event{Kind: KeyDown, Key: KeyRune, Rune: 'n', Alt: true})
 	if a.Group.Index != 1 || s.Focused() != field {
 		t.Errorf("radio %d, focus %T", a.Group.Index, s.Focused())
@@ -459,5 +459,255 @@ func TestTextFieldCut(t *testing.T) {
 	typed(s, "p")
 	if f.Text() != "Wasp" {
 		t.Errorf("the text is %q", f.Text())
+	}
+}
+
+// Enter belongs to the default button of a dialog, unless the focus is on another push button.
+func TestEnterPressesDefault(t *testing.T) {
+	var ran string
+	d := NewDialog("Test", image.Pt(200, 200))
+	at := d.Body().Min
+	group := NewRadioGroup()
+	place := func(y int) image.Rectangle { return image.Rect(0, y, 80, y+20).Add(at) }
+	first, second := group.Add(place(0), "one"), group.Add(place(20), "two")
+	box := &CheckBox{Text: "box"}
+	box.Rect = place(40)
+	list := NewDropDown(place(60), "a", "b")
+	arrow, other := NewButton(place(80), "", func() { ran += "arrow " }), NewButton(place(100), "Other", func() { ran += "other " })
+	arrow.LeaveEnter = true
+	d.Default = NewButton(place(120), "OK", func() { ran += "default " })
+	d.Add(first, second, box, list, arrow, other, d.Default)
+	s := newStack()
+	d.Show(s)
+	enter := func(w Widget, k Key) string {
+		ran = ""
+		s.SetFocus(w)
+		s.Dispatch(key(k))
+		return ran
+	}
+	for _, w := range []Widget{first, second, box, list, arrow} {
+		if got := enter(w, KeyEnter); got != "default " || group.Index != -1 || box.Checked || s.Top() != Widget(d) {
+			t.Errorf("Enter on %T: %q, choice %d, box %t", w, got, group.Index, box.Checked)
+		}
+	}
+	if got := enter(other, KeyEnter); got != "other " {
+		t.Errorf("Enter on another button: %q", got)
+	}
+	enter(second, KeySpace)
+	enter(box, KeySpace)
+	if got := enter(arrow, KeySpace); got != "arrow " || group.Index != 1 || !box.Checked {
+		t.Errorf("Space: %q, choice %d, box %t", got, group.Index, box.Checked)
+	}
+
+	// without a default button Enter stays with the widget, and so does the select key of a remote control
+	d.Default.Hidden = true
+	if enter(first, KeyEnter); group.Index != 0 {
+		t.Error("Enter does nothing in a dialog without a default button")
+	}
+	d.Default.Hidden = false
+	s.Compact = &Compact{Remote: true}
+	if got := enter(second, KeyEnter); got != "" || group.Index != 1 {
+		t.Errorf("the select key: %q, choice %d", got, group.Index)
+	}
+}
+
+// Any part of a dialog that is larger than the screen can be brought onto it.
+func TestLargeDialogCanBeMoved(t *testing.T) {
+	s := newStack()
+	s.Size = image.Pt(520, 380)
+	d := NewDialog("Large", image.Pt(610, 489))
+	d.Show(s)
+	drag := func(from, by image.Point) image.Rectangle {
+		to := from.Add(by)
+		send(s, down(from.X, from.Y), move(to.X, to.Y), up(to.X, to.Y))
+		return d.Rect
+	}
+	if d.Rect != image.Rect(0, 0, 616, 515) {
+		t.Fatal(d.Rect)
+	}
+	if got := drag(image.Pt(300, 10), image.Pt(-200, -200)); got.Max != s.Size {
+		t.Error("the lower right corner is at", got.Max)
+	}
+	if got := drag(image.Pt(300, 200), image.Pt(50, 60)); got.Min != image.Pt(-46, -75) {
+		t.Error("the title is outside, and a drag of an empty place moves it to", got.Min)
+	}
+	if got := drag(image.Pt(300, 200), image.Pt(500, 500)); got.Min != (image.Point{}) {
+		t.Error("back at", got.Min)
+	}
+
+	// only too high: across it stays inside
+	d.Rect.Max.X = 300
+	if got := drag(image.Pt(30, 10), image.Pt(900, -900)); got.Max != s.Size {
+		t.Error("the high dialog ends at", got.Max)
+	}
+
+	// one that fits is moved by its title, which stays on the screen
+	s.Close(d)
+	d = NewDialog("Small", image.Pt(200, 100))
+	d.Show(s)
+	at := d.Rect.Min
+	if got := drag(at.Add(image.Pt(50, 60)), image.Pt(10, 10)); got.Min != at {
+		t.Error("an empty place moves it to", got.Min)
+	}
+	if got := drag(at.Add(image.Pt(50, 5)), image.Pt(0, -at.Y-1)); got.Min != at {
+		t.Error("the title is above the screen:", got.Min)
+	}
+	if got := drag(at.Add(image.Pt(50, 5)), image.Pt(-10, -20)); got.Min != at.Sub(image.Pt(10, 20)) {
+		t.Error("the title moves it to", got.Min)
+	}
+}
+
+// A window beside another leaves it in use; what is opened later lies above both.
+func TestShowBeside(t *testing.T) {
+	pressed := ""
+	under := NewButton(image.Rect(300, 300, 400, 400), "under", func() { pressed += "under " })
+	s := newStack(under)
+	window := func(title string, at image.Point) *Dialog {
+		d := NewDialog(title, image.Pt(100, 100))
+		Move(d, at)
+		r := d.Body()
+		d.Add(NewButton(r, title, func() { pressed += title + " " }))
+		return d
+	}
+	click := func(x, y int) string {
+		pressed = ""
+		send(s, down(x, y), up(x, y))
+		return pressed
+	}
+	texts := func() (out []string) {
+		s.Draw(&Canvas{Image: ebiten.NewImage(800, 600), Scale: 1, OnText: func(_ image.Point, text string) { out = append(out, text) }})
+		return out
+	}
+	beside, first, second := window("beside", image.Pt(280, 280)), window("first", image.Pt(300, 300)), window("second", image.Pt(320, 320))
+	s.ShowBeside(beside)
+	if len(s.Layers()) != 1 || !slices.Contains(s.Windows(), Widget(beside)) || click(330, 340) != "beside " || click(399, 399) != "under " {
+		t.Errorf("the window beside: %d layers, %q", len(s.Layers()), pressed)
+	}
+	s.Push(first)
+	if got := texts(); got[len(got)-1] != "first" || click(330, 340) != "first " || click(290, 330) != "" {
+		t.Errorf("the dialog: %q, %q", got, pressed)
+	}
+	s.ShowBeside(second) // that of a dialog lies above it, and stays when the dialog is closed
+	if got := texts(); got[len(got)-1] != "second" || click(350, 380) != "second " {
+		t.Errorf("above the dialog: %q, %q", got, pressed)
+	}
+	s.Close(first)
+	if len(s.Layers()) != 1 || click(350, 380) != "second " || click(290, 330) != "beside " {
+		t.Errorf("after the dialog: %q", pressed)
+	}
+	s.Close(second)
+	s.Close(beside)
+	if len(s.Windows()) != 1 || click(350, 380) != "under " || new(Stack).Under(image.Pt(1, 1)) != nil {
+		t.Errorf("%d windows, %q", len(s.Windows()), pressed)
+	}
+}
+
+// The arrows move the mark of a list with Toggle, and a click, Space or the select key changes a row.
+func TestToggleList(t *testing.T) {
+	on := map[int]bool{}
+	l := NewList(image.Rect(0, 0, 100, 100), "a", "b", "c")
+	l.Toggle = func(n int) { on[n] = !on[n] }
+	s := newStack(l)
+	s.SetFocus(l)
+	send(s, key(KeySpace), key(KeyDownArrow), key(KeyDownArrow), key(KeyEnter))
+	if len(on) != 0 || l.Index != 1 {
+		t.Error("changed without a mark or by the arrows:", on, l.Index)
+	}
+	send(s, key(KeySpace), down(10, 40), up(10, 40))
+	if !on[1] || !on[2] {
+		t.Error("Space and a click:", on)
+	}
+	s.Compact = &Compact{Target: finger, Remote: true}
+	s.Dispatch(key(KeyEnter))
+	if on[2] {
+		t.Error("the select key does nothing")
+	}
+}
+
+// radioDialog has a text field, three radio buttons and a button.
+func radioDialog() (*Stack, *RadioGroup, []Widget) {
+	d := NewDialog("Test", image.Pt(200, 200))
+	place := func(y int) image.Rectangle { return image.Rect(0, y, 80, y+20).Add(d.Body().Min) }
+	field, group := NewTextField(place(0), "", 0), NewRadioGroup()
+	all := []Widget{field, group.Add(place(20), "one"), group.Add(place(40), "two"), group.Add(place(60), "three"), NewButton(place(80), "Other", nil)}
+	d.Add(all...)
+	s := newStack()
+	d.Show(s)
+	return s, group, all
+}
+
+func TestTabSkipsRadioGroup(t *testing.T) {
+	s, group, all := radioDialog()
+	stops := func(want ...int) {
+		t.Helper()
+		s.SetFocus(all[0])
+		for _, n := range want {
+			if s.Next(); s.Focused() != all[n] {
+				t.Errorf("Tab leads to %d and not to %d", slices.Index(all, s.Focused()), n)
+			}
+		}
+	}
+	stops(1, 4, 0) // no choice
+	group.Choose(1)
+	stops(2, 4, 0)
+	s.Prev()
+	if s.Prev(); s.Focused() != all[2] {
+		t.Error("Shift and Tab do not lead to the choice")
+	}
+	all[2].Common().Disabled = true
+	stops(1, 4, 0)
+	all[2].Common().Disabled = false
+	s.Compact = &Compact{Remote: true}
+	stops(1, 2, 3, 4, 0)
+}
+
+func TestArrowChoosesRadio(t *testing.T) {
+	s, group, all := radioDialog()
+	group.Choose(1)
+	var changes []int
+	group.OnChange = func(n int) { changes = append(changes, n) }
+	s.SetFocus(all[2])
+	press := func(k Key, want int) {
+		t.Helper()
+		changes = nil
+		if send(s, key(k)); group.Index != want || s.Focused() != all[want+1] || !slices.Equal(changes, []int{want}) {
+			t.Errorf("choice %d, focus on %d, changes %v; not %d", group.Index, slices.Index(all, s.Focused()), changes, want)
+		}
+	}
+	press(KeyDownArrow, 2)
+	press(KeyRight, 0)
+	press(KeyUp, 2)
+	press(KeyLeft, 1)
+	all[1].Common().Disabled, all[3].Common().Hidden = true, true
+	changes = nil
+	if send(s, key(KeyDownArrow)); group.Index != 1 || changes != nil || s.Focused() != all[2] {
+		t.Error("a button that cannot be used is chosen")
+	}
+	all[3].Common().Hidden = false
+	press(KeyDownArrow, 2)
+	s.Compact = &Compact{}
+	changes = nil
+	if send(s, key(KeyUp)); group.Index != 2 || changes != nil {
+		t.Error("the arrow keys choose on a television")
+	}
+}
+
+func TestUnder(t *testing.T) {
+	if (&Stack{}).Under(image.Pt(1, 1)) != nil {
+		t.Error("a window without windows")
+	}
+	s, _, all := radioDialog()
+	below, float := s.Top(), &Panel{}
+	float.Rect = image.Rect(0, 0, 20, 20)
+	s.Floats = []Widget{float}
+	in, out := image.Pt(5, 5), image.Pt(50, 50)
+	if s.Under(in) != Widget(float) || s.Under(out) != below {
+		t.Error("the window under the mouse is not found")
+	}
+	if s.capture = all[4]; s.Under(in) != below {
+		t.Error("the window that holds the mouse is not found")
+	}
+	if s.capture = float; s.Under(out) != Widget(float) {
+		t.Error("the small window that holds the mouse is not found")
 	}
 }

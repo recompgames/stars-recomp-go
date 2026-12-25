@@ -58,16 +58,39 @@ func (d *Dialog) center(screen image.Point) {
 	Move(d, at.Sub(d.Rect.Min))
 }
 
+// hasDefault tells whether Enter presses a button of the dialog.
+func (d *Dialog) hasDefault() bool { return d.Default != nil && !d.Default.Hidden }
+
+func (s *Stack) isRemote() bool { return s.Compact != nil && s.Compact.Remote }
+
+// enterIsDefault tells whether Enter belongs to the default button of the window at the top. With a remote control it is
+// the key that presses what has the focus.
+func (s *Stack) enterIsDefault() bool {
+	d, ok := s.Top().(*Dialog)
+	return ok && d.hasDefault() && !s.isRemote()
+}
+
 func (d *Dialog) Handle(s *Stack, e Event) bool {
+	// how far a dialog that is larger than the screen may go up and left
+	most := s.Size.Sub(d.Rect.Size())
+	large := most.X < 0 || most.Y < 0
 	switch e.Kind {
 	case PointerDown:
-		d.moving, d.from = e.Pos.Y < d.Body().Min.Y, e.Pos
+		d.moving, d.from = e.Pos.Y < d.Body().Min.Y || large, e.Pos // the title may be outside
 		return true
 	case PointerMove:
 		if !d.moving {
 			return false
 		}
 		by := e.Pos.Sub(d.from)
+		if large { // any part of it can be brought onto the screen
+			at := d.Rect.Min.Add(by)
+			at.X = max(min(0, most.X), min(at.X, max(0, most.X)))
+			at.Y = max(min(0, most.Y), min(at.Y, max(0, most.Y)))
+			Move(d, at.Sub(d.Rect.Min))
+			d.from = e.Pos
+			return true
+		}
 		// the title stays on the screen
 		title := d.Rect.Add(by)
 		if title.Min.Y < 0 || title.Min.Y > s.Size.Y-titleHeight || title.Max.X < 40 || title.Min.X > s.Size.X-40 {
@@ -81,7 +104,7 @@ func (d *Dialog) Handle(s *Stack, e Event) bool {
 		return true
 	case KeyDown:
 		switch {
-		case e.Key == KeyEnter && d.Default != nil && !d.Default.Hidden:
+		case e.Key == KeyEnter && d.hasDefault():
 			d.Default.Click()
 		case e.Key == KeyEscape && d.Cancel != nil && !d.Cancel.Hidden:
 			d.Cancel.Click()

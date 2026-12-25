@@ -96,6 +96,11 @@ func (a *App) drawFleet(c *widget.Canvas, p image.Point, f *engine.Fleet, small 
 		return
 	}
 	a.Assets.drawShip(c, p, a.Game.Game.ShipDesigns[f.Owner][slot].Picture, small)
+	plusSigns(c, p, kinds, size, length, thick)
+}
+
+// plusSigns marks up to three corners of a picture for the other kinds of ships.
+func plusSigns(c *widget.Canvas, p image.Point, kinds, size, length, thick int) {
 	near, far := 2, size-length-2
 	corners := [...]image.Point{{near, near}, {far, near}, {far, far}}
 	for _, at := range corners[:max(0, min(kinds, 4)-1)] {
@@ -172,7 +177,7 @@ type sprite struct {
 
 func newSprites(a *Assets) *sprites {
 	bitmaps := map[string]image.Image{}
-	for place, name := range map[string]string{"SCANNERBMP": "SCANNERBMP", "": "88", "249": "249", "199": "199"} {
+	for place, name := range map[string]string{"SCANNERBMP": "SCANNERBMP", "": "88", "249": "249", "199": "199", "134": "134"} {
 		img, err := a.Data.Image.Bitmap(name)
 		if err != nil {
 			panic(err) // NewAssets has read it

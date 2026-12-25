@@ -357,6 +357,48 @@ func (c *Client) Goto() (Target, uint16) {
 	return GotoNothing, 0
 }
 
+// SelectAt shows what a message about a battle points at: a position, or 65535 and the id of a planet, or of a fleet
+// with bit 15 (select_at_place). At a position an own fleet comes first, then a planet, salvage and the fleet of another.
+func (c *Client) SelectAt(x, y uint16) {
+	const nowhere, isFleet = 0xffff, 0x8000
+	at := engine.Point{X: x, Y: y}
+	switch {
+	case x != nowhere:
+	case y&isFleet != 0:
+		c.Show(engine.ObjectFleet, y&^isFleet)
+		return
+	default:
+		at = c.Game.Positions[y]
+	}
+	var other *engine.Fleet
+	for _, f := range c.Game.Fleets {
+		if (engine.Point{X: f.X, Y: f.Y}) != at {
+			continue
+		}
+		if f.Owner == c.Player {
+			c.Show(engine.ObjectFleet, f.ID)
+			return
+		}
+		if other == nil {
+			other = f
+		}
+	}
+	if n := slices.Index(c.Game.Positions, at); n >= 0 {
+		c.Show(engine.ObjectPlanet, uint16(n))
+		return
+	}
+	// the nearest object, wherever it is
+	if hit := c.Nearest(at, NearMapObjects); hit.First == NearMapObjects {
+		if o := c.Game.MapObjects[hit.Object]; o.Kind() == engine.KindPacket && *o.PacketTarget()>>8&0x3c == 0 { // salvage has no warp
+			c.SelectPlace(hit, true)
+			return
+		}
+	}
+	if other != nil {
+		c.Show(engine.ObjectFleet, other.ID)
+	}
+}
+
 // GotoIsProduction: the shown message is about a queue, so View opens the production dialog.
 func (c *Client) GotoIsProduction() bool {
 	const queueDone, queueEmpty, autoBuildFirst, autoBuildLast = 62, 63, 175, 180

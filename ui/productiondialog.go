@@ -17,7 +17,13 @@ type productionDialog struct {
 	edit             *client.Production
 	available, queue *widget.List
 	leftovers        *widget.CheckBox
-	mark             image.Rectangle
+}
+
+// mark is the place of the blue mark that has the menu of the templates.
+func (x *productionDialog) mark() image.Rectangle {
+	body := x.Body()
+	corner := image.Pt(body.Min.X+6, body.Max.Y-5*line/2-12)
+	return image.Rectangle{Min: corner, Max: corner.Add(image.Pt(line, line|1))}
 }
 
 func (a *App) editProduction() {
@@ -77,9 +83,6 @@ func (a *App) editProduction() {
 	listHeight = (listHeight-2)/row*row + 2 // whole lines
 	put(x.available, gap, gap, left-2*gap, listHeight)
 	put(x.queue, left+column, gap, left-2*gap, listHeight)
-	markTop := inner.Y - 5*line/2 - 12
-	x.mark = image.Rect(gap, markTop, gap+line, markTop+line|1).Add(body.Min)
-	x.mark.Max.Y = x.mark.Min.Y + line | 1
 
 	x.available.RowHeight, x.queue.RowHeight = row, row
 	x.available.DrawRow, x.queue.DrawRow = x.drawAvailable, x.drawQueue
@@ -178,8 +181,9 @@ func (x *productionDialog) drawQueue(c *widget.Canvas, n int, r image.Rectangle,
 func (x *productionDialog) drawPanel(c *widget.Canvas, _ image.Rectangle) {
 	const templateHint, done = 206, 815
 	a := x.app
-	diamond(c, x.mark)
-	c.Text(image.Pt(x.mark.Max.X+4, x.mark.Min.Y), a.Text(templateHint), bold)
+	mark := x.mark()
+	diamond(c, mark)
+	c.Text(image.Pt(mark.Max.X+4, mark.Min.Y), a.Text(templateHint), bold)
 	if n, offered := x.available.Index, x.edit.Available(); n >= 0 && n < len(offered) {
 		x.drawCost(c, x.available.Rect, offered[n].WithQuantity(1))
 	}
@@ -213,7 +217,7 @@ func (x *productionDialog) drawCost(c *widget.Canvas, list image.Rectangle, e en
 // clickPanel is for the blue mark: the templates, or help about them.
 func (x *productionDialog) clickPanel(_ *widget.Stack, e widget.Event) bool {
 	const help = 207
-	if e.Kind != widget.PointerDown || !e.Pos.In(x.mark) {
+	if e.Kind != widget.PointerDown || !e.Pos.In(x.mark()) {
 		return false
 	}
 	a := x.app

@@ -48,15 +48,7 @@ func (a *App) openPopup(at, size image.Point, face bool, draw func(c *widget.Can
 	corner.Y = max(0, min(corner.Y, a.Stack.Size.Y-size.Y))
 	p := &popup{box: image.Rectangle{Min: corner, Max: corner.Add(size)}, face: face, draw: draw}
 	p.Rect = image.Rectangle{Max: a.Stack.Size}
-	a.Stack.Popup(p, nil, a.popupClosed)
-}
-
-// popupClosed tells the tutorial that the player looked at something.
-func (a *App) popupClosed() {
-	if a.tutorial != nil {
-		a.tutorial.run.Looked = true
-		a.tutorialStep()
-	}
+	a.Stack.Popup(p, nil, a.tutorialLooked)
 }
 
 // showInfo is App.explain.
@@ -84,9 +76,13 @@ func (a *App) showInfo(s subject, at image.Point) {
 	case subjectFixedOrders:
 		a.showExplanation(c.ExplainFixedOrders(), at)
 	case subjectPart:
-		a.explainPart(s.Part, at)
+		if a.explainPart != nil {
+			a.explainPart(s.Part, at)
+		}
 	case subjectDesign:
-		a.explainDesign(s, at)
+		if a.explainDesign != nil {
+			a.explainDesign(s, at)
+		}
 	}
 }
 
@@ -98,6 +94,7 @@ type span struct {
 
 // flow places pieces of text one behind the other; a piece that does not fit in the line goes on in the next one.
 type flow struct {
+	left   int         // where a line begins
 	at     image.Point // of the pen
 	widest int
 	out    []span
@@ -109,14 +106,14 @@ func (f *flow) put(s client.Span) {
 	f.widest = max(f.widest, f.at.X)
 }
 
-func (f *flow) newLine() { f.at = image.Pt(popupMargin, f.at.Y+widget.LineHeight) }
+func (f *flow) newLine() { f.at = image.Pt(f.left, f.at.Y+widget.LineHeight) }
 
 // wrap puts a piece into lines that end at right (draw_text_wrapped). A word that is wider than a line is not broken.
 func (f *flow) wrap(s client.Span, right int) {
 	style := widget.Style{Bold: s.Bold}
 	for text := s.Text; text != ""; {
 		end := wrapAt(style, text, right-f.at.X)
-		if end == 0 && f.at.X == popupMargin {
+		if end == 0 && f.at.X == f.left {
 			end = len(text)
 		}
 		if end > 0 {
@@ -153,9 +150,9 @@ func wrapAt(style widget.Style, text string, room int) int {
 	return end
 }
 
-// place puts the pieces of an explanation at their places, and tells how large it is.
-func place(e client.Explanation) (out []span, size image.Point) {
-	f := flow{at: image.Pt(popupMargin, popupMargin), widest: popupMargin}
+// placeSpans puts the pieces of an explanation at their places, and tells how large it is.
+func placeSpans(e client.Explanation) (out []span, size image.Point) {
+	f := flow{left: popupMargin, at: image.Pt(popupMargin, popupMargin), widest: popupMargin}
 	if e.Title != "" {
 		if e.Width != 0 {
 			f.at.Y = 2 + popupMargin
@@ -192,7 +189,7 @@ func place(e client.Explanation) (out []span, size image.Point) {
 }
 
 func (a *App) showExplanation(e client.Explanation, at image.Point) {
-	pieces, size := place(e)
+	pieces, size := placeSpans(e)
 	a.openPopup(at, size, false, func(c *widget.Canvas, r image.Rectangle) {
 		if e.Title != "" {
 			c.TextIn(image.Rect(r.Min.X, r.Min.Y+2, r.Max.X, r.Min.Y+2+widget.LineHeight), e.Title, widget.Style{Bold: true, Align: 1})

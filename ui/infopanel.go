@@ -18,7 +18,11 @@ type subject struct {
 	Player   uint16 // also the owner of the design
 	Fleet    *engine.Fleet
 	Design   *engine.ShipDesign
-	Starbase bool // Design is that of a starbase
+	Starbase bool           // Design is that of a starbase
+	Hull     bool           // Design is only a hull
+	Ships    int            // of the design, for the damage
+	Damage   uint16         // of these ships, as Fleet.Damage
+	Token    *tokenStrength // of a stack in a battle
 	Part     engine.DesignSlot
 	Text     string
 }
@@ -238,7 +242,7 @@ func (p *infoPanel) click(z zone, e widget.Event) (about subject, ok bool) {
 		about.Kind = subjectColonists
 	case z == zoneStarbase:
 		planet := p.planet()
-		about = subject{Kind: subjectDesign, Player: planet.Owner, Starbase: true, Design: &c.Game.StarbaseDesigns[planet.Owner][planet.StarbaseSlot()]}
+		about = subject{Kind: subjectDesign, Player: planet.Owner, Starbase: true, Design: &c.Game.StarbaseDesigns[planet.Owner][planet.StarbaseSlot()], Damage: starbaseDamage(planet)}
 	case z == zoneMinefield:
 		layers := [...]uint8{engine.MineStandard: 0, engine.MineHeavy: 4, engine.MineSpeedTrap: 7}
 		about.Kind, about.Part = subjectPart, engine.DesignSlot{Category: engine.PartsMineLayers, Item: layers[c.Object().MineType()]}

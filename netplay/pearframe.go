@@ -18,6 +18,7 @@ const (
 	frameClosed = 6
 	frameError  = 7 // from the worklet: text
 	frameState  = 8 // from the worklet: text
+	frameEnd    = 9 // to the worklet in the Android app, where there is no pipe to close
 )
 
 const (

@@ -53,7 +53,7 @@ func (a *App) transfer(t *client.Transfer) {
 	for _, what := range rows {
 		for side := range x.Sides {
 			left := d.Body().Min.X + d.Body().Dx()/2 - line - 2 + side*(line+2)
-			y := x.rowY(what) - 1
+			y := x.rowY(what)
 			b := &giveButton{newArrow(image.Rect(left, y, left+line+3, y+line+3), true, 2*side-1, func() {
 				if amount := a.step(most); t.Ships {
 					t.MoveShips(side, what, int16(amount))

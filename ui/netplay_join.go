@@ -197,7 +197,8 @@ func (n *netJoined) chooseRace(status netplay.GameStatus) {
 	password := widget.NewTextField(image.Rect(in.Min.X+80, in.Max.Y-54, in.Max.X, in.Max.Y-33), "", 16)
 	password.Password = true
 	d.Default = widget.NewButton(image.Rect(in.Max.X-168, in.Max.Y-23, in.Max.X-88, in.Max.Y), "Play", func() {
-		if list.Index < 0 {
+		if list.Index < 0 { // no race is proposed: that of the host itself would be the first one
+			a.sayError(errors.New("choose your race in the list first"))
 			return
 		}
 		n.player = players[list.Index]
@@ -214,9 +215,6 @@ func (n *netJoined) chooseRace(status netplay.GameStatus) {
 	list.OnOpen = func(int) { d.Default.OnClick() }
 	d.Add(list, password, d.Default, d.Cancel)
 	d.Show(a.Stack)
-	if len(players) > 0 {
-		list.Select(0)
-	}
 	a.Stack.SetFocus(list)
 }
 

@@ -62,6 +62,8 @@ func join(t *testing.T, host *App, port, row int, password string) *App {
 	if len(list.Rows) != 2 {
 		t.Fatalf("races %q", list.Rows)
 	}
+	push(t, a, "Play")
+	says(t, a, "choose your race", "OK")
 	list.Select(row)
 	if password != "" {
 		push(t, a, "Play")
@@ -304,6 +306,7 @@ func TestNetworkGameOverInternet(t *testing.T) {
 	a.Settings.Extra = map[string]string{"bare": dir}
 	a.connect(h.files.srv.code, overInternet, "")
 	until(t, a, "the connection", idle(a))
+	ofType[*widget.List](t, a)[0].Select(0)
 	push(t, a, "Play")
 	until(t, a, "the turn", idle(a))
 	if a.Game == nil || year(a) != 2400 {

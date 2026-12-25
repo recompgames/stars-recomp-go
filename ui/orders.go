@@ -26,7 +26,7 @@ const (
 	noneText      = 605
 	countOfText   = 733
 	gaugeWarpText = 856
-	planetSheet   = "70" // pictures of planets, 64 pixels wide
+	planetSheet   = "112" // pictures of planets, 64 pixels wide
 )
 
 // orderCommands is for the panes and dialogs of planets and fleets: it sets
@@ -190,6 +190,7 @@ func tileOrder(tiles []*tile) (order string) {
 }
 
 func (p *commandPane) Draw(c *widget.Canvas) {
+	p.stack() // what is shown may have changed without a call of refresh
 	c = c.Clip(p.Rect)
 	c.Fill(p.Rect, widget.Face)
 	g := p.app.Game
@@ -300,8 +301,7 @@ func (p *commandPane) pressTitle(t *tile, from image.Point) {
 	}
 	p.drag = func(at image.Point) { p.frame = t.rect.Add(at.Sub(from)) }
 	p.drop = func(at image.Point) {
-		p.drag(at)
-		to := p.frame.Min.Add(p.frame.Max).Div(2).Sub(p.Rect.Min)
+		to := t.rect.Min.Add(t.rect.Max).Div(2).Add(at.Sub(from)).Sub(p.Rect.Min)
 		p.frame = image.Rectangle{}
 		if at != from {
 			p.moveTile(t, to)

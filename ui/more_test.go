@@ -58,7 +58,7 @@ func TestDoubleClick(t *testing.T) {
 func TestUnusedEvents(t *testing.T) {
 	a, _ := openGame(t, "turn_1", 1)
 	m := a.main()
-	for _, e := range []widget.Event{{Kind: widget.KeyDown, Key: widget.KeyRune, Rune: 'x', Alt: true}, {Kind: widget.KeyDown, Key: widget.KeyRune, Rune: 'x'}, {Kind: widget.KeyDown, Key: widget.KeyDownArrow}} {
+	for _, e := range []widget.Event{{Kind: widget.KeyDown, Key: widget.KeyRune, Rune: 'x', Alt: true}, {Kind: widget.KeyDown, Key: widget.KeyRune, Rune: 'x'}, {Kind: widget.KeyDown, Key: widget.KeyLeft}} {
 		if m.Shortcut(a.Stack, e) {
 			t.Errorf("%+v is used", e)
 		}

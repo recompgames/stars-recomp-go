@@ -42,6 +42,8 @@ func openGame(t *testing.T, folder string, player int) (*App, *events) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Extras.Years = 1                            // without the note about the years
+	c.Game.Header.Flags80 &^= engine.GameTutorial // and without the tutorial, which some of the games are
 	a.ShowGame(c, "GOLD.M1")
 	return a, in
 }
@@ -68,7 +70,7 @@ func (e *events) press(t *testing.T, a *App, down widget.Event) {
 	t.Helper()
 	down.Kind, down.Clicks = widget.PointerDown, 1
 	*e = append(*e, widget.Event{Kind: widget.PointerMove, Pos: down.Pos, Shift: down.Shift, Ctrl: down.Ctrl}, down,
-		widget.Event{Kind: widget.PointerUp, Pos: down.Pos, Right: down.Right})
+		widget.Event{Kind: widget.PointerUp, Pos: down.Pos, Right: down.Right, Shift: down.Shift, Ctrl: down.Ctrl})
 	update(t, a)
 }
 
@@ -309,15 +311,18 @@ func TestKeys(t *testing.T) {
 	if c.ID != c.Me().HomePlanetID {
 		t.Error("n leaves the only planet")
 	}
-	c.Show(engine.ObjectFleet, c.Game.Fleets[0].ID)
+	own := a.order(engine.ObjectFleet)
+	c.Show(engine.ObjectFleet, own[0])
 	in.typed(t, a, "n")
-	if c.ID != c.Game.Fleets[1].ID {
+	if c.ID != own[1] {
 		t.Error("n leads to", c.ID)
 	}
 	in.typed(t, a, "pp")
-	if own := a.byNumber(engine.ObjectFleet); c.ID != own[len(own)-1] {
+	if c.ID != own[len(own)-1] {
 		t.Error("p leads to", c.ID)
 	}
+	own = a.byNumber(engine.ObjectFleet)
+	c.Show(engine.ObjectFleet, own[len(own)-1])
 	c.AddWaypoint(engine.Point{X: c.At.X + 60, Y: c.At.Y})
 	warp := c.Fleet.Waypoints[1].Warp()
 	in.typed(t, a, ",")

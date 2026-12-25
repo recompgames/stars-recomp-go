@@ -1,9 +1,14 @@
 // Makes stars-net.bundle, prebuilds/ and THIRD_PARTY_LICENSES from index.js and
-// the pinned packages:  npm ci --ignore-scripts && npm run pack
+// the pinned packages, and the same bundle with its addons for the Android app:
+//   npm ci --ignore-scripts && npm run pack
 //
 // Bare cannot load native addons from inside a bundle, so they are kept as
 // files in prebuilds/<system>/<package>.bare. tools/fetch_bare.go puts those of
-// one system where the bundle looks for them.
+// one system where the bundle looks for them. In the app they are libraries,
+// which bare-link names as the bundle for Android asks for them.
+//
+// package.json holds bare-type at 1.4.0: later ones need a newer Bare Kit than
+// 2.5.5, the one of mobile/android/app/build.gradle.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -32,6 +37,23 @@ try {
   }
 } finally {
   fs.rmSync(out, { recursive: true, force: true })
+}
+
+const android = { 'android-arm64': 'arm64-v8a', 'android-arm': 'armeabi-v7a', 'android-x64': 'x86_64' }
+const app = path.join('..', '..', 'mobile', 'android', 'app', 'src', 'main')
+const libs = path.join(app, 'jniLibs')
+const androidHosts = Object.keys(android).flatMap((host) => ['--host', host])
+fs.mkdirSync(path.join(app, 'assets'), { recursive: true })
+fs.rmSync(libs, { recursive: true, force: true })
+execFileSync(process.execPath, ['node_modules/bare-pack/bin.js', '--base', './', '--linked', ...androidHosts,
+  '--out', path.join(app, 'assets', 'stars-net.bundle'), 'index.js'], { stdio: 'inherit' })
+execFileSync(process.execPath, ['node_modules/bare-link/bin.js', ...androidHosts, '--out', libs, './index.js'], { stdio: 'inherit' })
+const linked = fs.readFileSync(path.join(app, 'assets', 'stars-net.bundle'), 'latin1').match(/linked:lib[\w.-]+\.so/g)
+for (const lib of new Set(linked)) {
+  for (const abi of Object.values(android)) {
+    const file = path.join(libs, abi, lib.slice('linked:'.length))
+    if (!fs.existsSync(file) || fs.statSync(file).size === 0) throw new Error(`bare-link has not made ${file}`)
+  }
 }
 
 // A bundle begins with a line with a length and a line with its JSON header.

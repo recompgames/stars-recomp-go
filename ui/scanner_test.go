@@ -162,7 +162,7 @@ func TestMapMouse(t *testing.T) {
 	}
 	// Shift adds a waypoint, a drag moves it
 	in.press(t, a, widget.Event{Pos: spot(40, 100), Shift: true})
-	if len(c.Fleet.Waypoints) != 2 || s.cursor() != "OPENGRABCUR" {
+	if s.mouse.Shift = false; len(c.Fleet.Waypoints) != 2 || s.cursor() != "OPENGRABCUR" {
 		t.Fatal(len(c.Fleet.Waypoints), "waypoints; the pointer is", s.cursor())
 	}
 	if s.mouse.Shift = true; s.cursor() != "SCANNERADD" {

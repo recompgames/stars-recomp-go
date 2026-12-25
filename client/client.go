@@ -40,7 +40,11 @@ type Client struct {
 const noOrder = -1
 
 // Files are the contents of the files of a turn. History and Orders are nil when there is no such file.
-type Files struct{ Universe, Turn, History, Orders []byte }
+type Files struct {
+	Universe, Turn, History, Orders []byte
+
+	FromProgram bool // the orders are those of TutorialPlay
+}
 
 // Open reads a turn and carries out the orders that were saved for it. message is a text to show, or
 // files.NoMessage; it can come with a good client.
@@ -62,7 +66,7 @@ func Open(f Files, tables *files.Tables) (c *Client, message int, err error) {
 	}
 	orders, message, err := files.ReadOrders(f.Orders, files.Want{
 		Kind: files.KindOrders, Player: int(c.Player), GameID: g.Header.GameID, Turn: g.Header.Turn, Tag: c.tag(),
-		Tutorial: g.Header.Options()&engine.GameTutorial != 0,
+		Tutorial: g.Header.Options()&engine.GameTutorial != 0, FromProgram: f.FromProgram,
 	}, tables)
 	if err != nil {
 		return nil, files.MsgBadOrders, err

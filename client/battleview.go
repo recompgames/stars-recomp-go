@@ -37,7 +37,7 @@ const (
 )
 
 const (
-	stackStarbase    = 1
+	StackStarbase    = 1
 	stackRegenerates = 8
 	stackRoundBit    = 16
 	stackMovesMask   = 992
@@ -411,7 +411,7 @@ func (b *Battle) SelectedText() (out SelectedText) {
 		out.Dead = c.text(dead)
 		return out
 	}
-	starbase := t.Kind == stackStarbase
+	starbase := t.Kind == StackStarbase
 	first, speed := t.FirstInitiative, uint8(0)
 	if first == noInitiative {
 		first = 0

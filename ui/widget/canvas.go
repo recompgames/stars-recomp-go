@@ -33,7 +33,8 @@ type Style struct {
 	Size  float64 // 0 = TextSize
 	Bold  bool
 	Color color.Color
-	Align int // 0 left, 1 centre, 2 right
+	Align int     // 0 left, 1 centre, 2 right
+	Turn  float64 // counterclockwise around the corner of Canvas.Text, in radians
 }
 
 func (st Style) size() float64 {
@@ -169,6 +170,7 @@ func (c *Canvas) Text(p image.Point, s string, st Style) {
 		c.OnText(p, s)
 	}
 	var op text.DrawOptions
+	op.GeoM.Rotate(-st.Turn)
 	op.GeoM.Translate(math.Round(float64(p.X)*c.Scale), math.Round(float64(p.Y)*c.Scale))
 	if st.Color == nil {
 		st.Color = Black

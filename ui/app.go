@@ -12,6 +12,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/recompgames/stars-recomp-go/client"
+	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -45,6 +46,15 @@ type App struct {
 	explain func(s subject, at image.Point)
 	// order lists the ids of the player's planets or fleets as n and p go through them
 	order func(kind uint16) []uint16
+	// designing tells the tutorial what the ship designer shows; designCommands sets it
+	designing func() client.DesignerScreen
+	// browse opens the technology browser with a part; designCommands sets it
+	browse func(part engine.DesignSlot)
+	// explainPart and explainDesign show the pop-ups about a part and a design with openPopup; designCommands sets them
+	explainPart   func(part engine.DesignSlot, at image.Point)
+	explainDesign func(s subject, at image.Point)
+	tutorial      *tutorial      // nil when it does not run, see tutorial.go
+	reports       *reportWindows // of the open turn, see reports.go
 
 	screen screen
 	mouse  widget.Event // the last one of the mouse

@@ -73,13 +73,23 @@ func (m *mainScreen) Children() []widget.Widget {
 	for _, p := range m.panes() {
 		out = append(out, p)
 	}
+	if r := m.app.reports; r != nil && r.open != nil {
+		out = append(out, r.open)
+	}
 	return out
+}
+
+// overReport tells whether a point is on the window of a report, which lies above the panes.
+func (m *mainScreen) overReport(at image.Point) bool {
+	r := m.app.reports
+	return r != nil && r.open != nil && at.In(r.open.Rect)
 }
 
 // ShowGame shows an open turn in the main window, or an empty window for nil. name is that of
 // the file, for the title.
 func (a *App) ShowGame(c *client.Client, name string) {
 	a.Game, a.GameName = c, name
+	a.reports = a.newReports()
 	title := "Stars!"
 	if c != nil {
 		title = fmt.Sprintf("Stars! -- %s -- %s -- %s", client.Text(c.Game.Header.GameName[:]), c.PlayerName(c.Player, client.NameForm{Plural: true}), name)
@@ -98,6 +108,7 @@ func (a *App) ShowGame(c *client.Client, name string) {
 	}
 	m.scanner.center(c.At)
 	a.Refresh()
+	a.loaded()
 }
 
 // Refresh tells all panes that the game, the selection or a setting has
@@ -106,6 +117,9 @@ func (a *App) Refresh() {
 	if m, ok := a.screen.(*mainScreen); ok {
 		for _, p := range m.panes() {
 			p.refresh()
+		}
+		if a.reports != nil && a.reports.open != nil {
+			a.reports.open.refresh()
 		}
 	}
 }
@@ -161,7 +175,8 @@ func (a *App) restoreSelection() bool {
 func (a *App) rememberSelection() {
 	c := a.Game
 	kind := map[uint16]string{engine.ObjectPlanet: "P", engine.ObjectFleet: "S"}[c.Kind]
-	a.Settings.GameID, a.Settings.Selection = c.Game.Header.GameID, ""
+	a.Settings.GameID, a.Settings.Selection, a.Settings.Message = c.Game.Header.GameID, "", c.Message
+	a.setExtra(messageTurn, fmt.Sprint(c.Player, c.Game.Header.Turn))
 	if kind != "" {
 		a.Settings.Selection = kind + string('B'+rune(c.Player)) + strconv.Itoa(int(c.ID))
 	}
@@ -311,6 +326,9 @@ func (m *mainScreen) Handle(s *widget.Stack, e widget.Event) bool {
 // cursor names the mouse pointer for a point; "" is the arrow.
 func (m *mainScreen) cursor(at image.Point) string {
 	x, upper, lower := m.drag.x, m.drag.upper, m.drag.lower
+	if m.overReport(at) && !x && !upper && !lower && m.scanner.drag == dragNothing {
+		return ""
+	}
 	if !x && !upper && !lower && at.Y >= menuHeight {
 		x, upper, lower = m.grips(at)
 	}
@@ -332,7 +350,7 @@ func (m *mainScreen) cursor(at image.Point) string {
 // Tick follows the mouse for the pointer and for the tips of the toolbar.
 func (m *mainScreen) Tick(s *widget.Stack) {
 	at := m.app.mouse
-	if s.Top() != widget.Widget(m) || at.Touch {
+	if s.Top() != widget.Widget(m) || at.Touch || m.overReport(at.Pos) {
 		at.Pos = image.Pt(-1, -1)
 	}
 	m.scanner.mouse = at
@@ -383,6 +401,11 @@ func (m *mainScreen) Shortcut(_ *widget.Stack, e widget.Event) bool {
 		return false
 	}
 	switch e.Key {
+	case widget.KeyEscape:
+		if a.reports.open != nil {
+			a.reports.open.close()
+			return true
+		}
 	case widget.KeyPlus:
 		return m.stepZoom(1)
 	case widget.KeyMinus:
@@ -449,6 +472,9 @@ func (m *mainScreen) setZoom(zoom int) {
 func (m *mainScreen) typed(r rune) bool {
 	a := m.app
 	c := a.Game
+	if a.reportKey(r) {
+		return true
+	}
 	switch r {
 	case 'v', 'V':
 		m.scanner.flash()

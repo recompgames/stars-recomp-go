@@ -40,6 +40,9 @@ type CellText struct {
 	Italic         bool
 }
 
+// Leaves tells whether a fleet goes to its next waypoint this year.
+func (r *Report) Leaves(f *engine.Fleet) bool { return r.leaves(f) == leaves }
+
 func amountText(v int32) string {
 	if v < 0 {
 		return noValue

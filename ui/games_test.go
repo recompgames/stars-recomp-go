@@ -538,3 +538,151 @@ func TestOpenRefuses(t *testing.T) {
 		t.Error("folder", got)
 	}
 }
+
+func TestSinceText(t *testing.T) {
+	a, _ := newProgram(t)
+	for d, want := range map[time.Duration]string{
+		59 * time.Second: a.Text(740, 59),
+		61 * time.Second: a.Text(741, 1, 1),
+		2*time.Hour + 3*time.Minute + 4*time.Second:        a.Text(742, 2, 3, 4),
+		49*time.Hour + 3*time.Minute + 4*time.Second + 1e8: a.Text(743, 2, 1, 3, 4),
+	} {
+		if got := a.sinceText(d); got != want {
+			t.Errorf("%v: %q and not %q", d, got, want)
+		}
+	}
+}
+
+func TestOneHostOnly(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	newTinyGame(t, a, folder)
+	hst := filepath.Join(folder, "Tiny.hst")
+	a.Command(CmdClose)
+	a.Command(CmdOpenRecent)
+	h, err := a.openHost()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.MarkInUse(true); err != nil {
+		t.Fatal(err)
+	}
+	a.Command(CmdGenerate)
+	says(t, a, a.Text(98), "Yes")
+	push(t, a, "Stop Waiting")
+	says(t, a, a.Text(394), "No")
+	onlyWindow(t, a)
+	if err := h.MarkInUse(false); err != nil {
+		t.Fatal(err)
+	}
+
+	// Escape ends the making of many turns, but not before the first
+	a.Command(CmdGenerate100)
+	says(t, a, a.Text(1312, 100), "Yes")
+	top(t, a).OnEscape()
+	until(t, a, "the end", idle(a))
+	if got := year(a); got < 2401 || got > 2402 {
+		t.Error("year", got)
+	}
+
+	// the host file is damaged, then gone
+	if err := os.WriteFile(hst, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.Command(CmdGenerate)
+	push(t, a, "OK")
+	a.Command(CmdClose)
+	a.Command(CmdOpenRecent)
+	a.Command(CmdGenerate)
+	push(t, a, "OK")
+	onlyWindow(t, a)
+	if err := os.Remove(hst); err != nil {
+		t.Fatal(err)
+	}
+	a.openPath(hst)
+	push(t, a, "OK")
+	onlyWindow(t, a)
+}
+
+func TestHostTrouble(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder)
+	hst := filepath.Join(folder, "Three.hst")
+	a.openPath(hst)
+	marks := ofType[*playerMark](t, a)
+	button(top(t, a), idHostAuto).OnClick()
+	if err := os.Remove(hst); err != nil {
+		t.Fatal(err)
+	}
+	hurry(t, a) // the host file cannot be read, and the waiting ends
+	push(t, a, "OK")
+	onlyWindow(t, a)
+	marks[1].OnClick()
+	choose(t, a, a.Text(523))
+	push(t, a, "OK")
+	onlyWindow(t, a)
+}
+
+func TestOnlyComputers(t *testing.T) {
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	random := a.files.random
+	s, _ := newgame.SimpleSettings(0, 0, a.Assets.Data, &random)
+	s.Name, s.FileName = "Three", "Three"
+	computer := newgame.Choice{Plays: newgame.PlaysComputer}
+	races, err := newgame.MakePlayers([]newgame.Choice{computer, computer}, nil, a.Assets.Data, &random)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.createGame(folder, s, races)
+	until(t, a, "the new game", idle(a))
+	if !button(top(t, a), idHostAuto).Disabled {
+		t.Error("the host can wait for computers")
+	}
+	m := &hostMode{a: a, game: mustOpenHost(t, a, folder, "Three"), dialog: top(t, a)}
+	m.all = mustStatus(t, a, folder)
+	m.autoGenerate()
+	update(t, a)
+	says(t, a, a.Text(696), "OK")
+	button(top(t, a), idHostGenerate).OnClick()
+	until(t, a, "the turn", idle(a))
+	expect(t, a, "2402")
+}
+
+// TestCapitals opens the files of the original, whose names are in capital letters.
+func TestCapitals(t *testing.T) {
+	root := os.Getenv("STARS_DECOMP")
+	if root == "" {
+		t.Skip("STARS_DECOMP is not set")
+	}
+	a, _ := newProgram(t)
+	folder := t.TempDir()
+	if err := os.CopyFS(folder, os.DirFS(filepath.Join(root, "tests", "golden", "turn_1"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(folder, "GOLD.X1")); err != nil {
+		t.Fatal(err)
+	}
+	a.openPath(filepath.Join(folder, "GOLD.M1"))
+	if a.Game == nil {
+		t.Fatalf("no game: %q", written(a))
+	}
+	before := a.zipPreset()
+	if before != a.Game.Me().ZipProduction {
+		t.Error("the default template is not that of the player")
+	}
+	a.Settings.Productions = []ProductionPreset{{Kind: 1, Items: []uint16{0x0102, 0x0304}}}
+	if got := a.zipPreset(); got != [26]uint8{1, 2, 2, 1, 4, 3} {
+		t.Errorf("the default template is %v", got)
+	}
+	change(a)
+	a.Command(CmdSave)
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == "GOLD.X1" }) {
+		t.Error("the orders are not in GOLD.X1", entries)
+	}
+}

@@ -1,5 +1,6 @@
 // The JavaScript side of network play. It joins one Hyperswarm topic and relays
-// the bytes of its connections to the Go program that started it. It knows
+// the bytes of its connections to the Go program that started it: over standard
+// input and output, or in the Android app over the pipe that Bare Kit gives. It knows
 // nothing about the game and never sees the game code, only the 32-byte topic.
 //
 // Frames, both directions (netplay/pearframe.go is the other side):
@@ -7,7 +8,6 @@
 'use strict'
 
 const Hyperswarm = require('hyperswarm')
-const Pipe = require('bare-pipe')
 
 const HOST = 1 // to here: payload is the topic
 const JOIN = 2 // to here: payload is the topic
@@ -17,6 +17,7 @@ const DATA = 5 // both
 const CLOSED = 6 // both
 const ERROR = 7 // from here: text
 const STATE = 8 // from here: 'looking' or 'connected'
+const END = 9 // to here, only from the app: what the end of standard input says otherwise
 
 const HEADER = 5 // kind and connection number
 const MAX_FRAME = 1024 * 1024
@@ -29,8 +30,16 @@ const LOOK_AGAIN_MS = 5000
 const LINGER_MS = 5000
 const EXIT_MS = 1500
 
-const input = new Pipe(0)
-const output = new Pipe(1)
+let input, output, exit
+if (typeof BareKit !== 'undefined') {
+  input = output = BareKit.IPC
+  exit = () => output.end() // the app sees that and ends the worklet
+} else {
+  const Pipe = require('bare-pipe')
+  input = new Pipe(0)
+  output = new Pipe(1)
+  exit = () => Bare.exit(0)
+}
 
 const conns = new Map() // number -> connection
 const unsent = new Map() // number -> bytes waiting for a slow peer
@@ -117,6 +126,7 @@ function handle (kind, number, payload) {
     case HOST: return queue(() => start(payload, true))
     case JOIN: return queue(() => start(payload, false))
     case LEAVE: return queue(leave)
+    case END: return end()
     case DATA:
       if (!conn) return // closed in the meantime
       if (conn.write(payload)) return
@@ -165,10 +175,15 @@ input.on('data', (data) => {
 function end () {
   if (ending) return
   ending = true
-  if (swarm === null) return Bare.exit(0)
-  setTimeout(() => Bare.exit(0), EXIT_MS)
-  swarm.destroy().then(() => Bare.exit(0), () => Bare.exit(0))
+  if (swarm === null) return exit()
+  setTimeout(exit, EXIT_MS)
+  swarm.destroy().then(exit, exit)
 }
+
+// Only on a phone or TV, when the app has been in the background for a while.
+// Hyperswarm closes its connections and announces the topic again afterwards.
+Bare.on('suspend', () => queue(() => swarm?.suspend()))
+Bare.on('resume', () => queue(() => swarm?.resume()))
 
 function onHostGone (cb) {
   input.on('end', cb)

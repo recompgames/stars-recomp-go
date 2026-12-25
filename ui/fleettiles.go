@@ -283,7 +283,9 @@ func (p *commandPane) compositionTile() *tile {
 	}
 	list.OnSelect = func(n int) {
 		if n >= 0 {
-			p.explain(subject{Kind: subjectDesign, Design: design(slots()[n]), Player: a.Game.Player}, a.mouse.Pos)
+			slot := slots()[n]
+			p.explain(subject{Kind: subjectDesign, Design: design(slot), Player: a.Game.Player, Ships: a.Game.Fleet.Ships(slot),
+				Damage: a.Game.Fleet.Damage[slot]}, a.mouse.Pos)
 		}
 	}
 	plans := &widget.DropDown{Index: -1}
@@ -369,16 +371,18 @@ func (p *commandPane) taskTile() *tile {
 		}
 		a.Refresh()
 	}
-	action.OnChange = func(n int) {
-		a.Game.SetCargoAction(kind(), uint16(n))
-		a.Refresh()
-	}
 	amount.OnChange = func(s string) {
 		typed, _ := strconv.Atoi(s) // nothing is 0
 		if stored := a.Game.SetCargoAmount(kind(), typed); stored != typed {
 			amount.SetText(strconv.Itoa(stored))
 			a.Say(tooMuch)
 		}
+	}
+	action.OnChange = func(n int) {
+		a.Game.SetCargoAction(kind(), uint16(n))
+		_, number := a.Game.CargoOrder(kind())
+		amount.OnChange(strconv.Itoa(int(number))) // what was right for kT can be too much percent
+		a.Refresh()
 	}
 	type place struct{ fleet, waypoint, task uint16 }
 	var of place

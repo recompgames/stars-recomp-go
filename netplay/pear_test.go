@@ -95,14 +95,14 @@ func TestChildEndsWithParent(t *testing.T) {
 		t.Fatal("the program does not run")
 	case <-time.After(time.Second):
 	}
-	w.in.Close()
+	w.program.in.Close()
 	select {
 	case <-w.done:
-		if code := w.cmd.ProcessState.ExitCode(); code != 0 {
-			t.Errorf("exit status %d", code)
+		if w.exit != nil {
+			t.Error(w.exit)
 		}
 	case <-time.After(5 * time.Second):
-		w.cmd.Process.Kill()
+		w.program.kill()
 		t.Error("the program still runs 5 seconds after its standard input ended")
 	}
 }

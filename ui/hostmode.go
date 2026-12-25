@@ -123,26 +123,31 @@ func (m *hostMode) show() {
 		}
 		a.files.random = m.game.Random
 	}
-	if !m.look() {
-		a.Stack.Close(d)
+	if err := m.look(); err != nil {
+		a.sayHost(err)
 		return
 	}
 	m.addPlayers()
 	button(d, idHostGenerate).Disabled, button(d, idHostPassword).Disabled = m.readOnly, m.readOnly
-	d.Add(&clock{next: time.Now().Add(lookEvery), every: lookEvery, run: func() { m.look() }})
+	d.Add(&clock{next: time.Now().Add(lookEvery), every: lookEvery, run: m.lookAndSay})
 	since := &clock{every: time.Second, run: func() { set(idHostSince, a.sinceText(time.Since(m.changed))) }}
 	since.run()
 	d.Add(since)
 	d.Show(a.Stack)
 }
 
-// look finds out who has turned in. It tells whether the files can be read.
-func (m *hostMode) look() bool {
+func (m *hostMode) lookAndSay() {
+	if err := m.look(); err != nil {
+		m.a.sayHost(err)
+	}
+}
+
+// look finds out who has turned in.
+func (m *hostMode) look() error {
 	all, err := m.game.Status()
 	turn, err2 := m.game.Turn()
 	if err := firstError(err, err2); err != nil {
-		m.a.sayHost(err)
-		return false
+		return err
 	}
 	changed := len(all) != len(m.all)
 	for n := range all {
@@ -155,7 +160,7 @@ func (m *hostMode) look() bool {
 	const nextYear = 2401
 	widget.Find[*widget.Label](m.dialog, idHostYear).Text = strconv.Itoa(turn + nextYear)
 	button(m.dialog, idHostAuto).Disabled = m.readOnly || people(all) == 0
-	return true
+	return nil
 }
 
 // addPlayers paints the list; the diamonds are buttons.
@@ -216,8 +221,9 @@ func (m *hostMode) playerMenu(n int, at image.Point) {
 				}
 				if err := m.game.SetInactive(n, by == host.Inactive); err != nil {
 					m.a.sayHost(err)
+					return
 				}
-				m.look()
+				m.lookAndSay()
 			}})
 	}
 	widget.OpenMenu(m.a.Stack, at, items)
@@ -243,7 +249,8 @@ func (m *hostMode) generateNow() {
 		})
 		return
 	}
-	if !m.look() {
+	if err := m.look(); err != nil {
+		a.sayHost(err)
 		return
 	}
 	if m.missing() > 0 {
@@ -295,13 +302,15 @@ func (m *hostMode) autoGenerate() {
 	d.Cancel = widget.NewButton(image.Rect(middle-50, in.Max.Y-23, middle+50, in.Max.Y), "Host Mode...", back)
 	d.Default = d.Cancel
 	d.Add(words, d.Cancel, &clock{every: lookEvery, run: func() {
-		switch {
-		case a.Stack.Top() != widget.Widget(d):
+		if a.Stack.Top() != widget.Widget(d) {
 			return
-		case !m.look():
+		}
+		if err := m.look(); err != nil {
 			a.Stack.Close(d)
+			a.sayHost(err)
 			return
-		case people(m.all) == 0:
+		}
+		if people(m.all) == 0 {
 			back()
 			a.Say(onlyComputers)
 			return

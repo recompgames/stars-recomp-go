@@ -337,7 +337,7 @@ func (p *commandPane) starbaseTile() *tile {
 			switch n := inLine(e, r.Min.Y, 4); {
 			case design == nil || e.Right:
 			case n >= 0:
-				p.explain(subject{Kind: subjectDesign, Design: design, Player: a.Game.Player, Starbase: true}, e.Pos)
+				p.explain(subject{Kind: subjectDesign, Design: design, Player: a.Game.Player, Starbase: true, Damage: starbaseDamage(&a.Game.Planet)}, e.Pos)
 			case best == 0:
 			case inLine(e, r.Min.Y+4*line+1, 1) == 0:
 				p.explain(subject{Kind: subjectPart, Part: engine.DesignSlot{Category: engine.PartsOrbital, Item: uint8(best + driverItems)}}, e.Pos)

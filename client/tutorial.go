@@ -15,7 +15,7 @@ const TutorialParagraphs = 8
 
 const (
 	lastTutorialYear = 36
-	endOfTutorial    = 80 * TutorialParagraphs
+	EndOfTutorial    = 80 * TutorialParagraphs
 	noWarning        = -1
 	allRead          = 9999 // messages
 	anything         = 0xffff
@@ -45,6 +45,8 @@ type TutorialScreen struct {
 const (
 	DesignerExisting = 0
 	DesignerHulls    = 1
+	DesignerEnemy    = 2
+	DesignerParts    = 3
 	DesignerEdits    = 4
 )
 
@@ -151,7 +153,7 @@ func (t *Tutorial) Next() (changed bool) {
 		t.skipDone()
 		changed = true
 	}
-	if t.Step >= endOfTutorial {
+	if t.Step >= EndOfTutorial {
 		t.Over = true
 	}
 	if t.Over && t.lastWarning != allDone {
@@ -449,7 +451,9 @@ func (t *Tutorial) designerShows(view, choice int) bool {
 	return d.Open && d.View == view && d.Choice == choice
 }
 
-func (t *Tutorial) edits() bool { return t.Screen.Designer.Open && t.Screen.Designer.View == DesignerEdits }
+func (t *Tutorial) edits() bool {
+	return t.Screen.Designer.Open && t.Screen.Designer.View == DesignerEdits
+}
 
 func (t *Tutorial) parts(slot int) uint8 { return t.Screen.Designer.Design.Slots[slot].Count }
 

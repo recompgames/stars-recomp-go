@@ -288,7 +288,7 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 		growthText  = 241
 		left, right = 86, 74 // room for the names and for the values
 		row, height = 60, 20
-		wide        = 3 * height
+		wide        = 44 // the original has 60, but this font is wider and the check box between them needs the room
 		firstRow    = 40
 		axes        = 3
 		fast        = 10
@@ -429,7 +429,7 @@ func (r *raceWizard) production(d *widget.Dialog) {
 		}
 		before, behindIt := r.a.Text(text), r.a.Text(text+1)
 		x := body.Min.X + left
-		numberEnd := x + bold.Width(before) + bold.Width("88"+unit)
+		toNumber := bold.Width(before) + bold.Width("88"+unit)
 		style := bold
 		if off {
 			style.Color = widget.Shadow
@@ -438,11 +438,12 @@ func (r *raceWizard) production(d *widget.Dialog) {
 			c.TextIn(box, before, style)
 			number := style
 			number.Align = 2
+			numberEnd := box.Min.X + toNumber // the page moves to the place of the one before
 			c.TextIn(image.Rect(box.Min.X, box.Min.Y, numberEnd, box.Max.Y), strconv.Itoa(r.Attribute(n))+unit, number)
 			c.TextIn(image.Rect(numberEnd+23, box.Min.Y, box.Max.X, box.Max.Y), behindIt, style)
 		}}
 		line.Rect = image.Rect(x, y, body.Max.X, y+widget.LineHeight+1)
-		arrows := upDown(image.Pt(numberEnd+4, y-3), func(by int) { r.Set(n, r.Attribute(n)+r.faster(by, fast)) })
+		arrows := upDown(image.Pt(x+toNumber+4, y-3), func(by int) { r.Set(n, r.Attribute(n)+r.faster(by, fast)) })
 		arrows[0].Disabled, arrows[1].Disabled = off || r.viewOnly, off || r.viewOnly
 		d.Add(line, arrows[0], arrows[1])
 		y += step

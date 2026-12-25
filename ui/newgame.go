@@ -77,8 +77,8 @@ func (a *App) newGameDialog() {
 	advanced := &widget.GroupBox{Text: a.Text(advancedTitle)}
 	explained := &widget.Label{Text: a.Text(advancedText), Style: bold}
 	words := &area{draw: func(c *widget.Canvas, r image.Rectangle) { c.TextBox(r, explained.Text, bold) }}
-	words.Rect = image.Rect(races.Rect.Min.X, race.Rect.Max.Y+3*widget.LineHeight/2, races.Rect.Max.X+6, 0)
-	words.Rect.Max.Y = words.Rect.Min.Y + len(bold.Wrap(explained.Text, words.Rect.Dx()))*bold.Line()
+	lines := len(bold.Wrap(explained.Text, races.Rect.Dx()+6))
+	words.Rect = image.Rectangle{Max: image.Pt(races.Rect.Dx()+6, lines*bold.Line())}.Add(image.Pt(races.Rect.Min.X, race.Rect.Max.Y+3*widget.LineHeight/2))
 	more := button(d, idAdvanced)
 	more.Hidden = false
 	more.Rect = more.Rect.Sub(more.Rect.Min).Add(image.Pt(races.Rect.Min.X, words.Rect.Max.Y+widget.LineHeight/2))

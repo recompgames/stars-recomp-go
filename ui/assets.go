@@ -1,11 +1,12 @@
-// Package ui is the interface of the game, drawn with Ebitengine.
 package ui
 
 import (
 	"fmt"
+	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/recompgames/stars-recomp-go/gamedata"
+	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
 // Assets is what the interface shows out of the player's copy of the program.
@@ -36,6 +37,10 @@ func NewAssets(exe []byte) (*Assets, error) {
 		case gamedata.TypeBitmap:
 			p, e := data.Image.Bitmap(r.ID)
 			if err = e; err == nil {
+				// the background of two sheets is the colour of the windows
+				if n := map[string]int{"437": 249, "178": 253}[r.ID]; n != 0 {
+					p.(*image.Paletted).Palette[n] = widget.Face
+				}
 				a.Bitmaps[r.ID] = ebiten.NewImageFromImage(p)
 			}
 		case gamedata.TypeGroupIcon:

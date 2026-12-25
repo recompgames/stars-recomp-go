@@ -66,6 +66,7 @@ type Event struct {
 	Key              Key         // KeyDown
 	Rune             rune        // Char, and KeyDown with KeyRune
 	Shift, Ctrl, Alt bool
+	Touch            bool // a finger, so there is no mouse pointer
 }
 
 // Shortcut writes a KeyDown as menus do: "Ctrl+N", "F4".

@@ -419,6 +419,44 @@ func TestOrderCargoCannotRob(t *testing.T) {
 	}
 }
 
+// What an honest client never writes and what would end the program of the host, or leave a game that no one can open.
+func TestOrdersThatWouldBreakTheGame(t *testing.T) {
+	lived := func(g *engine.Game) {
+		g.Players[0].Attrs[engine.RaceAttrPrimaryTrait] = engine.TraitAlternateReality
+		g.Planets[0].Flags |= engine.PlanetHasStarbase
+		g.Planets[0].StarbaseLow = g.Planets[0].StarbaseLow&^engine.StarbaseDesignMask | 1
+	}
+	nothing := func(*engine.Game) {}
+	at := func(x uint16) files.Command {
+		return files.WaypointOrder{Fleet: first, Waypoint: engine.Waypoint{X: x, Y: 1200, TargetID: 1, Flags: engine.WaypointPlanet}}
+	}
+	remove := func(slot uint8) files.Command {
+		return files.DesignOrder{Number: engine.StarbaseDesignBase + slot, Delete: true}
+	}
+	for n, c := range []struct {
+		prepare      func(*engine.Game)
+		order        files.Command
+		want, strict error
+	}{
+		{nothing, at(1200), nil, nil},
+		{nothing, at(1201), nil, errElsewhere},
+		{lived, remove(1), nil, errLivedIn},
+		{lived, remove(0), nil, nil},
+		{nothing, remove(1), nil, nil},
+		{nothing, files.ZipProductionOrder{Data: []byte{1, 12}}, nil, nil},
+		{nothing, files.ZipProductionOrder{Data: []byte{1, 13}}, errItem, errItem},
+	} {
+		for strict, want := range map[bool]error{false: c.want, true: c.strict} {
+			g, tables := orderGame()
+			c.prepare(g)
+			_, r := play(g, tables, strict, c.order)
+			if want == nil && len(r) != 0 || want != nil && (len(r) != 1 || !errors.Is(r[0], want)) {
+				t.Errorf("order %d, strict %v: %v, want %v", n, strict, r, want)
+			}
+		}
+	}
+}
+
 // Colonists for a planet of another player land when the turn is made; until then they can go back on board.
 func TestOrderLandings(t *testing.T) {
 	land := func(n int32) files.Command { return cargo(fleet, first, planet, 1, 0, 0, 0, n) }

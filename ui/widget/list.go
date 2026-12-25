@@ -144,8 +144,8 @@ func (b *ScrollBar) Draw(c *Canvas) {
 	first, last := piece(0, arrow), piece(length-arrow, length)
 	c.Raised(first)
 	c.Raised(last)
-	c.arrow(first, b.Horizontal, -1)
-	c.arrow(last, b.Horizontal, 1)
+	c.Arrow(first, b.Horizontal, -1)
+	c.Arrow(last, b.Horizontal, 1)
 	if b.Max > 0 {
 		c.Raised(piece(at, at+thumb))
 	}
@@ -154,8 +154,8 @@ func (b *ScrollBar) Draw(c *Canvas) {
 	}
 }
 
-// arrow draws a small triangle; direction 1 points down or right.
-func (c *Canvas) arrow(r image.Rectangle, horizontal bool, direction int) {
+// Arrow draws a small triangle; direction 1 points down or right.
+func (c *Canvas) Arrow(r image.Rectangle, horizontal bool, direction int) {
 	middle := r.Min.Add(r.Size().Div(2))
 	for n := range 4 {
 		across, along := n, -direction*(n-2)
@@ -431,7 +431,7 @@ func (d *DropDown) Draw(c *Canvas) {
 	r := d.Rect.Inset(1)
 	button := image.Rect(r.Max.X-BarSize, r.Min.Y, r.Max.X, r.Max.Y)
 	c.Raised(button)
-	c.arrow(button, false, 1)
+	c.Arrow(button, false, 1)
 	r.Max.X = button.Min.X
 	if d.focused {
 		c.Fill(r.Inset(1), Selection)

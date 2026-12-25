@@ -81,6 +81,8 @@ func (st Style) Wrap(s string, width int) []string {
 type Canvas struct {
 	Image *ebiten.Image
 	Scale float64 // pixels of the image per logical pixel
+	// OnText, when it is set, is told of each text, so that a test sees what is written.
+	OnText func(p image.Point, s string)
 }
 
 func (c *Canvas) device(r image.Rectangle) image.Rectangle {
@@ -90,7 +92,7 @@ func (c *Canvas) device(r image.Rectangle) image.Rectangle {
 
 // Clip returns a canvas that only draws inside r.
 func (c *Canvas) Clip(r image.Rectangle) *Canvas {
-	return &Canvas{Image: c.Image.SubImage(c.device(r)).(*ebiten.Image), Scale: c.Scale}
+	return &Canvas{Image: c.Image.SubImage(c.device(r)).(*ebiten.Image), Scale: c.Scale, OnText: c.OnText}
 }
 
 // ClipRect is the part that can be drawn on.
@@ -162,6 +164,9 @@ func (c *Canvas) Picture(img *ebiten.Image, r image.Rectangle) {
 func (c *Canvas) Text(p image.Point, s string, st Style) {
 	if s == "" {
 		return
+	}
+	if c.OnText != nil {
+		c.OnText(p, s)
 	}
 	var op text.DrawOptions
 	op.GeoM.Translate(math.Round(float64(p.X)*c.Scale), math.Round(float64(p.Y)*c.Scale))

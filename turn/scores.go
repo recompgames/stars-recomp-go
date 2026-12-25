@@ -77,9 +77,9 @@ func (y *year) playerScore(player uint16) engine.ScoreRecord {
 	return s
 }
 
-// conditionValue is the value of a condition of victory as the players see it. No more conditions are needed
+// ConditionValue is the value of a condition of victory as the players see it. No more conditions are needed
 // than are switched on; the technology level and its fields are one.
-func conditionValue(h *engine.GameHeader, condition int) int16 {
+func ConditionValue(h *engine.GameHeader, condition int) int16 {
 	steps := int16(h.VictoryConditions[condition] & engine.ConditionValueMask)
 	switch condition {
 	case engine.ConditionPlanets:
@@ -116,7 +116,7 @@ type standing struct {
 	leaders, out int
 }
 
-func (s *standing) value(condition int) int16 { return conditionValue(&s.Header, condition) }
+func (s *standing) value(condition int) int16 { return ConditionValue(&s.Header, condition) }
 
 func (s *standing) meets(player uint16, flag uint16, condition int) {
 	s.Scores[player].IDFlags |= flag

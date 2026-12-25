@@ -81,6 +81,7 @@ func (d *deviceInput) Events() []widget.Event {
 		// the command key of a Mac does what Ctrl does elsewhere
 		e.Ctrl = ebiten.IsKeyPressed(ebiten.KeyControl) || ebiten.IsKeyPressed(ebiten.KeyMeta)
 		e.Alt = ebiten.IsKeyPressed(ebiten.KeyAlt)
+		e.Touch = e.Touch || d.touching
 		out = append(out, e)
 	}
 	logical := func(x, y int) image.Point {
@@ -96,7 +97,7 @@ func (d *deviceInput) Events() []widget.Event {
 		}
 	} else if inpututil.IsTouchJustReleased(d.touch) {
 		d.touching = false
-		add(widget.Event{Kind: widget.PointerUp, Pos: d.pos})
+		add(widget.Event{Kind: widget.PointerUp, Pos: d.pos, Touch: true})
 	} else if p := logical(ebiten.TouchPosition(d.touch)); p != d.pos {
 		d.pos = p
 		add(widget.Event{Kind: widget.PointerMove, Pos: p})
@@ -116,6 +117,14 @@ func (d *deviceInput) Events() []widget.Event {
 		if inpututil.IsMouseButtonJustReleased(b) {
 			add(widget.Event{Kind: widget.PointerUp, Pos: d.pos, Right: right})
 		}
+	}
+	// the middle button measures, as the right one does with Shift
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonMiddle) {
+		add(d.down(d.pos, true))
+		out[len(out)-1].Shift = true
+	}
+	if inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonMiddle) {
+		add(widget.Event{Kind: widget.PointerUp, Pos: d.pos, Right: true})
 	}
 	// a touchpad gives parts of a notch
 	_, wheel := ebiten.Wheel()

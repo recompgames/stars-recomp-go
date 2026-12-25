@@ -52,7 +52,7 @@ func (y *year) findPrey(player uint16, f *engine.Fleet, from engine.Point) (prey
 		}
 		distance, isFree := engine.DistanceSquared(other.X, other.Y, from.X, from.Y), other.Flags&fleetIsChased == 0
 		if (free || !isFree) && best <= distance || free && !isFree ||
-			!y.FleetIsTarget(other, target, false) || !planAttacksPlayer(y.Game, f, other.Owner) {
+			!y.FleetIsTarget(other, target, true) || !planAttacksPlayer(y.Game, f, other.Owner) {
 			continue
 		}
 		prey, best, free = other, distance, free || isFree

@@ -20,6 +20,7 @@ type year struct {
 	battles      []files.Battle
 	scrap        []uint16 // resources from ships that were scrapped, by planet id
 	gameOver     bool
+	unrated      bool // a new game: the designs do not have their ratings yet
 }
 
 const planetWasOwned = 32 // of Planet.Flags: it had an owner when this pass over the orders began
@@ -32,6 +33,7 @@ type Result struct {
 	Rejected []Rejected // with Options.StrictOrders: the orders that were dropped
 	Host     []byte     // the new host file
 	Turns    [][]byte   // the new turn files by player
+	Universe []byte     // FirstFiles: the universe file
 }
 
 var errPlayers = errors.New("turn: more orders than players")

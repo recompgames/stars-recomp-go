@@ -254,3 +254,18 @@ func TestPearExchange(t *testing.T) {
 		c.Close()
 	}
 }
+
+// The game of TestNetGameEqualsFileGame between three devices of the public network.
+func TestNetGameOverPear(t *testing.T) {
+	dir := needNetwork(t)
+	r := newRealGame(t)
+	keys, err := DeriveKeys(NewCode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices := [3]*Pear{NewPear(dir), NewPear(dir), NewPear(dir)}
+	for _, d := range devices {
+		defer d.Close()
+	}
+	r.play(t, keys, devices[0], [2]Transport{devices[1], devices[2]}, 2)
+}

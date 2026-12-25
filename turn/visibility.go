@@ -21,7 +21,15 @@ type viewer struct {
 	bit    playerSet
 }
 
+// shipScanners gives what the scanners of a fleet can do.
+// QUIRK: without the ratings the original adds the powers to a word that still holds a selector, so in the first
+// year every fleet looks into the planet and the fleets at its place.
 func (y *year) shipScanners(f *engine.Fleet) engine.Scanners {
+	if y.unrated {
+		s := y.FleetScanners(f)
+		s.StealsFromPlanets, s.StealsFromFleets = true, true
+		return s
+	}
 	return f.FleetScannerRanges(func(slot int) engine.Scanners { return engine.UnpackScanners(y.ShipDesigns[f.Owner][slot].Rating) })
 }
 

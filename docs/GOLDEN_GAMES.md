@@ -94,16 +94,64 @@ Not reached by any game: stargates, detonated minefields, orders of a person, an
   `.HST` and `.M` files and the same state in the C (`--replay`).
 - **What was in the memory.** The original makes the waypoint of a new fleet without clearing it, so bits 14 and 15 of its flags and the words of the
   orders (which its task does not use) can hold anything. It happens in `ai_all` and `crowded`. `TestGoldenGames` leaves these and bit 13 out of the
-  comparison.
+  comparison: its column "matched" counts the years that are equal without them, "exact" those that are equal in everything.
 - The orders files of the computer players hold more such remains: the last words of waypoint orders whose task does not use them (so also the length of
   the order, because zeros at the end are cut off), and the high bits of the slot in a design order.
-- **The C of the computer players is not proven.** With `--decomp`, where the C also plays the computer players, every game with computer players has
-  other `.X` files than the original. In the ten `trait_` games and `ar` the generator takes the same course to the end. `ai_all` goes another way from
-  year 49 on (an order of player 5, counted from 0) and `crowded` from year 15 on (the notes in the history file and a production queue of player 4).
-  Whether that comes from remains on the stack or from a mistake in the C is not known. The turns themselves are proven by `--replay`.
+- The C of the computer players is right; where its orders differ from the original's, both read memory that was never set. See the last section.
 
 So compare year by year, each time starting from the saved files. For a turn: the files and state of year N, orders included, against the `.HST` and `.M`
 files of year N + 1. For the computer players: the `.HST` and `.M` files of year N, the `.H` files of year N - 1 (they write them) and the state
 before them, against the `.X` and `.H` files of year N.
 
 - The salts in the file headers come from the generator and the clock, and the cipher follows from them: compare decrypted records.
+
+## Computer players: where the C differs
+
+Checked for every year of `crowded` and `ai_all` (kinds 0 to 5), the ten `trait_` games (kind 0) and `ar` (kinds 0 and 1). Each year was played from its saved
+files, by the original and by the C. No mistake was found in the C. The files and the generator's state are enough to repeat a year: the original
+itself, started again for each year, makes the same `.X` and `.H` files (but for a few bits of the noise below). Kind 7 and people are in no game.
+
+Two variables are read before they are set. They change what a player does, so a port has to choose their value:
+
+1. **`ai5_order_fleet`, 20:0x2998 (kind 5): the strength of a fleet that is too weak.** `ai5_fleet_strong_enough` (20:0x2cbc) answers 0 without storing a
+   strength, and the caller goes on with what its local at bp - 10 held. This is the difference in `ai_all` from year 49 and in `crowded` from year 45.
+   What the original had there, in 89 cases of the two games: negative (-23392, a saved frame pointer) or large (75 and more). What is left there follows this rule:
+   - large, say 1000, at the start of `ai5_turn`: so a weak fleet counts as very strong;
+   - negative, say -1, after each call of `order_attack` (18:0x1434) in the last loop over the fleets (raiders): from then on a weak fleet is weak;
+   - large again after a fleet is scrapped in that loop (`retire_fleet` in the C).
+
+   With this rule the C makes the same orders as the original in every year of both games. A strength that was stored for an earlier fleet did not matter
+   in any of them.
+2. **`ai4_throw_packets`, 21:0x123e (kind 4): the planet to explore.** A planet with `MARK_AIMED` does not look for a planet but uses the local at
+   bp - 314. If an earlier planet looked for one in the same call, that is its result (also "none", 0xffff): keep the variable outside the loop. Else it is
+   what the stack held: 280 in 138 of 200 calls, 4 in the others. This is the difference in the notes (`.H5`, `.H11`), from year 2 of `crowded` on. The C held
+   0 there and so marked planet 0. Start the variable with 280 in every call. Then the C makes the same `.X` and `.H` files as the original, but for one mark
+   in `.H5` of `ai_all`, year 48, where the original had 4.
+   280 can be more than the number of planets: it is an offset into the table of 8192 bytes (marks at 2 + 2 * id, needs behind them), not an error. In
+   `crowded` it lands behind everything that is used, outside of what is saved; take the mark there as 0.
+
+With both variables pinned to the same value in the original and in the C, all orders and notes and the generator's state were the same in every year. Only this
+noise in the order records (types 4 and 5: a waypoint, flags in bytes 10 and 11; type 27: a design) was left. Leave it out of a comparison:
+
+- Bits 13 to 15 of the flags of a waypoint. With a fleet as the target bit 13 has a meaning (`WAYPOINT_KEEPS_PLACE`): `follow_nearest_fleet` (18:0x5e82) does not
+  clear it. The original had it set in two orders of `crowded` (`.X11`). Clear the bits in a port.
+- The words behind the flags when the task does not use them.
+- `ai5_turn`, mine layers sent to another planet: the words behind a lay-mines task are not set. The original always has 0, 0, 0, 0x10, 0x4dbe there (7 orders); the first
+  is the number of years, so it must be 0 and not the 5 of a fleet that lays mines where it is.
+- The high bits of the slot (second byte) in a design order, and the length in the first two bytes of the first record (type 9), which follows from the rest.
+
+## What the port reaches
+
+With `STARS_GOLDEN_GAMES=1`:
+
+- `TestGoldenGames` (package turn): every turn from the saved files and orders of its year. Every year of every game matches.
+- `TestGoldenOrders` (package ai): every turn of every computer player from the saved files of its year. Orders, notes and generator match for all years.
+- `TestGoldenGamesOwnOrders` (package turn): the whole games from the files of year 0 on, with the orders of package ai and each year made from the one
+  before. All host and turn files match to the last year.
+
+One place of the second kind above cannot follow from the files: the mark of `ai_all`, year 48, player 5, where the original's stack held 4 and not 280.
+It stays, because nobody counts down the mark of a planet that is not known, and changes a mineral packet in year 62. `TestGoldenOrders` leaves the mark out,
+and `TestGoldenGamesOwnOrders` goes on with the original's `.H5` of that year.
+
+A computer player also depends on the one before it in the same run of the program: the original reads the ship designs of each player into the same table and
+only marks the slots as free, and the kinds look at the age, hull and parts of free designs. `ai.Session` keeps that table and the limits for attacks.

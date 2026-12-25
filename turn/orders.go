@@ -36,6 +36,8 @@ var (
 	errPlan       = errors.New("not a battle plan that the player can have")
 	errResearch   = errors.New("no such division of research")
 	errRelations  = errors.New("too few relations")
+	errLivedIn    = errors.New("people live in starbases of this design")
+	errElsewhere  = errors.New("the waypoint is not where its planet is")
 	errNotThere   = errors.New("more than there is")
 	errItem       = errors.New("a production item that does not exist")
 )
@@ -175,6 +177,10 @@ func (o *orders) carryOut(order files.Order) error {
 			return nil
 		})
 	case files.ZipProductionOrder:
+		const mostItems = (len(p.ZipProduction) - 2) / 2
+		if len(c.Data) > 1 && int(c.Data[1]) > mostItems {
+			return errItem
+		}
 		if o.host {
 			copy(p.ZipProduction[:], c.Data)
 		}
@@ -209,6 +215,11 @@ func (o *orders) checkOwner(command files.Command) error {
 	case files.DeleteWaypointOrder:
 		return own(c.Fleet)
 	case files.WaypointOrder:
+		// A fleet that arrives beside its planet would leave a host file that nobody can read.
+		w := &c.Waypoint
+		if w.TargetKind() == engine.WaypointPlanet && int(w.TargetID) < len(o.Positions) && o.Positions[w.TargetID] != (engine.Point{X: w.X, Y: w.Y}) {
+			return errElsewhere
+		}
 		return own(c.Fleet)
 	case files.RepeatOrder:
 		return own(c.Fleet)
@@ -236,6 +247,14 @@ func (o *orders) checkOwner(command files.Command) error {
 			}
 		}
 		return own(c.From, c.To)
+	case files.DesignOrder:
+		// Where people live in starbases a colony that loses its own has room for nobody, and the original divides by that.
+		if slot := int(c.Number) - engine.StarbaseDesignBase; c.Delete && slot >= 0 && o.Players[o.player].LivesInStarbases() &&
+			slices.ContainsFunc(o.Planets, func(p engine.Planet) bool {
+				return p.Owner == o.player && p.HasStarbase() && int(p.StarbaseSlot()) == slot
+			}) {
+			return errLivedIn
+		}
 	case files.DetonateOrder:
 		if m := o.MapObjectByID(c.Object); m != nil && m.Owner() != o.player {
 			return errNotOwn

@@ -41,11 +41,16 @@ func (y *year) writeFiles(orders []*files.Orders) *Result {
 		y.markWhatPlayerSees(host) // so the ships of the others are counted in the next files
 		y.trace("write_game_file")
 	}
-	y.markWhatPlayerSees(host)
-	r.Host = files.WriteHost(y.Game, &files.FileExtras{Header: y.fileHeader(files.KindHost, files.Nobody), Password: y.opt.HostPassword}, y.tables)
+	r.Host = y.hostFile()
 	y.trace("write_game_file")
-	y.markWhatPlayerSees(host)
 	return r
+}
+
+func (y *year) hostFile() []byte {
+	y.markWhatPlayerSees(host)
+	file := files.WriteHost(y.Game, &files.FileExtras{Header: y.fileHeader(files.KindHost, files.Nobody), Password: y.opt.HostPassword}, y.tables)
+	y.markWhatPlayerSees(host)
+	return file
 }
 
 // addYear puts a year behind those that are in a turn file already.

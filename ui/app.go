@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -32,8 +33,20 @@ type App struct {
 	// ImportProgram. Nil where the player types or drops the file.
 	PickProgram func()
 
+	// Game is the open turn, or nil. ShowGame changes it.
+	Game     *client.Client
+	GameName string // of its file, for the title
+
+	commands                 map[Command]handler
+	commandPane, messagePane pane
+	// explain shows the pop-up about something, at a point; reportCommands sets it
+	explain func(s subject, at image.Point)
+	// order lists the ids of the player's planets or fleets as n and p go through them
+	order func(kind uint16) []uint16
+
 	screen screen
-	device float64 // pixels per device-independent pixel
+	mouse  widget.Event // the last one of the mouse
+	device float64      // pixels per device-independent pixel
 	quit   bool
 
 	mu   sync.Mutex
@@ -114,7 +127,10 @@ func (a *App) show(s screen) {
 
 func (a *App) start(assets *Assets) {
 	a.Assets = assets
-	a.show(newMainScreen(a))
+	a.commandPane, a.messagePane = newEmptyPane(), newEmptyPane()
+	a.explain, a.order = func(subject, image.Point) {}, a.byNumber
+	a.registerCommands()
+	a.ShowGame(nil, "")
 }
 
 // scale is the number of screen pixels per logical pixel.
@@ -151,6 +167,9 @@ func (a *App) Update() error {
 		}
 	}
 	for _, e := range a.Input.Events() {
+		if e.Kind <= widget.PointerUp {
+			a.mouse = e
+		}
 		a.Stack.Dispatch(e)
 	}
 	a.Stack.Tick()
@@ -161,7 +180,20 @@ func (a *App) Update() error {
 }
 
 func (a *App) Draw(img *ebiten.Image) {
-	a.Stack.Draw(&widget.Canvas{Image: img, Scale: a.scale()})
+	c := &widget.Canvas{Image: img, Scale: a.scale()}
+	a.Stack.Draw(c)
+	mode := ebiten.CursorModeVisible
+	if m, ok := a.screen.(*mainScreen); ok && a.Stack.Top() == widget.Widget(m) {
+		m.toolbar.drawTip(c)
+		if pointer, ok := a.Assets.Cursors[m.cursor(a.mouse.Pos)]; ok && !a.mouse.Touch {
+			mode = ebiten.CursorModeHidden
+			at := a.mouse.Pos.Sub(image.Pt(pointer.X, pointer.Y))
+			c.Picture(pointer.Image, pointer.Image.Bounds().Add(at))
+		}
+	}
+	if ebiten.CursorMode() != mode {
+		ebiten.SetCursorMode(mode)
+	}
 }
 
 // dropped imports a file that was dropped onto the window.
@@ -178,26 +210,4 @@ func (s *importScreen) dropped(files fs.FS) error {
 	}
 	s.importFile(files, entries[0].Name())
 	return nil
-}
-
-// mainScreen is the main window, still empty.
-type mainScreen struct {
-	widget.Panel
-	menu *widget.MenuBar
-}
-
-const menuHeight = 20
-
-func newMainScreen(a *App) *mainScreen {
-	m := &mainScreen{menu: &widget.MenuBar{Menus: func() []widget.MenuItem {
-		return []widget.MenuItem{{Text: "&File", Items: []widget.MenuItem{{Text: "E&xit", Action: a.Quit}}}}
-	}}}
-	m.Color = widget.Shadow
-	m.Add(m.menu)
-	return m
-}
-
-func (m *mainScreen) resize(size image.Point) {
-	m.Rect = image.Rectangle{Max: size}
-	m.menu.Rect = image.Rect(0, 0, size.X, menuHeight)
 }

@@ -36,6 +36,7 @@ Node.js is only needed to change the network program, and the Android tools only
 ```sh
 go build -o dist/stars ./cmd/stars            # on Windows: -o dist/stars.exe
 go build -o dist/starshost ./cmd/starshost    # the host on the command line
+go build -o dist/starsmcp ./cmd/starsmcp      # lets an AI agent play, see AGENTS_MCP.md
 go run ./tools/fetch_bare.go                  # once: internet play, into dist/bare
 ```
 
@@ -82,7 +83,7 @@ They go to `dist/`. A target stops when its folder is there already: delete that
 | `make desktop-macos` | a Mac | `Stars.app` for Apple and for Intel processors |
 | `make desktop-windows` | any system | the game for Windows, amd64 |
 | `make desktop-linux` | Linux | the game for the processor of that computer |
-| `make host-all` | any system | `starshost` for Windows, Linux and macOS, amd64 and arm64 |
+| `make host-all` | any system | `starshost` and `starsmcp` for Windows, Linux and macOS, amd64 and arm64 |
 | `make android-apk` | any system with the tools below | three debug APKs, one for each kind of processor, all for phone and TV |
 
 `Stars.app` is not signed by Apple. If macOS refuses to open it, allow it once under System Settings, Privacy & Security.

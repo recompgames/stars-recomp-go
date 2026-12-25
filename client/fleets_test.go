@@ -437,3 +437,38 @@ func TestGravityText(t *testing.T) {
 	same(t, "temperature", EnvironmentText(1, 100), "200ºC")
 	same(t, "radiation", EnvironmentText(2, 77), "77mR")
 }
+
+// TestAddWaypointTo: near a planet it is empty space that the waypoint leads to, and at the planet a chosen fleet.
+func TestAddWaypointTo(t *testing.T) {
+	c := openGolden(t, "turn_1", 1)
+	c.Command(engine.ObjectFleet, colonyShip)
+	home := engine.Point{X: c.Fleet.X, Y: c.Fleet.Y}
+	near := engine.Point{X: home.X + 1, Y: home.Y}
+	if c.AddWaypointTo(home, Thing{0, None}) || !c.AddWaypointTo(near, Thing{0, None}) {
+		t.Fatal("the waypoints", c.Fleet.Waypoints)
+	}
+	if w := c.Fleet.Waypoints[1]; place(&w) != near || w.TargetKind() != engine.WaypointSpace || c.Waypoint != 1 {
+		t.Errorf("%+v", w)
+	}
+	other := c.MergeChoice()[0]
+	if other == c.Fleet.ID {
+		other = c.MergeChoice()[1]
+	}
+	if !c.AddWaypointTo(home, Thing{NearFleets, other}) {
+		t.Fatal("no way back")
+	}
+	if w := c.Fleet.Waypoints[2]; place(&w) != home || w.TargetKind() != engine.WaypointFleet || w.TargetID != other {
+		t.Errorf("%+v", w)
+	}
+}
+
+func TestSetDriverWarp(t *testing.T) {
+	c := openGolden(t, "turn_1", 1)
+	c.ShowHome()
+	target := (c.ID + 1) % c.Game.Header.PlanetCount
+	c.Aim(target, false)
+	c.SetDriverWarp(9)
+	if aim := replay(t, c).Game.PlanetByID(c.ID).DriverTarget; aim != engine.PackDriverTarget(target, 9) {
+		t.Errorf("%#x", aim)
+	}
+}

@@ -146,6 +146,9 @@ func (s *Stack) Layers() []Widget {
 	return out
 }
 
+// Held tells whether a widget has the pointer because a button or finger is down on it.
+func (s *Stack) Held() bool { return s.capture != nil }
+
 // Windows returns the layers and the windows that lie beside or above them.
 func (s *Stack) Windows() []Widget {
 	out := append(s.Layers(), s.Floats...)

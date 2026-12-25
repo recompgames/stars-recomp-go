@@ -32,7 +32,8 @@ type gameFiles struct {
 	folder string
 	base   string // the name of the files without extension
 	host   *host.Game
-	busy   bool // turns are being made
+	busy   bool         // turns are being made
+	opened client.Files // that the open turn was read from
 
 	net *netJoined // the open turn is that of a network game, see netplay_join.go
 	srv *netHosted // this program is the host of a network game, see netplay_host.go
@@ -193,6 +194,7 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 			next.host = nil
 		}
 		next.passwords, next.random = a.files.passwords, a.files.random
+		next.opened = f
 		a.files = next
 		a.ShowGame(c, name)
 		if a.files.net != nil {
@@ -367,7 +369,7 @@ func (f *gameFiles) leave() {
 	if f.net != nil {
 		go f.net.close() // it waits for its goroutine
 	}
-	f.net, f.host, f.folder, f.base = nil, nil, "", ""
+	f.net, f.host, f.folder, f.base, f.opened = nil, nil, "", "", client.Files{}
 }
 
 // createGame makes the files of a new game and opens it: the turn of the only person, or the host's window. The player

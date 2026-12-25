@@ -117,13 +117,11 @@ func (a *App) ShowGame(c *client.Client, name string) {
 	if a.browser != nil {
 		a.browser.follow(c)
 	}
-	title := "Stars!"
 	if c != nil {
-		title = fmt.Sprintf("Stars! -- %s -- %s -- %s", client.Text(c.Game.Header.GameName[:]), c.PlayerName(c.Player, client.NameForm{Plural: true}), captionName(name, c.Player))
 		c.Zoom = a.Settings.ScanZoom
 		c.Notify = func(text int, values ...int) { a.Say(text, values...) }
 	}
-	ebiten.SetWindowTitle(title)
+	a.showTitle()
 	m := newMainScreen(a)
 	a.show(m)
 	a.Stack.SetFocus(nil) // the keys are for the map
@@ -136,6 +134,20 @@ func (a *App) ShowGame(c *client.Client, name string) {
 	m.scanner.center(c.At)
 	a.Refresh()
 	a.loaded()
+}
+
+func (a *App) showTitle() { ebiten.SetWindowTitle(a.caption()) }
+
+// caption is the title of the window. It says so when AI agents can use the turn.
+func (a *App) caption() string {
+	title := "Stars!"
+	if c := a.Game; c != nil {
+		title = fmt.Sprintf("Stars! -- %s -- %s -- %s", client.Text(c.Game.Header.GameName[:]), c.PlayerName(c.Player, client.NameForm{Plural: true}), captionName(a.GameName, c.Player))
+	}
+	if a.agent.on() {
+		title += " -- AI agent on"
+	}
+	return title
 }
 
 // Refresh tells all panes that the game, the selection or a setting has

@@ -45,17 +45,19 @@ newgame/    universe creation and the definition file
 ai/         the computer players; they write orders as a person does
 host/       what a host does with a folder of game files: check orders, run computer players, make the turn
 client/     the player's side without a window: the view of a turn, the commands, the order log
+agent/      lets an AI agent play a player's turn: what client can do as tools of MCP, the Model Context Protocol
 netplay/    network play: game code, protocol, host and client in Go; transports for the local network and for Pear
 netplay/worklet/  the small JavaScript program that runs Hyperswarm on the Bare runtime and relays bytes
 ui/         Ebitengine: panes, dialogs, reports, input, the three layouts
 cmd/stars/      the game
 cmd/starshost/  turn generator on the command line, for play-by-file hosts
+cmd/starsmcp/   MCP server on standard input and output for the turn file of one player
 mobile/     the Android binding for ebitenmobile, plus the small Android host project
 ```
 
 Rules for the layout:
 
-- Only `ui` and `cmd/stars` import Ebitengine. Dependencies go one way: `gamedata` ← `engine` ← `files` ← `turn` ← `newgame` ← `ai` ← `host` ← `client`, `netplay` ← `ui`.
+- Only `ui` and `cmd/stars` import Ebitengine. Dependencies go one way: `gamedata` ← `engine` ← `files` ← `turn` ← `newgame` ← `ai` ← `host` ← `client`, `netplay` ← `ui`. `agent` stands on `client` and never imports `ui`; `ui` offers its tools in the running game, but not on Android.
 - One state value holds what the original keeps in globals, the random generator included. No package-level state.
 - The turn uses no clock, no files and no windows.
 - The interface changes the game only by writing orders, as the original's client does.

@@ -41,19 +41,38 @@ func (c *Client) writeFleet() { c.SetFleet(&c.Fleet) }
 // (add_waypoint_at). It answers false when the place is that of the waypoint before or behind it, or when the fleet
 // has as many waypoints as it can have.
 func (c *Client) AddWaypoint(at engine.Point) bool {
-	const nearPixels, forever = 20, 5
+	const nearPixels = 20
+	hit := c.Nearest(at, NearAll)
+	dx, dy := int16(at.X-hit.At.X), int16(at.Y-hit.At.Y)
+	reach := PixelsToMap(c.Zoom, nearPixels)
+	if int32(dx)*int32(dx)+int32(dy)*int32(dy) > int32(reach*reach) {
+		hit = Hit{At: at, First: NearWaypoints, Kinds: NearWaypoints, Planet: None, Fleet: None, Waypoint: c.Waypoint + 1, Object: hit.Object}
+	}
+	return c.addWaypoint(hit)
+}
+
+// AddWaypointTo is AddWaypoint without looking around: the waypoint leads to a thing of Targets for its place, or with
+// Kind 0 to the place alone.
+func (c *Client) AddWaypointTo(at engine.Point, t Thing) bool {
+	hit := c.Nearest(at, NearAll|NearExact)
+	if hit.First == 0 {
+		hit.At, hit.First, hit.Waypoint = at, NearWaypoints, c.Waypoint+1
+	}
+	if !c.addWaypoint(hit) {
+		return false
+	}
+	c.SetTarget(t)
+	return true
+}
+
+func (c *Client) addWaypoint(hit Hit) bool {
+	const forever = 5
 	f, selected := &c.Fleet, int(c.Waypoint)
 	if len(f.Waypoints) == MostWaypoints {
 		if c.Notify != nil {
 			c.Notify(TextTooManyWaypoints, MostWaypoints-1)
 		}
 		return false
-	}
-	hit := c.Nearest(at, NearAll)
-	dx, dy := int16(at.X-hit.At.X), int16(at.Y-hit.At.Y)
-	reach := PixelsToMap(c.Zoom, nearPixels)
-	if int32(dx)*int32(dx)+int32(dy)*int32(dy) > int32(reach*reach) {
-		hit = Hit{At: at, First: NearWaypoints, Kinds: NearWaypoints, Planet: None, Fleet: None, Waypoint: uint16(selected + 1), Object: hit.Object}
 	}
 	if c.waypointAt(selected) == hit.At || selected+1 < len(f.Waypoints) && c.waypointAt(selected+1) == hit.At {
 		return false
@@ -183,6 +202,12 @@ func (c *Client) Aim(planet uint16, route bool) {
 	if planet != c.Planet.ID {
 		*aim |= (planet + 1) & engine.TargetPlanetMask
 	}
+	c.SetPlanet(&c.Planet)
+}
+
+// SetDriverWarp sets how fast the mass driver of the commanded planet throws packets.
+func (c *Client) SetDriverWarp(warp uint16) {
+	c.Planet.DriverTarget = c.Planet.DriverTarget&^engine.TargetWarpMask | (warp-engine.TargetWarpBase)<<engine.TargetWarpShift&engine.TargetWarpMask
 	c.SetPlanet(&c.Planet)
 }
 

@@ -54,6 +54,7 @@ needed once. The command line tool reads the file each time, from `-exe <file>` 
 | Files | The original's universe, host, turn, orders, history and race files |
 | Computer players | All kinds of the original, by the same rules; two kinds sometimes choose differently ([why](docs/RELEASE_NOTES.md#differs-from-the-original)) |
 | `starshost` | A command-line turn generator for play-by-email hosts |
+| `starsmcp` | New: lets an AI agent play the turn of one player over MCP, the Model Context Protocol. Comes after the first release ([guide](docs/AGENTS_MCP.md)) |
 | The game | Desktop, phone and TV interface |
 | Network play | New: one player hosts and the others join with a game code, peer to peer through the [Pear](https://pears.com/) stack. It moves the same files, so the rules are untouched |
 
@@ -88,6 +89,11 @@ starshost status <game folder>    # who has turned in
 starshost turn <game folder>      # the next year, when all orders are there; -force: in any case
 starshost verify <game folder>    # reads every file of the game
 ```
+
+## Playing with an AI agent
+
+`starsmcp` offers the turn of one player as tools to an AI agent, from the files of a game, and the game on the desktop can let an agent use the open turn. What the agent reads goes to the provider of the AI model.
+[docs/AGENTS_MCP.md](docs/AGENTS_MCP.md) tells how to connect it, and what it can and cannot do. Nobody has tried it with a language model yet.
 
 ## Building
 

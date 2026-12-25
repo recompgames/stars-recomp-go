@@ -46,7 +46,8 @@ type App struct {
 	line    commandLine // what it asks for
 	leaving bool        // the program ends when the last dialog is closed
 
-	files gameFiles // where the open game is, see opengame.go
+	files gameFiles   // where the open game is, see opengame.go
+	agent agentSwitch // for AI agents, see agent.go
 
 	commands                 map[Command]handler
 	commandPane, messagePane pane
@@ -221,6 +222,7 @@ func (a *App) Update() error {
 		a.leaveProgram()
 	}
 	if a.quit {
+		a.agent.stop()
 		return ebiten.Termination
 	}
 	return nil

@@ -60,8 +60,9 @@ const (
 	CmdOpenRecent    Command = 60020 // eight more follow: Settings.RecentFiles
 	CmdNetHost       Command = 60030 // the two at the end of the file menu are new
 	CmdNetJoin       Command = 60031
-	networkPlace             = 6 // in the file menu, before the first line
-	recentFilesPlace         = 9 // of the first one in the file menu
+	CmdAgent         Command = 60032 // below them, but not on Android
+	networkPlace             = 6     // in the file menu, before the first line
+	recentFilesPlace         = 9     // of the first one in the file menu
 )
 
 // handler carries a command out. Without enabled it can always be used.
@@ -100,6 +101,7 @@ func (a *App) registerCommands() {
 	designCommands(a)
 	gameCommands(a)
 	reportCommands(a)
+	agentCommands(a)
 }
 
 // menus makes the menu of the original with the present state of the commands.
@@ -123,7 +125,13 @@ func (a *App) menus() []widget.MenuItem {
 	*files = append(append((*files)[:recentFilesPlace:recentFilesPlace], recent...), rest...)
 	hostGame, joinGame := a.menuItem(CmdNetHost), a.menuItem(CmdNetJoin)
 	hostGame.Text, joinGame.Text = "&Host Network Game...", "&Join Network Game..."
-	*files = slices.Insert(*files, networkPlace, hostGame, joinGame)
+	added := []widget.MenuItem{hostGame, joinGame}
+	if _, ok := a.commands[CmdAgent]; ok {
+		item := a.menuItem(CmdAgent)
+		item.Text = "A&I Agent..."
+		added = append(added, item)
+	}
+	*files = slices.Insert(*files, networkPlace, added...)
 	return menus
 }
 

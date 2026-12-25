@@ -3,6 +3,13 @@
 Version 0.1.0, the first release of a new implementation of Stars! 2.6i for macOS, Android phones and Android TV. Windows and Linux
 follow later: the program is written for them too, but no packages were built and nothing was tried there.
 
+## Next version, after 0.1.0
+
+- New: an AI agent can play the turn of one player over MCP, the Model Context Protocol: with `starsmcp` from the files of a game, or on the desktop
+  in the running game (File, AI Agent...), where it is off at first. It sees and does only what the player could. The guide is [AGENTS_MCP.md](AGENTS_MCP.md). Tested with programs that act as a client; nobody has tried it with a language model yet.
+
+What follows is about 0.1.0.
+
 ## What you need
 
 Your own `stars26i.exe` (SHA-256 `5770dade2db0e11918631d5c128c0bf7ab48e371f7b2267a4ff02531bb8e198e`). The app asks for it at the first start
@@ -73,7 +80,7 @@ A player who hosts a network game must keep the app open: Android stops the netw
 - **Windows and Linux.** There are no packages for them yet, and the program has never been started there.
 - **Macs with an Intel processor.** Their packages were built, but not started.
 - **Real Android devices.** Only the `arm64-v8a` package was started, on emulators: a phone with Android 15 and a television with Android 16, each with
-  the import, a new game and three years. The packages `armeabi-v7a` and `x86_64` were only built, and Android 10 to 14 were not tried. Other remote
+  the import and a new game: two years on the phone and one on the television with the final package, and more than three on both with earlier builds. The packages `armeabi-v7a` and `x86_64` were only built, and Android 10 to 14 were not tried. Other remote
   controls than the emulator's may send other keys.
 - **Network play between two computers**, through two different internet connections, or over mobile data.
 - **The original program with files of this one** beyond the turns that the tests let it read: a long game shared by both has not been played.
@@ -81,6 +88,11 @@ A player who hosts a network game must keep the app open: Android stops the netw
 - Order files of real people; files made by versions of Stars! before 2.80.
 - Situations in which the original itself stops or overwrites its own memory. There is nothing to compare with.
 - A game folder on a network drive, loss of power while a turn is written, screen readers, real touch screens.
+
+## Known faults
+
+- **macOS, started from the command line:** the packaged app does not find a file that is given by a relative name. Give the full path of the file. Starting
+  the app from the Finder is not touched.
 
 ## Left out
 

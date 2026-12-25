@@ -45,6 +45,8 @@ How the parts fit together, for who adds a pane or a dialog:
     each as a page. A painted widget says with Clickable whether a click on it does something, with Shape which
     part of its Rect it uses, and gets a page of controls from its children. Only the main window has a shape of its
     own there (layout_phone.go, layout_tv.go).
+  - AI agents (agent.go). While the player has it switched on, the tools of package agent work on App.Game. They wait for
+    App.Do and are refused while a dialog is open, so a dialog need not expect that something changes below it.
   - a.order(kind) lists the player's things for the keys n and p; the reports set it.
 */
 package ui

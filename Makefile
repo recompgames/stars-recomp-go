@@ -7,7 +7,7 @@
 # make desktop-windows     on any system
 # make desktop-macos       on a Mac, for both processors
 # make desktop-linux       on Linux, for its own processor
-# make host-all            starshost for all desktop systems, on any system
+# make host-all            starshost and starsmcp for all desktop systems, on any system
 # make android-apk         see below
 
 VERSION := $(shell cat VERSION)
@@ -15,6 +15,7 @@ NUMBER := $(firstword $(subst -, ,$(VERSION)))
 GOBUILD = go build -trimpath -ldflags "-s -w $(1)"
 FRESH = @test ! -e $(DIR) || { echo "$(DIR) is there already: delete it to build again"; exit 2; }
 PAPERS = LICENSE docs/RELEASE_NOTES.md
+HOSTPROGRAMS = ./cmd/starshost ./cmd/starsmcp
 HOSTS = windows-amd64 windows-arm64 linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 
 .PHONY: test cover check-clean icons desktop-windows desktop-linux desktop-macos macos-arm64 macos-amd64 host-all $(HOSTS:%=host-%)
@@ -94,9 +95,9 @@ $(HOSTS:%=host-%): TARGET = GOOS=$(word 2,$(subst -, ,$@)) GOARCH=$(word 3,$(sub
 $(HOSTS:%=host-%):
 	$(FRESH)
 	mkdir -p $(DIR)
-	$(TARGET) $(call GOBUILD) -o $(DIR)/ ./cmd/starshost
-	$(TARGET) sh tools/notices.sh ./cmd/starshost > $(DIR)/THIRD_PARTY_LICENSES
-	cp $(PAPERS) $(DIR)
+	$(TARGET) $(call GOBUILD) -o $(DIR)/ $(HOSTPROGRAMS)
+	$(TARGET) sh tools/notices.sh $(HOSTPROGRAMS) > $(DIR)/THIRD_PARTY_LICENSES
+	cp $(PAPERS) docs/AGENTS_MCP.md $(DIR)
 	cd dist && zip -qr $(notdir $(DIR)).zip $(notdir $(DIR))
 
 # Builds of the Android app.
@@ -117,6 +118,11 @@ android-aar:
 	mkdir -p $(ANDROID)/app/libs
 	$(EBITENMOBILE) bind -target android/arm64,android/arm,android/amd64 -androidapi 29 \
 		-ldflags "-s -w" -trimpath -javapkg tech.recompgames.starsrecomp -o $(ANDROID)/app/libs/stars.aar ./mobile
+# Go keeps the folder of this repository in the build information, also with -trimpath: put a name of the same length in its place.
+	rm -rf $(ANDROID)/app/build/aar && mkdir -p $(ANDROID)/app/build/aar
+	cd $(ANDROID)/app/build/aar && unzip -q ../../libs/stars.aar 'jni/*' && \
+		find jni -name '*.so' -exec env LC_ALL=C DIR="$(CURDIR)" perl -0777 -pi -e 's/\Q$$ENV{DIR}\E/"." . "_" x (length($$ENV{DIR}) - 1)/ge' {} + && \
+		! grep -rqF "$(CURDIR)" jni && zip -qr ../../libs/stars.aar jni
 
 # A debug APK for each processor.
 android-apk: APK = dist/stars-$(VERSION)-android

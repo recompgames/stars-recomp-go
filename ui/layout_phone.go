@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"strings"
 
@@ -42,6 +43,9 @@ func newCompactMain(a *App) *compactMain {
 func (m *compactMain) refresh() {
 	for _, b := range m.bar[1:] {
 		b.Disabled = m.app.Game == nil
+	}
+	if c := m.app.Game; c != nil { // nothing else tells the year on the map
+		m.bar[len(m.bar)-1].Text = fmt.Sprintf("%d +1", client.FirstYear+int(c.Game.Header.Turn))
 	}
 }
 
@@ -217,7 +221,7 @@ func (s *scanner) Pan(by image.Point) bool {
 	// what is less than a step of four units stays for the next move
 	s.panned = s.panned.Sub(by)
 	move := func(bar *widget.ScrollBar, rest *int) {
-		units := s.units(*rest) &^ 3
+		units := s.units(*rest) / 4 * 4
 		if units == 0 {
 			return
 		}
@@ -245,6 +249,9 @@ func (s *scanner) pinch(by int) {
 func (a *App) backInMain() bool {
 	if len(a.Stack.Layers()) != 1 || a.busyFloat() {
 		return false
+	}
+	if a.Stack.BackToFloat() {
+		return true
 	}
 	widget.Message(a.Stack, "Stars!", "Do you want to leave the game?", []string{"Yes", "No"}, func(n int) {
 		if n != 0 {

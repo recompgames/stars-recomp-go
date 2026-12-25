@@ -300,15 +300,13 @@ func (f *fight) bestOfThree(ratings [3]int32) int16 {
 		}
 	}
 	skip := f.g.Random.Below(equals)
-	for n, rating := range ratings {
-		if rating == best {
-			if skip == 0 {
-				return int16(n) - 1
-			}
+	n := 0
+	for ; ratings[n] != best || skip != 0; n++ {
+		if ratings[n] == best {
 			skip--
 		}
 	}
-	return 2
+	return int16(n) - 1
 }
 
 // stepTowards is the first step to a square that is more than one step away.

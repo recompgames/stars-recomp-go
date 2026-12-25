@@ -65,7 +65,7 @@ var reportKeys = [...]string{client.ReportPlanets: "planets", client.ReportFleet
 // exportExt is the extension of a text file: that of the file with more columns has the number of the player.
 func (a *App) exportExt(short, detailed string) string {
 	if a.Settings.NewReports {
-		return numbered(detailed, int(a.Game.Player)+1)
+		return numbered(detailed, int(a.Game.Player))
 	}
 	return short
 }
@@ -81,7 +81,11 @@ func (a *App) export(ext string, written int, write func(out *bytes.Buffer) erro
 	if err != nil {
 		written++
 	}
-	widget.Message(a.Stack, "Stars!", a.Text(written, filepath.Base(path)), []string{"OK"}, nil)
+	name := filepath.Base(path)
+	if ext == "map" { // its texts have the ending
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+	}
+	widget.Message(a.Stack, "Stars!", a.Text(written, name), []string{"OK"}, nil)
 }
 
 // setExtra keeps a setting that has no field of its own.
@@ -394,7 +398,7 @@ func (w *reportWindow) drawCell(c *widget.Canvas, r image.Rectangle, row, column
 	c = c.Clip(r)
 	digit := bold.Width("8")
 	for _, t := range w.Cell(row, column) {
-		style := widget.Style{Bold: true}
+		style := widget.Style{Bold: true, Italic: t.Italic}
 		switch t.Ink {
 		case client.InkBlack:
 		case client.InkRed:

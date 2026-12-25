@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
 	"github.com/recompgames/stars-recomp-go/host"
@@ -497,4 +498,33 @@ func withoutHistory(t *testing.T, folder string, player int) string {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+// TestFolderThatCannotBeOpened: the definition can be read, but the folder of the new game cannot be listed.
+func TestFolderThatCannotBeOpened(t *testing.T) {
+	need(t)
+	folder := t.TempDir()
+	file := filepath.Join(folder, "game.def")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(folder, 0o100); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(folder, 0o700) })
+	if f, err := os.Open(folder); err == nil {
+		f.Close()
+		t.Skip("this system or user opens every folder")
+	}
+	if status, out := run(t, nil, "new", file); status != badFile || !strings.Contains(out, "error:") {
+		t.Errorf("status %d, %s", status, out)
+	}
+}
+
+func TestVersion(t *testing.T) {
+	var b bytes.Buffer
+	p := program{out: &b}
+	if status := p.run([]string{"-version"}); status != done || b.String() != "starshost "+stars.Version()+"\n" {
+		t.Errorf("exit status %d, %q", status, b.String())
+	}
 }

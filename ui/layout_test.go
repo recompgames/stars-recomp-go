@@ -12,6 +12,7 @@ import (
 
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
+	"github.com/recompgames/stars-recomp-go/netplay"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -336,6 +337,10 @@ func TestPhoneByTouch(t *testing.T) {
 	if s.across.Value <= x || s.down.Value <= y {
 		t.Errorf("the map went from %d,%d to %d,%d", x, y, s.across.Value, s.down.Value)
 	}
+	if x := s.across.Value; !s.Pan(image.Point{}) || s.across.Value != x {
+		t.Error("the map moves without a finger")
+	}
+	compact(t, a, layoutPhone) // the same once more
 	*in = events{{Kind: widget.Pinch, Pos: mid, Notches: 1, Touch: true}}
 	update(t, a)
 	if a.Settings.ScanZoom != client.Zoom200+1 {
@@ -471,16 +476,14 @@ func TestShellFiles(t *testing.T) {
 		t.Errorf("a file from elsewhere is shared: %q", shared)
 	}
 
-	// a folder that cannot be written
+	// a file that cannot be written
 	atMain(a)
-	file := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
+	if err := os.Mkdir(filepath.Join(a.folder(), "c.x1"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	a.Settings.Extra[folderSetting] = filepath.Join(file, "below")
-	a.storeGameFile("a.x1", nil)
+	a.storeGameFile("c.x1", nil)
 	if len(a.Stack.Layers()) != 2 {
-		t.Error("no message about the folder")
+		t.Error("no message about the file")
 	}
 
 	// the keyboard comes for a field and goes with enter
@@ -515,6 +518,7 @@ func TestTVEveryWidgetFocusable(t *testing.T) {
 			return
 		}
 		seen++
+		t.Log(name)
 		// what can be used with a mouse
 		var want []widget.Widget
 		for _, x := range targets(a) {
@@ -531,15 +535,15 @@ func TestTVEveryWidgetFocusable(t *testing.T) {
 		// from the first one, all directions
 		a.Stack.Aim(want[0])
 		reached := map[widget.Widget]bool{want[0]: true}
-		for queue := want[:1:1]; len(queue) > 0; queue = queue[1:] {
+		for queue := want[:1:1]; len(queue) > 0 && len(reached) < len(want); queue = queue[1:] {
 			for _, k := range dirs {
 				a.Stack.Aim(queue[0])
 				w := queue[0]
-				for n := 0; n < 300 && w == queue[0]; n++ { // a list goes through its rows first
+				for n := 0; n < 100 && w == queue[0]; n++ { // a list goes through its rows first
 					a.Stack.Dispatch(widget.Event{Kind: widget.KeyDown, Key: k})
 					w = a.Stack.Aimed()
 				}
-				if w != nil && !reached[w] {
+				if slices.Contains(want, w) && !reached[w] {
 					reached[w] = true
 					queue = append(queue, w)
 				}
@@ -586,7 +590,7 @@ func TestTVBackClosesTop(t *testing.T) {
 	onlyWindow(t, a)
 	remote(t, a, in, false, widget.KeyEscape)
 	expect(t, a, "Do you want to leave the game?")
-	press(t, a, "No")
+	remote(t, a, in, false, widget.KeyRight, widget.KeyEnter) // from Yes to No
 	onlyWindow(t, a)
 	if quit {
 		t.Error("left with a no")
@@ -596,6 +600,21 @@ func TestTVBackClosesTop(t *testing.T) {
 	if !quit {
 		t.Error("not left")
 	}
+
+	// the window of the tutorial, which stays above the map, gets the arrows with back and is closed with another one
+	d := widget.NewDialog("Step", image.Pt(200, 60))
+	d.Cancel = widget.NewButton(image.Rect(10, 30, 80, 50), "Hide", func() { d.Hidden = true })
+	d.Add(d.Cancel)
+	a.Stack.Floats = []widget.Widget{d}
+	remote(t, a, in, false, widget.KeyEscape)
+	if d.Hidden || a.Stack.Aimed() != widget.Widget(d.Cancel) {
+		t.Error("back does not lead to the window above the map")
+	}
+	remote(t, a, in, false, widget.KeyEscape)
+	if !d.Hidden {
+		t.Error("back does not close the window above the map")
+	}
+	onlyWindow(t, a)
 
 	// without the program there is only the first screen
 	b, _ := newTestApp(t)
@@ -726,5 +745,129 @@ func TestTVScannerSnap(t *testing.T) {
 		if !entry.done() {
 			t.Error(entry.text, "does nothing")
 		}
+	}
+}
+
+func TestCompactWithoutGame(t *testing.T) {
+	a, in := newProgram(t)
+	compact(t, a, layoutTV)
+	s := a.main().scanner
+	v := s.view()
+	if mid := v.Min.Add(v.Max).Div(2); s.Start() != mid || s.Snap(mid, image.Pt(1, 0), false) != mid {
+		t.Error("the cross moves without a map")
+	}
+	if s.Pan(image.Pt(50, 50)) {
+		t.Error("an empty map moves")
+	}
+	s.context(s.Start())
+	if m, ok := a.Stack.Top().(*widget.Menu); !ok || len(m.Items) != len(a.compactMenu()) {
+		t.Errorf("no menu but %T", a.Stack.Top())
+	}
+	remote(t, a, in, false, widget.KeyDownArrow, widget.KeyDownArrow, widget.KeyRight)
+	if n := len(a.Stack.Layers()); n != 3 {
+		t.Error("the arrows open no menu:", n, "windows")
+	}
+	remote(t, a, in, false, widget.KeyEscape, widget.KeyEscape)
+	onlyWindow(t, a)
+	c := &commandPane{app: a}
+	if c.Shape().Empty() {
+		t.Error("a pane without tiles has no room")
+	}
+	written(a) // with the margin of a television
+	if m := a.margin(image.Pt(1000, 500)); m != image.Pt(50, 25) {
+		t.Error("margin", m)
+	}
+	compact(t, a, layoutPhone)
+	if m := a.margin(image.Pt(1000, 500)); m != (image.Point{}) {
+		t.Error("margin on a phone", m)
+	}
+	// back to the windows of the original
+	a.SetDevice(false, true)
+	update(t, a)
+	a.arrange(1000, 720)
+	if a.Stack.Compact != nil || a.main().Whole() {
+		t.Error("still a phone")
+	}
+}
+
+func TestShellOnFirstScreen(t *testing.T) {
+	a, in := newTestApp(t)
+	old := a.screen
+	picked := false
+	a.SetShell(Shell{PickProgram: func() { picked = true }})
+	a.SetDevice(true, false)
+	update(t, a)
+	a.arrange(360, 800)
+	if a.screen == old {
+		t.Fatal("the first screen has no button")
+	}
+	in.touch(t, a, "the picker", called("Choose the file…"))
+	if !picked {
+		t.Error("no picker")
+	}
+	pear := netplay.NewPear("")
+	a.NewPear = func() *netplay.Pear { return pear }
+	if a.newPear() != pear {
+		t.Error("another transport")
+	}
+	a.keyboard(true) // without one nothing happens
+}
+
+func TestMoreOfTheMenus(t *testing.T) {
+	a, _ := compactApp(t, "turn_1", layoutTV)
+	c := a.Game
+	home := c.Me().HomePlanetID
+	entry := func(menu []widget.MenuItem, text string) widget.MenuItem {
+		t.Helper()
+		for _, item := range menu {
+			if item.Text == text {
+				return item
+			}
+		}
+		t.Fatal("no entry", text)
+		return widget.MenuItem{}
+	}
+	c.Show(engine.ObjectFleet, a.order(engine.ObjectFleet)[0])
+	from := c.At
+	s := a.main().scanner
+	to := engine.Point{X: c.At.X + 100, Y: c.At.Y}
+	s.center(from)
+	s.context(s.toWindow(to))
+	choose(t, a, "Add a Waypoint Here")
+	if n := len(c.Fleet.Waypoints); n != 2 {
+		t.Fatal(n, "waypoints")
+	}
+	more := func(text string) {
+		t.Helper()
+		entry(entry(a.compactMenu(), "More").Items, text).Action()
+	}
+	more("Delete Waypoint")
+	if n := len(c.Fleet.Waypoints); n != 1 {
+		t.Error(n, "waypoints are left")
+	}
+	fleet := c.ID
+	more("Next Planet or Fleet")
+	next := c.ID
+	more("Previous Planet or Fleet")
+	if next == fleet || c.ID != fleet {
+		t.Error("from fleet", fleet, "to", next, "and", c.ID)
+	}
+	years := 0
+	a.handle(CmdGenerate, handler{run: func() { years++ }})
+	s.context(s.toWindow(from))
+	choose(t, a, "Generate the Next Year")
+	if years != 1 {
+		t.Error("no new year")
+	}
+	s.context(s.toWindow(s.app.Game.Game.Positions[home]))
+	things := entry(a.Stack.Top().(*widget.Menu).Items, "Things Here").Items
+	a.Stack.ClosePopups()
+	if len(things) == 0 {
+		t.Fatal("nothing at home")
+	}
+	selectNothing(c)
+	things[0].Action()
+	if c.Kind == 0 && c.Place.Planet != home {
+		t.Error("the entry does not choose", things[0].Text)
 	}
 }

@@ -119,12 +119,8 @@ func (h *Game) SetPassword(text string) error {
 	if err != nil {
 		return err
 	}
-	g, x, err := files.ReadHost(y.file, y.universe, h.tables)
-	if err != nil {
-		return &Error{files.MsgDamaged, h.name(extHost), err}
-	}
-	x.Password = engine.PasswordHash([]byte(text))
-	return h.store.Write(h.name(extHost), files.WriteHost(g, x, h.tables))
+	y.extras.Password = engine.PasswordHash([]byte(text))
+	return h.store.Write(h.name(extHost), files.WriteHost(y.Game, y.extras, h.tables))
 }
 
 // Name is the title of the game, Base the name of its files without extension.

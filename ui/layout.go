@@ -121,7 +121,7 @@ func (a *App) storeGameFile(name string, data []byte) {
 			return
 		}
 		ext := strings.ToLower(filepath.Ext(name))
-		if a.Assets != nil && !strings.HasPrefix(ext, ".x") && !strings.HasPrefix(ext, ".h") || ext == ".hst" {
+		if a.Assets != nil && (strings.HasPrefix(ext, ".m") || strings.HasPrefix(ext, "."+raceFilter) || ext == ".hst") {
 			a.openPath(path)
 			return
 		}

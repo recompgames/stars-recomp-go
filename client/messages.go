@@ -145,7 +145,7 @@ func (c *Client) queueRunsEmpty(p *engine.Planet) bool {
 		if years > 1 {
 			return false
 		}
-		empty = empty || years == 1 && !automatic(e)
+		empty = empty || years == 1 && !Automatic(e)
 	}
 	return empty
 }

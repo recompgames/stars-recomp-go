@@ -27,7 +27,8 @@ type Production struct {
 	offered []engine.ProdItem
 }
 
-func automatic(e engine.ProdItem) bool {
+// Automatic tells whether an entry is one of the automatic items.
+func Automatic(e engine.ProdItem) bool {
 	return e.Class() == engine.ProdClassPlanet && e.Item() < automaticItems
 }
 func autoAlchemy(e engine.ProdItem) bool {
@@ -52,7 +53,7 @@ func (c *Client) EditProduction(planet uint16) *Production {
 	p.offer()
 	p.takeQueue()
 	for n, e := range p.Planet.Queue {
-		if !automatic(e) {
+		if !Automatic(e) {
 			p.Line = n + 1
 		}
 	}
@@ -242,7 +243,7 @@ const (
 // QUIRK: the other entries stay but can be added once more, because all of the queue was given back.
 func (p *Production) Load(kind uint8, items []uint16) {
 	p.giveBack()
-	p.Planet.Queue = slices.DeleteFunc(p.Planet.Queue, automatic)
+	p.Planet.Queue = slices.DeleteFunc(p.Planet.Queue, Automatic)
 	for _, v := range items {
 		if item := v & templateItem; !p.c.useless(item) {
 			p.Planet.Queue = append(p.Planet.Queue, engine.PackProdItem(item, v>>templateShift, engine.ProdClassPlanet))
@@ -254,7 +255,7 @@ func (p *Production) Load(kind uint8, items []uint16) {
 // Template is the kind and the items of a template made of the automatic entries of the queue.
 func (p *Production) Template() (kind uint8, items []uint16) {
 	for _, e := range p.Planet.Queue {
-		if automatic(e) && len(items) < MostTemplate {
+		if Automatic(e) && len(items) < MostTemplate {
 			items = append(items, e.Quantity()<<templateShift|e.Item())
 		}
 	}
@@ -322,7 +323,7 @@ func (c *Client) ItemName(planet *engine.Planet, e engine.ProdItem) string {
 
 // OfferedName is the name in the list of what can be added.
 func (c *Client) OfferedName(planet *engine.Planet, e engine.ProdItem) string {
-	if automatic(e) {
+	if Automatic(e) {
 		return c.ItemName(planet, e) + " (Auto Build)"
 	}
 	return c.ItemName(planet, e)
@@ -350,7 +351,7 @@ type QueueLine struct {
 func (c *Client) QueueLine(planet *engine.Planet, n int) QueueLine {
 	const asNeeded, upTo = 803, 1289
 	e := planet.Queue[n]
-	line := QueueLine{Name: c.ItemName(planet, e), Number: fmt.Sprint(e.Quantity()), Automatic: automatic(e)}
+	line := QueueLine{Name: c.ItemName(planet, e), Number: fmt.Sprint(e.Quantity()), Automatic: Automatic(e)}
 	first, last := turn.Forecast(c.Game, planet, n)
 	switch {
 	case first == last && (first == 0 || first == -1):
@@ -381,7 +382,7 @@ func (c *Client) ReadyText(planet *engine.Planet, n int) string {
 	const unknown, from, between, years, never, skipped, asNeeded = 590, 798, 799, 800, 801, 802, 803
 	first, last := turn.Forecast(c.Game, planet, n)
 	switch {
-	case first == turn.ForecastNever && automatic(planet.Queue[n]):
+	case first == turn.ForecastNever && Automatic(planet.Queue[n]):
 		return c.text(unknown)
 	case first == turn.ForecastNever:
 		return c.text(never)

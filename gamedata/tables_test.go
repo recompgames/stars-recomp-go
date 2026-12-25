@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -198,5 +199,21 @@ func TestConstantBits(t *testing.T) {
 	}
 	if got := c["resources_tenth"].Bits; got != 0x3fb999999999999a {
 		t.Errorf("resources_tenth %x", got)
+	}
+}
+
+// Every slot of every hull has a picture that shows what it takes.
+func TestEmptySlotCategories(t *testing.T) {
+	d := load(t)
+	known := d.EmptySlotCategories()
+	for _, hull := range append(slices.Clone(d.Hulls.Ships), d.Hulls.Starbases...) {
+		for n, slot := range hull.Slots {
+			if slot.Categories != 0 && !slices.Contains(known, slot.Categories) {
+				t.Errorf("slot %d of %s takes %#x", n, hull.Name, slot.Categories)
+			}
+		}
+	}
+	if len(known) != 21 {
+		t.Error(len(known), "pictures")
 	}
 }

@@ -227,17 +227,17 @@ var queueColors = [...]color.RGBA{
 
 func (a *App) drawQueueLine(c *widget.Canvas, planet *engine.Planet, n int, r image.Rectangle, selected bool) {
 	q := a.Game.QueueLine(planet, n)
-	drawListLine(c, r, q.Name, q.Number, queueColors[q.When], selected)
+	drawListLine(c, r, q.Name, q.Number, queueColors[q.When], selected, q.Automatic)
 }
 
-// drawListLine draws a line of the lists of the pane: a selected one is white on its colour.
-func drawListLine(c *widget.Canvas, r image.Rectangle, name, number string, col color.RGBA, selected bool) {
+// drawListLine draws a line of the lists of the pane: a selected one is white on its colour, an automatic one has its name in italics.
+func drawListLine(c *widget.Canvas, r image.Rectangle, name, number string, col color.RGBA, selected, italic bool) {
 	if selected {
 		c.Fill(r, col)
 		col = widget.White
 	}
 	r = r.Inset(2)
-	c.Clip(r).Text(r.Min.Sub(image.Pt(0, 1)), name, widget.Style{Bold: true, Color: col})
+	c.Clip(r).Text(r.Min.Sub(image.Pt(0, 1)), name, widget.Style{Bold: true, Italic: italic, Color: col})
 	if number != "" {
 		textRight(c, r.Max.X, r.Min.Y-1, number, widget.Style{Bold: true, Color: col})
 	}

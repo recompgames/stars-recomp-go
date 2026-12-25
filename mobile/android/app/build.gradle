@@ -1,0 +1,77 @@
+import java.security.MessageDigest
+
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+}
+
+// Bare Kit (Apache-2.0) runs the network program of netplay/worklet. Upstream
+// publishes it only as a zip of all systems; it is downloaded once per version,
+// checked against the pin below at every build, and never committed. The way is
+// the one of flutter_pear (MIT). -PbareKitZip=<file> uses a copy that is there.
+def bareKitVersion = "2.5.5"
+def bareKitSha256 = "fc68740347c8532ba49d45bf61fae9ca1f1040dc7d6c99f2f92dc30c40e84e46"
+def abis = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+
+def bareKitDir = layout.buildDirectory.dir("bare-kit/${bareKitVersion}").get().asFile
+def bareKitJar = new File(bareKitDir, "android/bare-kit/classes.jar")
+def bareKitJni = new File(bareKitDir, "android/bare-kit/jni")
+
+def fetchBareKit = tasks.register("fetchBareKit") {
+    outputs.file(bareKitJar)
+    outputs.dir(bareKitJni)
+    outputs.upToDateWhen { false } // the checksum is tested every time
+    doLast {
+        bareKitDir.mkdirs()
+        def zip = project.hasProperty("bareKitZip") ? file(project.property("bareKitZip")) : new File(bareKitDir, "prebuilds.zip")
+        if (!zip.exists()) {
+            def url = "https://github.com/holepunchto/bare-kit/releases/download/v${bareKitVersion}/prebuilds.zip"
+            logger.lifecycle("Downloading Bare Kit ${bareKitVersion} (about 400 MB, once): ${url}")
+            def part = new File(bareKitDir, "prebuilds.zip.part")
+            new URL(url).withInputStream { input -> part.withOutputStream { it << input } }
+            if (!part.renameTo(zip)) throw new GradleException("cannot rename ${part}")
+        }
+        def digest = MessageDigest.getInstance("SHA-256")
+        zip.eachByte(1 << 16) { buffer, n -> digest.update(buffer, 0, n) }
+        def sum = digest.digest().encodeHex().toString()
+        if (sum != bareKitSha256) {
+            throw new GradleException("${zip}: the checksum is ${sum}, expected ${bareKitSha256}. Delete the file and build again.")
+        }
+        copy {
+            from(zipTree(zip)) {
+                include "android/bare-kit/classes.jar"
+                abis.each { include "android/bare-kit/jni/${it}/**" }
+            }
+            into bareKitDir
+        }
+    }
+}
+
+// Nothing else tells the merge tasks who makes the folder with the libraries.
+tasks.matching { it.name ==~ /merge.*JniLibFolders/ }.configureEach { dependsOn(fetchBareKit) }
+
+android {
+    namespace "tech.recompgames.starsrecomp"
+    compileSdk 36
+    defaultConfig {
+        applicationId "tech.recompgames.starsrecomp"
+        minSdk 29 // what libbare-kit.so is built against
+        targetSdk 36
+        versionCode 1
+        versionName "0.1.0"
+        ndk { abiFilters(*abis) }
+    }
+    sourceSets { main.jniLibs.srcDirs += bareKitJni }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+
+dependencies {
+    implementation files("libs/stars.aar") // made by "make android-aar"
+    implementation "androidx.core:core:1.16.0" // FileProvider, to share files
+    implementation files(bareKitJar).builtBy(fetchBareKit)
+}

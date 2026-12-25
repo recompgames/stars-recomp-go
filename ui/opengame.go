@@ -104,7 +104,10 @@ func (a *App) openCommand() {
 }
 
 // openPath opens a file by its extension.
-func (a *App) openPath(path string) {
+func (a *App) openPath(path string) { a.openFile(path, nil) }
+
+// openFile does so and calls opened when the turn of a player is there.
+func (a *App) openFile(path string, opened func()) {
 	name := filepath.Base(path)
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(name), "."))
 	base := strings.TrimSuffix(name, filepath.Ext(name))
@@ -132,7 +135,7 @@ func (a *App) openPath(path string) {
 	}
 	a.closeTurn(func() {
 		a.closeGame()
-		a.openTurn(filepath.Dir(path), base, player-1, nil)
+		a.openTurn(filepath.Dir(path), base, player-1, opened)
 	})
 }
 
@@ -456,7 +459,12 @@ func (a *App) makeTurns(h *host.Game, count int, done func(error)) {
 			}
 		}
 		return nil
-	}, done)
+	}, func(err error) {
+		if err == nil && a.line.generate {
+			a.ExitCode = 1
+		}
+		done(err)
+	})
 }
 
 // generate ends the turn. With one person the program is the host itself; else the player waits for the others.

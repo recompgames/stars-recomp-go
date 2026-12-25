@@ -162,7 +162,7 @@ func (x *productionDialog) drawAvailable(c *widget.Canvas, n int, r image.Rectan
 			col = darkBlue
 		}
 	}
-	drawListLine(c, r, x.app.Game.OfferedName(x.edit.Planet, e), "", col, selected)
+	drawListLine(c, r, x.app.Game.OfferedName(x.edit.Planet, e), "", col, selected, client.Automatic(e))
 }
 
 func (x *productionDialog) drawQueue(c *widget.Canvas, n int, r image.Rectangle, selected bool) {
@@ -171,9 +171,9 @@ func (x *productionDialog) drawQueue(c *widget.Canvas, n int, r image.Rectangle,
 	case n > 0:
 		x.app.drawQueueLine(c, x.edit.Planet, n-1, r, selected)
 	case len(x.edit.Planet.Queue) == 0:
-		drawListLine(c, r, x.app.Text(empty), "", widget.Black, selected)
+		drawListLine(c, r, x.app.Text(empty), "", widget.Black, selected, false)
 	default:
-		drawListLine(c, r, x.app.Text(topOfQueue), "", widget.Black, selected)
+		drawListLine(c, r, x.app.Text(topOfQueue), "", widget.Black, selected, false)
 	}
 }
 

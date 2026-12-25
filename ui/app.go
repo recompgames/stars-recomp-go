@@ -39,6 +39,13 @@ type App struct {
 	Game     *client.Client
 	GameName string // of its file, for the title
 
+	// ExitCode is what the program ends with: 1 when the command line had a turn made.
+	ExitCode int
+
+	args    []string    // the command line, until there is a program to follow it
+	line    commandLine // what it asks for
+	leaving bool        // the program ends when the last dialog is closed
+
 	files gameFiles // where the open game is, see opengame.go
 
 	commands                 map[Command]handler
@@ -153,6 +160,7 @@ func (a *App) start(assets *Assets) {
 	a.explain, a.order = func(subject, image.Point) {}, a.byNumber
 	a.registerCommands()
 	a.ShowGame(nil, "")
+	a.followLine()
 }
 
 // scale is the number of screen pixels per logical pixel.
@@ -201,6 +209,9 @@ func (a *App) Update() error {
 		a.dispatch(e)
 	}
 	a.Stack.Tick()
+	if a.leaving && a.Stack.Top() == widget.Widget(a.screen) {
+		a.leaveProgram()
+	}
 	if a.quit {
 		return ebiten.Termination
 	}

@@ -209,7 +209,7 @@ func (p *commandPane) Draw(c *widget.Canvas) {
 		if t.open {
 			direction = -1
 		}
-		c.Arrow(button, false, direction)
+		c.Arrow(button, false, direction, widget.Black)
 		if !t.open {
 			continue
 		}

@@ -20,6 +20,7 @@ type passwords struct {
 	hash  uint32 // of the last right one
 	text  string
 	wrong int
+	asks  bool // each time anew: a right one is not kept
 }
 
 // askPassword asks for the password with this hash (PASSWORDDLG). Without a password, or when known is set and it was
@@ -66,9 +67,12 @@ func (a *App) askPassword(hash uint32, known bool, right func(text string), canc
 			a.Say(incorrect)
 			return
 		}
-		p.hash, p.text = hash, text.Text()
+		given := text.Text()
+		if !p.asks {
+			p.hash, p.text = hash, given
+		}
 		end()
-		right(p.text)
+		right(given)
 	}
 	d.Add(wait)
 	d.Show(a.Stack)

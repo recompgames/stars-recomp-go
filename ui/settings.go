@@ -23,6 +23,7 @@ type Settings struct {
 	RecentFiles []string `json:"recent_files"` // up to 9, the last one first
 	Backups     int      `json:"backups"`      // 1 to 999
 	NewReports  bool     `json:"new_reports"`
+	NoHostNames bool     `json:"no_host_names"` // the host does not see the names of the races; only to be set in the file
 
 	// Main window
 	Layout       int       `json:"layout"` // 0 large, 1 medium, 2 small

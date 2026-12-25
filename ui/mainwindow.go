@@ -52,6 +52,7 @@ type mainScreen struct {
 	scanner *scanner
 	info    *infoPanel
 
+	title   *title
 	compact *compactMain // on a phone or a television, else not used
 
 	places places
@@ -63,7 +64,7 @@ type mainScreen struct {
 func newMainScreen(a *App) *mainScreen {
 	m := &mainScreen{app: a, menu: &widget.MenuBar{Menus: a.menus}}
 	m.toolbar, m.scanner, m.info = newToolbar(a), newScanner(a), newInfoPanel(a)
-	m.compact = newCompactMain(a)
+	m.title, m.compact = newTitle(a), newCompactMain(a)
 	return m
 }
 
@@ -78,6 +79,9 @@ func (m *mainScreen) Children() []widget.Widget {
 			out = append(out, b)
 		}
 		return out
+	}
+	if m.titled() {
+		return m.title.children()
 	}
 	out := []widget.Widget{m.menu}
 	for _, p := range m.panes() {
@@ -274,6 +278,7 @@ func (m *mainScreen) resize(size image.Point) {
 		m.scanner.layout(m.compact.layout(size))
 		return
 	}
+	m.title.layout(size)
 	m.menu.Rect = image.Rect(0, 0, size.X, menuHeight)
 	d := m.app.dividers()
 	p := arrange(size, m.large(), m.app.Settings.Toolbar, d)
@@ -285,6 +290,10 @@ func (m *mainScreen) resize(size image.Point) {
 }
 
 func (m *mainScreen) Draw(c *widget.Canvas) {
+	if m.titled() {
+		m.title.draw(c, m.Rect)
+		return
+	}
 	c.Fill(m.Rect, widget.Face)
 	if m.Whole() {
 		for _, w := range m.Children() {
@@ -332,7 +341,7 @@ func (m *mainScreen) Handle(s *widget.Stack, e widget.Event) bool {
 	case widget.Char:
 		return m.app.Game != nil && m.typed(e.Rune)
 	case widget.PointerDown:
-		if m.Whole() {
+		if m.Whole() || m.titled() {
 			return false
 		}
 		if e.Pos.Y < menuHeight {
@@ -357,6 +366,9 @@ func (m *mainScreen) Handle(s *widget.Stack, e widget.Event) bool {
 
 // cursor names the mouse pointer for a point; "" is the arrow.
 func (m *mainScreen) cursor(at image.Point) string {
+	if m.titled() {
+		return ""
+	}
 	x, upper, lower := m.drag.x, m.drag.upper, m.drag.lower
 	if m.overReport(at) && !x && !upper && !lower && m.scanner.drag == dragNothing {
 		return ""
@@ -386,7 +398,7 @@ func (m *mainScreen) Tick(s *widget.Stack) {
 		return
 	}
 	at := m.app.mouse
-	if s.Top() != widget.Widget(m) || at.Touch || m.overReport(at.Pos) {
+	if s.Top() != widget.Widget(m) || at.Touch || m.overReport(at.Pos) || m.titled() {
 		at.Pos = image.Pt(-1, -1)
 	}
 	m.scanner.mouse = at

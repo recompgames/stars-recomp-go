@@ -119,7 +119,8 @@ type Button struct {
 	Text    string
 	Image   *ebiten.Image // instead of the text
 	Repeat  bool
-	Down    bool // stays pressed, for toolbars
+	Down    bool  // stays pressed, for toolbars
+	Style   Style // of the text, which is always in the middle
 	OnClick func()
 	ticks   int
 }
@@ -187,7 +188,9 @@ func (b *Button) Draw(c *Canvas) {
 		p := Picture{Base{Rect: r}, b.Image}
 		p.Draw(c)
 	} else {
-		c.captionFor(&b.Base, r, b.Text, Style{Align: 1})
+		st := b.Style
+		st.Align = 1
+		c.captionFor(&b.Base, r, b.Text, st)
 	}
 	if b.focused {
 		c.focusFrame(b.Rect.Inset(3))

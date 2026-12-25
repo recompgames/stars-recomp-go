@@ -4,7 +4,6 @@ import (
 	"image"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/recompgames/stars-recomp-go/client"
@@ -16,6 +15,9 @@ import (
 func cellAt(t *testing.T, a *App, row, column int) image.Point {
 	t.Helper()
 	w, at := a.reports.open, image.Point{}
+	if row >= w.top+w.rows {
+		w.down.Set(row)
+	}
 	w.columns(func(c, x, width int) bool {
 		if c == column {
 			at = image.Pt(x+width/6, w.Body().Min.Y+reportHeading+(row-w.top)*reportRow+4)
@@ -55,14 +57,7 @@ func TestReportWindow(t *testing.T) {
 	}
 	a.Command(CmdPlanets)
 	w := a.reports.open
-	for _, b := range []struct {
-		row int
-		is  bool
-	}{{0, true}} {
-		if name := c.PlanetName(w.Planet(b.row).ID); slices.Contains(written(a), name) != b.is {
-			t.Errorf("%q is not written", name)
-		}
-	}
+	expect(t, a, c.PlanetName(w.Planet(0).ID))
 
 	// the corner makes the window as small as it gets: then it has both scroll bars
 	corner := w.Rect.Max.Sub(image.Pt(3, 3))
@@ -159,7 +154,7 @@ func TestReportScrolls(t *testing.T) {
 }
 
 func TestPlanetReportClicks(t *testing.T) {
-	a, in := openGame(t, richYear, 1)
+	a, _ := openGame(t, richYear, 1)
 	c, got := a.Game, asked(a)
 	a.Command(CmdPlanets)
 	w := a.reports.open
@@ -213,7 +208,6 @@ func TestPlanetReportClicks(t *testing.T) {
 	if len(*got) != 0 {
 		t.Error("the driver shows", *got)
 	}
-	p.Installations = p.Installations&^(uint32(0)) // the same planet without defences
 	bare := rowOf(t, w.Len(), func(n int) bool { return w.Planet(n).Defenses() == 0 && !w.Planet(n).HasStarbase() })
 	click(bare, client.PlanetColDefenses, image.Point{})
 	click(bare, client.PlanetColStarbase, image.Point{})
@@ -224,7 +218,6 @@ func TestPlanetReportClicks(t *testing.T) {
 	if !a.isOpen("93") {
 		t.Error("no production dialog")
 	}
-	_ = in
 }
 
 func TestFleetReportClicks(t *testing.T) {
@@ -329,14 +322,14 @@ func TestTextFiles(t *testing.T) {
 		if data, err := os.ReadFile(filepath.Join(folder, test.file)); err != nil || len(data) < 100 {
 			t.Error(test.file, len(data), err)
 		}
-		if !hasText(a, test.file) {
+		if !hasText(a, "'"+test.file+"'") {
 			t.Errorf("%s is not named in %q", test.file, written(a))
 		}
 		push(t, a, "OK")
 	}
-	a.files.folder = filepath.Join(folder, "none")
+	a.files.folder = filepath.Join(folder, "GOLD.map") // not a folder
 	a.Command(CmdDumpUniverse)
-	says(t, a, a.Text(1224, "GOLD.map"), "OK")
+	says(t, a, a.Text(1224, "GOLD"), "OK")
 }
 
 func TestPlaceOf(t *testing.T) {

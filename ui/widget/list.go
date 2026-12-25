@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image"
+	"image/color"
 	"strings"
 )
 
@@ -148,8 +149,8 @@ func (b *ScrollBar) Draw(c *Canvas) {
 	first, last := piece(0, arrow), piece(length-arrow, length)
 	c.Raised(first)
 	c.Raised(last)
-	c.Arrow(first, b.Horizontal, -1)
-	c.Arrow(last, b.Horizontal, 1)
+	c.Arrow(first, b.Horizontal, -1, Black)
+	c.Arrow(last, b.Horizontal, 1, Black)
 	if b.Max > 0 {
 		c.Raised(piece(at, at+thumb))
 	}
@@ -159,14 +160,14 @@ func (b *ScrollBar) Draw(c *Canvas) {
 }
 
 // Arrow draws a small triangle; direction 1 points down or right.
-func (c *Canvas) Arrow(r image.Rectangle, horizontal bool, direction int) {
+func (c *Canvas) Arrow(r image.Rectangle, horizontal bool, direction int, col color.Color) {
 	middle := r.Min.Add(r.Size().Div(2))
 	for n := range 4 {
 		across, along := n, -direction*(n-2)
 		if horizontal {
-			c.Fill(image.Rect(middle.X+along, middle.Y-across, middle.X+along+1, middle.Y+across+1), Black)
+			c.Fill(image.Rect(middle.X+along, middle.Y-across, middle.X+along+1, middle.Y+across+1), col)
 		} else {
-			c.Fill(image.Rect(middle.X-across, middle.Y+along, middle.X+across+1, middle.Y+along+1), Black)
+			c.Fill(image.Rect(middle.X-across, middle.Y+along, middle.X+across+1, middle.Y+along+1), col)
 		}
 	}
 }
@@ -451,7 +452,7 @@ func (d *DropDown) Draw(c *Canvas) {
 	r := d.Rect.Inset(1)
 	button := image.Rect(r.Max.X-BarSize, r.Min.Y, r.Max.X, r.Max.Y)
 	c.Raised(button)
-	c.Arrow(button, false, 1)
+	c.Arrow(button, false, 1, Black)
 	r.Max.X = button.Min.X
 	if d.focused {
 		c.Fill(r.Inset(1), Selection)

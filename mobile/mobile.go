@@ -42,9 +42,10 @@ func SetShell(s Shell) {
 	})
 }
 
-// SetDevice says how the player points at things. Without touch and mouse there
-// is the remote control of a television.
-func SetDevice(touch, mouse bool) { app.SetDevice(touch, mouse) }
+// SetDevice says whether the player has a finger. If not, there is the remote
+// control of a television. A mouse counts as a finger, because Ebitengine
+// reports it on Android as one.
+func SetDevice(touch bool) { app.SetDevice(touch, false) }
 
 // Start hands the game to the view. It may be called once in a process.
 func Start() { mobile.SetGame(app) }

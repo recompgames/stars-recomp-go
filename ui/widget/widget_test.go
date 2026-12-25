@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"github.com/recompgames/stars-recomp-go/gamedata"
 )
 
@@ -414,5 +416,54 @@ func TestAllTemplates(t *testing.T) {
 				t.Errorf("%s: control %d at %v is outside of %v", r.ID, w.Common().ID, w.Common().Rect, d.Rect)
 			}
 		}
+	}
+}
+
+// A list that a floating window opens lies above it and gets the clicks.
+func TestDropDownInFloat(t *testing.T) {
+	s := newStack()
+	box := NewDropDown(image.Rect(10, 10, 110, 30), "one", "two", "three")
+	window := NewDialog("Float", image.Pt(200, 200))
+	Move(window, window.Rect.Min.Mul(-1))
+	box.Rect = box.Rect.Add(window.Body().Min)
+	window.Add(box)
+	s.Floats = []Widget{window}
+	at := box.Rect.Min.Add(image.Pt(5, 5))
+	click := func(p image.Point) { send(s, down(p.X, p.Y), up(p.X, p.Y)) }
+	click(at)
+	if len(s.Layers()) != 2 {
+		t.Fatal("the list does not open")
+	}
+	var written []string
+	s.Draw(&Canvas{Image: ebiten.NewImage(640, 480), Scale: 1, OnText: func(_ image.Point, text string) { written = append(written, text) }})
+	if n := len(written); n < 4 || written[n-1] != "three" {
+		t.Errorf("the list is not drawn last: %q", written)
+	}
+	click(box.Rect.Min.Add(image.Pt(5, box.Rect.Dy()+LineHeight+LineHeight/2+2)))
+	if box.Index != 1 || len(s.Layers()) != 1 {
+		t.Errorf("line %d of %d layers", box.Index, len(s.Layers()))
+	}
+	click(at)
+	click(at) // closes it again
+	if len(s.Layers()) != 1 {
+		t.Error("the list stays open")
+	}
+	click(at)
+	click(window.Rect.Min.Add(image.Pt(150, 150)))
+	if len(s.Layers()) != 1 {
+		t.Error("a click beside the list does not close it")
+	}
+}
+
+func TestTextFieldCut(t *testing.T) {
+	f := &TextField{}
+	f.SetText("Wasps")
+	s := newStack(f)
+	s.SetFocus(f)
+	send(s, key(KeyEnd))
+	f.Cut(3)
+	typed(s, "p")
+	if f.Text() != "Wasp" {
+		t.Errorf("the text is %q", f.Text())
 	}
 }

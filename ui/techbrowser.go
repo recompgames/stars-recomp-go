@@ -53,12 +53,17 @@ func (a *App) openBrowser() {
 	d.Cancel.OnClick = b.close
 	middle := d.Rect.Add(a.Stack.Size.Sub(d.Rect.Size()).Div(2))
 	widget.Move(d, a.placeOf(browserPlace, middle).Min.Sub(d.Rect.Min))
-	a.Stack.Floats = append(a.Stack.Floats, d)
+	if a.layout == layoutDesktop {
+		a.Stack.Floats = append(a.Stack.Floats, d)
+	} else { // no room for anything beside it
+		a.Stack.Push(d)
+	}
 	a.tutorialStep()
 }
 
 func (b *techBrowser) close() {
 	a := b.app
+	a.Stack.Close(b.d)
 	a.Stack.Floats = slices.DeleteFunc(a.Stack.Floats, func(w widget.Widget) bool { return w == widget.Widget(b.d) })
 	a.browser = nil
 	a.keepPlace(browserPlace, b.d.Rect)

@@ -115,8 +115,11 @@ func newArrow(r image.Rectangle, horizontal bool, direction int, click func()) *
 func (b *arrowButton) Draw(c *widget.Canvas) {
 	b.Button.Draw(c)
 	if !b.Disabled {
-		c.Arrow(b.Rect, b.horizontal, b.direction)
+		c.Arrow(b.Rect, b.horizontal, b.direction, widget.Black)
+		return
 	}
+	c.Arrow(b.Rect, b.horizontal, b.direction, widget.Light)
+	c.Arrow(b.Rect.Sub(image.Pt(1, 1)), b.horizontal, b.direction, widget.Shadow)
 }
 
 // upDown are two arrow buttons, one above the other, that change a number.

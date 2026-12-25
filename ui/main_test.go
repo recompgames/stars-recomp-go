@@ -42,8 +42,9 @@ func openGame(t *testing.T, folder string, player int) (*App, *events) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Extras.Years = 1                            // without the note about the years
-	c.Game.Header.Flags80 &^= engine.GameTutorial // and without the tutorial, which some of the games are
+	c.Extras.Years = 1                                 // without the note about the years
+	c.Game.Header.Flags80 &^= engine.GameTutorial      // and without the tutorial, which some of the games are
+	a.files.folder, a.files.base = t.TempDir(), "GOLD" // for what the commands write
 	a.ShowGame(c, "GOLD.M1")
 	return a, in
 }

@@ -102,7 +102,7 @@ func (d *designerTest) slotIs(n int, want engine.DesignSlot) {
 }
 
 func TestDesignerViews(t *testing.T) {
-	a, _, d := designing(t)
+	a, in, d := designing(t)
 	expect(t, a, "Ship & Starbase Designer", "Smaugarian Peeping Tom", "Cost of one Smaugarian Peeping Tom", "0 of 1", "300mg", "20dp", "(none)", "Mass: 17kT", "1 / ¾")
 	built := func() {
 		t.Helper()
@@ -122,6 +122,11 @@ func TestDesignerViews(t *testing.T) {
 	if s := d.screen(); s.View != client.DesignerEnemy || len(d.lines().Rows) != 7 {
 		t.Errorf("%d designs of the others: %q", len(d.lines().Rows), d.lines().Rows)
 	}
+	enemies := a.Game.ForeignDesigns(false)
+	whole := slices.IndexFunc(enemies, func(p client.DesignPlace) bool { return a.Game.Design(p).Version == engine.InfoLevelEverything })
+	d.lines().Choose(whole)
+	expect(t, a, "Cost of one "+client.Text(a.Game.Design(enemies[whole]).Name[:]), a.Text(1181))
+	in.press(t, a, widget.Event{Pos: a.Stack.Top().(*widget.Dialog).Body().Min.Add(image.Pt(250, 320))}) // beside the slots
 	// a design of which only the hull was seen looks like the bare hull
 	enemy := a.Game.Design(a.Game.ForeignDesigns(false)[1])
 	enemy.Version = engine.InfoLevelEverything - 1
@@ -327,11 +332,14 @@ func TestResearchDialog(t *testing.T) {
 	c := a.Game
 	a.Command(CmdResearch)
 	expect(t, a, "Weapons, Tech Level 4", "280", "3 years   ", "125", "110", "15", "Beta Torpedo", "Phaser Bazooka")
-	for _, r := range inWindow[*widget.Radio](a) {
-		if r.Text == "Energy" {
-			in.press(t, a, widget.Event{Pos: middle(r.Rect)})
+	press := func(field string) {
+		for _, r := range inWindow[*widget.Radio](a) {
+			if r.Text == field {
+				in.press(t, a, widget.Event{Pos: middle(r.Rect)})
+			}
 		}
 	}
+	press("Energy")
 	expect(t, a, "Energy, Tech Level 4")
 	next := inWindow[*widget.DropDown](a)[0]
 	lowest := len(next.Rows) - 1
@@ -377,8 +385,11 @@ func TestResearchDialog(t *testing.T) {
 		}})
 		return at.Add(image.Pt(20, 5))
 	}
+	c.Me().TechLevels[1] = 4
+	press("Weapons")
+	in.hold(t, a, place("Beta Torpedo"), false, func() { expect(t, a, "Accuracy:  ") })
 	first := place(a.Text(306))
-	for _, p := range []image.Point{first, first.Add(image.Pt(0, line+5)), place("Beta Torpedo")} {
+	for _, p := range []image.Point{first, first.Add(image.Pt(0, line+5))} {
 		in.hold(t, a, p, false, func() {
 			if _, ok := a.Stack.Top().(*popup); !ok {
 				t.Error("nothing is explained at", p)
@@ -489,6 +500,10 @@ func TestTechBrowser(t *testing.T) {
 	a, in := openGame(t, "people/year_10", 1)
 	a.Command(CmdBrowser)
 	expect(t, a, "Technology Browser", "Tritanium", "Armor Strength:  ", "50", "--- None ---", "Available")
+	a.Command(CmdBrowser)
+	a.browse(engine.DesignSlot{Category: engine.PartsBombs, Item: 1, Count: 1}) // opens it
+	expect(t, a, "Black Cat Bomb")
+	a.browse(engine.DesignSlot{Category: engine.PartsArmor, Count: 1})
 	b := a.browser
 	find := func(text string) image.Point {
 		for _, k := range b.d.Kids {
@@ -570,5 +585,200 @@ func TestPartPicture(t *testing.T) {
 		if sheet, at := partPicture(n); sheet != want.sheet || at != image.Rect(want.x, want.y, want.x+64, want.y+64) {
 			t.Errorf("picture %d is at %v of %s", n, at, sheet)
 		}
+	}
+}
+
+// The tutorial and the client can refuse what the buttons of the designer do.
+func TestDesignerRefusals(t *testing.T) {
+	a, in, _ := newTutor(t)
+	a.Command(CmdShipDesign)
+	d := &designerTest{t: t, a: a, in: in}
+	c := a.Game
+	designs := len(c.OwnDesigns(false))
+	closeWarning := func() {
+		t.Helper()
+		if a.designing == nil {
+			t.Fatal("the designer is closed")
+		}
+		if dialog, ok := a.Stack.Top().(*widget.Dialog); !ok || dialog.Title == a.Text(724) || len(a.Stack.Layers()) < 3 {
+			t.Fatalf("no warning but %T", a.Stack.Top())
+		}
+		in.key(t, a, widget.Event{Key: widget.KeyEscape})
+	}
+	in.button(t, a, "Delete Selected Design")
+	closeWarning()
+	in.button(t, a, "Copy Selected Design")
+	closeWarning()
+	if d.screen().View != client.DesignerExisting || len(c.OwnDesigns(false)) != designs {
+		t.Error("the tutorial does not stop the player")
+	}
+	tutor := a.tutorial
+	a.tutorial = nil
+	in.button(t, a, "Copy Selected Design")
+	a.tutorial = tutor
+	for _, text := range []string{"OK", "Cancel"} {
+		in.button(t, a, text)
+		if len(a.Stack.Layers()) > 2 { // the tutorial does not repeat a warning at once
+			closeWarning()
+		}
+		if d.screen().View != client.DesignerEdits {
+			t.Error("the tutorial allows", text)
+		}
+	}
+}
+
+func TestDesignerErrors(t *testing.T) {
+	a, in, d := designing(t)
+	c := a.Game
+	for c.HasFreeDesign(false) {
+		if _, err := c.CopyHull(4); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in.button(t, a, "Copy Selected Design") // the button does not know that there is no room any more
+	if len(a.Stack.Layers()) != 3 || d.screen().View != client.DesignerExisting {
+		t.Error("a copy without room")
+	}
+	in.key(t, a, widget.Event{Key: widget.KeyEscape})
+	in.button(t, a, "Edit Selected Design")
+	c.Design(c.OwnDesigns(false)[0]).TotalRemaining = 1 // it got a ship in the meantime
+	in.button(t, a, "OK")
+	if len(a.Stack.Layers()) != 3 || d.screen().View != client.DesignerEdits {
+		t.Error("the design is stored over one with ships")
+	}
+}
+
+// explained opens the pop-up about a design and lists what it says.
+func explained(t *testing.T, a *App, s subject) []string {
+	t.Helper()
+	s.Kind = subjectDesign
+	a.explainDesign(s, image.Pt(500, 600))
+	if _, ok := a.Stack.Top().(*popup); !ok {
+		t.Fatal("no pop-up")
+	}
+	defer a.Stack.ClosePopups()
+	return written(a)
+}
+
+func hasTexts(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	for _, s := range want {
+		if !slices.Contains(got, s) {
+			t.Errorf("%q is not in %q", s, got)
+		}
+	}
+}
+
+func TestDesignPopup(t *testing.T) {
+	a, _ := openGame(t, "people/year_10", 1)
+	c := a.Game
+	for hull, want := range map[uint16][]string{32: {"up to 12"}, 33: {"200kT", "Space", "Dock"}, 34: {"Unlimited"}, 36: {"Unlimited"}} {
+		d := c.BareHull(hull)
+		hasTexts(t, explained(t, a, subject{Design: &d, Hull: true}), append(want, "Cost:")...)
+	}
+	base := *c.Design(c.OwnDesigns(true)[0])
+	c.Me().Attrs[engine.RaceAttrPrimaryTrait] = engine.TraitAlternateReality
+	hasTexts(t, explained(t, a, subject{Design: &base, Starbase: true, Damage: 50<<engine.FleetDamageShift | 100}), "10%",
+		client.Commas(int64(a.Assets.Data.Rules.ColonistsByStarbaseHull[base.Hull-engine.FirstStarbaseHull])*100))
+
+	scout := *c.Design(c.OwnDesigns(false)[0])
+	scout.TotalBuilt, scout.TotalRemaining = 1234567, 1234567
+	hasTexts(t, explained(t, a, subject{Design: &scout, Ships: 4, Damage: 100<<engine.FleetDamageShift | 50}), a.Text(1167, 2, 20), "1234567 of 1234567")
+	scout.TotalBuilt, scout.TotalRemaining = 1000, 100
+	hasTexts(t, explained(t, a, subject{Design: &scout}), "100 of 1000")
+	stack := subject{Design: &scout, Token: &tokenStrength{Mass: 99, Armor: 77, Shields: 55}}
+	if got := explained(t, a, stack); slices.Contains(got, "77dp") {
+		t.Error("a destroyed stack has armor")
+	}
+	stack.Ships = 1
+	hasTexts(t, explained(t, a, stack), "77dp", "55dp", a.Text(623, 99))
+	detector := scout
+	detector.Slots[1].Item = 1 // a scanner that sees more than the place where it is
+	detector.Slots[2] = tachyonDetector(t, c)
+	ranges := c.Game.DesignScannerRanges(&detector, c.Player)
+	hasTexts(t, explained(t, a, subject{Design: &detector}), a.Text(1185, ranges.Normal, ranges.Penetrating, ranges.CloakLeft))
+
+	a.Stack.Resize(image.Pt(800, 560)) // no room for the abilities
+	if got := explained(t, a, subject{Design: &scout}); slices.Contains(got, a.Text(1181)) {
+		t.Errorf("%q", got)
+	}
+
+	planet := &engine.Planet{}
+	if starbaseDamage(planet) != 0 {
+		t.Error("damage of a whole starbase")
+	}
+	planet.StarbaseLow = 50 << engine.StarbaseDamageShift
+	if got := starbaseDamage(planet); got>>engine.FleetDamageShift != 50 || got&engine.FleetDamagePercentMask != 100 {
+		t.Errorf("damage %b", got)
+	}
+}
+
+// tachyonDetector is the part that makes cloaks worse.
+func tachyonDetector(t *testing.T, c *client.Client) engine.DesignSlot {
+	t.Helper()
+	d := *c.Design(c.OwnDesigns(false)[0])
+	for n := 0; c.Game.Part(engine.PartsElectrical, uint8(n)) != nil; n++ {
+		d.Slots[2] = engine.DesignSlot{Category: engine.PartsElectrical, Item: uint8(n), Count: 1}
+		if c.Game.DesignScannerRanges(&d, c.Player).CloakLeft < 100 {
+			return d.Slots[2]
+		}
+	}
+	t.Fatal("no such part")
+	return engine.DesignSlot{}
+}
+
+func TestPartPopup(t *testing.T) {
+	a, _ := openGame(t, "turn_1", 2)
+	me := a.Game.Me()
+	show := func(category uint16, item uint8) []string {
+		a.explainPart(engine.DesignSlot{Category: category, Item: item, Count: 1}, image.Pt(500, 500))
+		defer a.Stack.ClosePopups()
+		return written(a)
+	}
+	// the engines tell who can use them
+	hasTexts(t, show(engine.PartsEngines, 0), a.Text(833))
+	for item, remark := range map[uint8]int{0: 41, 2: 43, 7: 45, 10: 42} {
+		got := show(engine.PartsEngines, item)
+		if first := (widget.Style{Size: 9.6}).Wrap(a.Text(remark), panelWidth-8)[0]; !slices.Contains(got, first) {
+			t.Errorf("engine %d lacks %q", item, first)
+		}
+	}
+	cost, _ := a.Game.CostToReach(a.Game.Record(engine.PartsArmor, 1).Tech)
+	hasTexts(t, show(engine.PartsArmor, 1), a.Text(832, cost))
+	last := uint8(len(a.Game.Game.Data.Parts[4]) - 1)
+	cost, _ = a.Game.CostToReach(a.Game.Record(engine.PartsBeams, last).Tech)
+	if cost < 100000 {
+		t.Fatal("too cheap for the test:", cost)
+	}
+	hasTexts(t, show(engine.PartsBeams, last), a.Text(831, (cost+500)/1000))
+	me.TraitBits |= 1 << engine.LesserBleedingEdge
+	me.TechLevels = a.Game.Record(engine.PartsArmor, 1).Tech
+	hasTexts(t, show(engine.PartsArmor, 1), "Bleeding Edge")
+}
+
+// A ship that is designed, saved and turned in is there in the next year.
+func TestDesignIsPlayed(t *testing.T) {
+	a, in := newProgram(t)
+	newTinyGame(t, a, t.TempDir())
+	a.Command(CmdShipDesign)
+	d := &designerTest{t: t, a: a, in: in}
+	d.view("Available Hull Types")
+	d.line("Scout")
+	in.button(t, a, "Copy Selected Design")
+	d.carry(d.part("Quick Jump 5"), d.slot(0), widget.Event{})
+	name := inWindow[*widget.TextField](a)[0]
+	name.SetText("")
+	a.Stack.SetFocus(name)
+	in.typed(t, a, "Runner")
+	in.button(t, a, "OK")
+	in.button(t, a, "Done")
+	a.Command(CmdGenerate)
+	until(t, a, "the turn", idle(a))
+	c := a.Game
+	if year(a) != 2401 || !slices.ContainsFunc(c.OwnDesigns(false), func(p client.DesignPlace) bool {
+		d := c.Design(p)
+		return client.Text(d.Name[:]) == "Runner" && d.Slots[0].Count == 1
+	}) {
+		t.Errorf("the design is lost in %d", year(a))
 	}
 }

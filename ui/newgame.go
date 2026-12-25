@@ -300,6 +300,9 @@ func (n *newGame) choiceText(c newgame.Choice) string {
 	case c.Plays == newgame.PlaysOwnRace:
 		own := &n.own[c.Number]
 		if own.file != "" {
+			if n.a.Settings.NoHostNames {
+				return " " + own.file
+			}
 			return n.a.Text(raceAndFile, client.RaceName(&own.race, client.NameForm{Plural: true}), own.file)
 		}
 		return n.a.Text(theRace, client.RaceName(&own.race, client.NameForm{Plural: true}))

@@ -40,6 +40,10 @@ func (a *App) hostFolder(folder, base string) {
 		m := &hostMode{a: a, game: h}
 		m.readOnly = h.MarkInUse(true) != nil
 		m.show()
+		if a.line.wait {
+			a.line.wait = false
+			m.autoGenerate()
+		}
 	})
 }
 
@@ -122,6 +126,7 @@ func (m *hostMode) show() {
 			}
 		}
 		a.files.random = m.game.Random
+		a.leaving = a.line.forHost
 	}
 	if err := m.look(); err != nil {
 		a.sayHost(err)
@@ -201,6 +206,9 @@ func (m *hostMode) stateText(n int) string {
 		playerIs = 748
 	)
 	p := &m.all[n]
+	if m.a.Settings.NoHostNames {
+		return " " + m.a.Text(states+int(p.State))
+	}
 	name := client.RaceName(&p.Race, client.NameForm{Start: true, Plural: true, Article: true})
 	if p.Race.Name[0] == 0 {
 		name = p.Name // with its number
@@ -260,8 +268,10 @@ func (m *hostMode) generateNow() {
 	m.make(1)
 }
 
-func (m *hostMode) missing() (count int) {
-	for _, p := range m.all {
+func (m *hostMode) missing() int { return missing(m.all) }
+
+func missing(all []host.PlayerStatus) (count int) {
+	for _, p := range all {
 		if p.Missing() {
 			count++
 		}
@@ -323,7 +333,16 @@ func (m *hostMode) autoGenerate() {
 		words.Text += a.Text(titleEnd)
 		if out == 0 {
 			a.Stack.Close(d)
-			m.turns(1, m.autoGenerate)
+			if !a.line.generate {
+				m.turns(1, m.autoGenerate)
+				return
+			}
+			m.turns(1, func() { // the command line has asked for no more than this
+				if err := m.game.MarkInUse(false); err != nil {
+					a.sayHost(err)
+				}
+				a.leaving = true
+			})
 		}
 	}})
 	d.Show(a.Stack)

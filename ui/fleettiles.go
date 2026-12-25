@@ -296,7 +296,7 @@ func (p *commandPane) compositionTile() *tile {
 	plans := &widget.DropDown{Index: -1}
 	plans.OnChange = func(n int) {
 		if n == 0 {
-			a.Command(CmdBattlePlans)
+			a.pickBattlePlan()
 		} else {
 			a.Game.SetBattlePlan(uint8(n - 1))
 		}
@@ -537,4 +537,22 @@ func (p *commandPane) transportMenu(at image.Point) {
 	}
 	add(a.Text(customizeText), a.customizeTransports)
 	widget.OpenMenu(a.Stack, at, items)
+}
+
+// pickBattlePlan opens the dialog of the battle plans; the fleet gets the plan that is shown when it closes
+// (pick_battle_plan in src/ui/fleet_pane.c).
+func (a *App) pickBattlePlan() {
+	const template, list = "2013", 1054
+	a.Command(CmdBattlePlans)
+	d, ok := a.Stack.Top().(*widget.Dialog)
+	if !ok || d.Template != template {
+		return
+	}
+	plans, end := widget.Find[*widget.DropDown](d, list), d.Default.OnClick
+	d.Default.OnClick = func() {
+		plan := plans.Index
+		end()
+		a.Game.SetBattlePlan(uint8(plan))
+		a.Refresh()
+	}
 }

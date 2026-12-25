@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"cmp"
 	"image"
 	"math"
 	"slices"
@@ -73,6 +74,7 @@ type page struct {
 	title string
 	head  image.Rectangle
 	back  func()
+	whole bool // it covers the screen
 	cells []*cell
 	size  image.Point // of the content
 	at    image.Point // how far it is scrolled
@@ -103,6 +105,7 @@ func (s *Stack) page(root Widget, float bool) *page {
 	p.cells, p.title, p.back, p.head = nil, "", nil, image.Rectangle{}
 	screen := image.Rectangle{Max: s.Size}
 	p.port = screen
+	p.whole = true
 	var content []Widget
 	if d := dialogOf(root); d != nil {
 		p.title = textOf(d.Title)
@@ -121,6 +124,7 @@ func (s *Stack) page(root Widget, float bool) *page {
 	p.arrange(c, content)
 	_, isDialog := root.(*Dialog)
 	if popup := s.isPopup(root); popup || float { // only as high as it needs
+		p.whole = false
 		most := s.Size.Y * 7 / 8
 		if float {
 			most = s.Size.Y / 2
@@ -190,25 +194,27 @@ type heading struct {
 	Label
 }
 
-// flatten lists what a page shows.
-func flatten(kids []Widget, out *[]Widget, made map[Widget]bool) {
+// flatten lists what a page shows, and where the groups are: the widgets in them need not be their children.
+func flatten(kids []Widget, out *[]Widget, groups *[]image.Rectangle) {
 	for _, w := range kids {
 		if w.Common().Hidden {
 			continue
 		}
 		switch g := w.(type) {
 		case *GroupBox:
+			*groups = append(*groups, g.Rect)
 			if g.Text != "" {
 				h := &heading{Label{Text: g.Text, Style: Style{Bold: true}}}
 				h.Rect = image.Rect(g.Rect.Min.X, g.Rect.Min.Y, g.Rect.Max.X, g.Rect.Min.Y+1)
-				made[h] = true
 				*out = append(*out, h)
 			}
-			flatten(g.Kids, out, made)
+			flatten(g.Kids, out, groups)
 		case *Panel:
-			flatten(g.Kids, out, made)
+			flatten(g.Kids, out, groups)
 		default:
-			*out = append(*out, w)
+			if !w.Common().Rect.Empty() { // a clock has no place
+				*out = append(*out, w)
+			}
 		}
 	}
 }
@@ -216,8 +222,8 @@ func flatten(kids []Widget, out *[]Widget, made map[Widget]bool) {
 // arrange makes the cells.
 func (p *page) arrange(c *Compact, content []Widget) {
 	var all []Widget
-	made := map[Widget]bool{}
-	flatten(content, &all, made)
+	var groups []image.Rectangle
+	flatten(content, &all, &groups)
 
 	width := p.port.Dx() - 2*pageGap
 	var cells []*cell
@@ -253,23 +259,46 @@ func (p *page) arrange(c *Compact, content []Widget) {
 		}
 	}
 
-	// Rows: what lay side by side stays so as long as there is room. A board and anything high has a row of its own.
 	origin := func(b *cell) image.Rectangle {
 		if b.zoom > 0 {
 			return b.from
 		}
 		return b.w.Common().Rect
 	}
-	slices.SortStableFunc(cells, func(a, b *cell) int { return origin(a).Min.Y - origin(b).Min.Y })
+	// block is the smallest group around a cell, or the cell itself
+	block := func(b *cell) image.Rectangle {
+		r, found := origin(b), false
+		center := r.Min.Add(r.Max).Div(2)
+		for _, g := range groups {
+			if center.In(g) && (!found || g.In(r)) {
+				r, found = g, true
+			}
+		}
+		return r
+	}
+	slices.SortStableFunc(cells, func(a, b *cell) int {
+		ra, rb := block(a), block(b)
+		if ra.Min != rb.Min {
+			return cmp.Or(ra.Min.Y-rb.Min.Y, ra.Min.X-rb.Min.X)
+		}
+		return origin(a).Min.Y - origin(b).Min.Y
+	})
+	// Rows: what lay side by side stays so as long as there is room. A board and anything high has a row of its own,
+	// and so has each group.
 	y := pageGap
 	for len(cells) > 0 {
 		first := origin(cells[0])
+		in := block(cells[0])
+		grouped := slices.Contains(groups, in)
 		row, rest := cells[:1:1], []*cell(nil)
 		alone := func(b *cell) bool { return b.zoom > 0 || tall(b.w) }
 		if !alone(cells[0]) {
 			for _, b := range cells[1:] {
-				r := origin(b)
-				if !alone(b) && r.Min.Y+r.Max.Y < 2*first.Max.Y && r.Min.Y < first.Max.Y {
+				r, same := origin(b), block(b) == in
+				if !grouped {
+					same = !slices.Contains(groups, block(b))
+				}
+				if same && !alone(b) && r.Min.Y+r.Max.Y < 2*first.Max.Y && r.Min.Y < first.Max.Y {
 					row = append(row, b)
 				} else {
 					rest = append(rest, b)
@@ -357,6 +386,7 @@ func (c *Compact) natural(w Widget, width, height int) image.Point {
 	case *heading:
 		return image.Pt(width, f.Style.Line()+pageGap)
 	case *Label:
+		width -= 4 // letters may be a bit wider when they are enlarged
 		one := words(f.Text, f.Style) + 1
 		if one <= width && len(f.Style.Wrap(textOf(f.Text), one)) == 1 {
 			if len(f.Style.Wrap(textOf(f.Text), max(1, old.X))) > 1 || f.Style.Align != 0 {
@@ -436,6 +466,9 @@ func (p *page) boardZoom(c *Compact, b *cell, width int) float64 {
 		return fit
 	}
 	zoom := max(1, fit)
+	if all := b.controls(); len(all) == 0 && !b.clickable() { // only to look at
+		return min(zoom, 1.4)
+	}
 	if c.Remote {
 		return zoom
 	}
@@ -494,9 +527,19 @@ func (p *page) toScreen(b *cell, r image.Rectangle) image.Rectangle {
 	return image.Rect(f(r.Min.X), f(r.Min.Y), f(r.Max.X), f(r.Max.Y)).Add(p.place(b).Min)
 }
 
-// inside runs f while a stretched widget has the place of its cell.
+// inside runs f while a stretched widget has the place of its cell, and lists have rows for a finger.
 func (p *page) inside(c *Compact, b *cell, f func()) {
 	if b.zoom > 0 {
+		if !c.Remote {
+			for _, w := range b.controls() {
+				if r, ok := w.(rowed); ok {
+					l := r.list()
+					height := l.RowHeight
+					l.RowHeight = max(l.rowHeight(), int(math.Ceil(float64(c.Target)/b.zoom)))
+					defer func() { l.RowHeight = height }()
+				}
+			}
+		}
 		f()
 		return
 	}
@@ -574,7 +617,9 @@ func (p *page) spots(c *Compact) []spot {
 // draw paints the page.
 func (p *page) draw(s *Stack, c *Canvas) {
 	k := s.Compact
-	c.Fill(p.port.Union(p.head), Face)
+	if c.Fill(p.port.Union(p.head), Face); p.whole {
+		c.Fill(image.Rectangle{Max: s.Size}, Face)
+	}
 	if !p.head.Empty() {
 		c.Fill(p.head, Selection)
 		st := Style{Bold: true, Color: White}
@@ -602,10 +647,12 @@ func (p *page) draw(s *Stack, c *Canvas) {
 		in.Scale = scale
 		f := func(v int) int { return int(math.Round(float64(v) * scale)) }
 		in.Offset = device.Sub(image.Pt(f(b.from.Min.X), f(b.from.Min.Y)))
-		drawWidget(in, b.w)
-		for _, w := range b.over {
-			drawWidget(in, w)
-		}
+		p.inside(k, b, func() {
+			drawWidget(in, b.w)
+			for _, w := range b.over {
+				drawWidget(in, w)
+			}
+		})
 	}
 	if most := p.size.Y - p.port.Dy(); most > 0 { // where the page is
 		high := max(LineHeight, p.port.Dy()*p.port.Dy()/p.size.Y)

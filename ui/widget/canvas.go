@@ -30,11 +30,12 @@ const (
 
 // Style says how to write a text. The zero value is black, normal and left.
 type Style struct {
-	Size  float64 // 0 = TextSize
-	Bold  bool
-	Color color.Color
-	Align int     // 0 left, 1 centre, 2 right
-	Turn  float64 // counterclockwise around the corner of Canvas.Text, in radians
+	Size   float64 // 0 = TextSize
+	Bold   bool
+	Italic bool
+	Color  color.Color
+	Align  int     // 0 left, 1 centre, 2 right
+	Turn   float64 // counterclockwise around the corner of Canvas.Text, in radians
 }
 
 func (st Style) size() float64 {
@@ -44,12 +45,19 @@ func (st Style) size() float64 {
 	return st.Size
 }
 
+func (st Style) source() *text.GoTextFaceSource {
+	if st.Italic {
+		return font.Italic()
+	}
+	return font.Source()
+}
+
 // Line is the height of a line.
 func (st Style) Line() int { return int(math.Round(st.size() * LineHeight / TextSize)) }
 
 // Width measures a text in logical pixels.
 func (st Style) Width(s string) int {
-	w := text.Advance(s, &text.GoTextFace{Source: font.Source(), Size: st.size()})
+	w := text.Advance(s, &text.GoTextFace{Source: st.source(), Size: st.size()})
 	if st.Bold {
 		w++
 	}
@@ -86,6 +94,10 @@ type Canvas struct {
 	Offset image.Point
 	// OnText, when it is set, is told of each text, so that a test sees what is written.
 	OnText func(p image.Point, s string)
+	// OnStyle and OnFill do the same for the look of a text and for the rectangles, because the pixels of an image cannot
+	// be read in a test.
+	OnStyle func(s string, st Style)
+	OnFill  func(r image.Rectangle, col color.Color)
 }
 
 func (c *Canvas) device(r image.Rectangle) image.Rectangle {
@@ -101,7 +113,9 @@ func (c *Canvas) point(p image.Point) (x, y float32) {
 
 // Clip returns a canvas that only draws inside r.
 func (c *Canvas) Clip(r image.Rectangle) *Canvas {
-	return &Canvas{Image: c.Image.SubImage(c.device(r)).(*ebiten.Image), Scale: c.Scale, Offset: c.Offset, OnText: c.OnText}
+	part := *c
+	part.Image = c.Image.SubImage(c.device(r)).(*ebiten.Image)
+	return &part
 }
 
 // ClipRect is the part that can be drawn on.
@@ -113,6 +127,9 @@ func (c *Canvas) ClipRect() image.Rectangle {
 
 // Fill paints a rectangle.
 func (c *Canvas) Fill(r image.Rectangle, col color.Color) {
+	if c.OnFill != nil {
+		c.OnFill(r, col)
+	}
 	d := c.device(r)
 	vector.FillRect(c.Image, float32(d.Min.X), float32(d.Min.Y), float32(d.Dx()), float32(d.Dy()), col, false)
 }
@@ -178,6 +195,9 @@ func (c *Canvas) Text(p image.Point, s string, st Style) {
 	if c.OnText != nil {
 		c.OnText(p, s)
 	}
+	if c.OnStyle != nil {
+		c.OnStyle(s, st)
+	}
 	var op text.DrawOptions
 	op.GeoM.Rotate(-st.Turn)
 	op.GeoM.Translate(math.Round(float64(p.X)*c.Scale)+float64(c.Offset.X), math.Round(float64(p.Y)*c.Scale)+float64(c.Offset.Y))
@@ -185,7 +205,7 @@ func (c *Canvas) Text(p image.Point, s string, st Style) {
 		st.Color = Black
 	}
 	op.ColorScale.ScaleWithColor(st.Color)
-	face := &text.GoTextFace{Source: font.Source(), Size: st.size() * c.Scale}
+	face := &text.GoTextFace{Source: st.source(), Size: st.size() * c.Scale}
 	text.Draw(c.Image, s, face, &op)
 	if st.Bold {
 		op.GeoM.Translate(math.Max(1, math.Round(0.5*c.Scale)), 0)

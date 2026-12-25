@@ -5,7 +5,8 @@ written in Go with [Ebitengine](https://ebitengine.org/). The goal is the same g
 on Windows, Linux, macOS, Android phones and Android TV, so that nobody needs an emulator to play or
 to host.
 
-**Status: planning.** There is no code yet. The plan is in [docs/PLAN.md](docs/PLAN.md).
+**Status: before the first release.** The game can be played on the desktop, in the network and by exchanging files. What was tested, what was
+not, and what is left out is in the [release notes](docs/RELEASE_NOTES.md); how it was built is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What "the same game" means
 
@@ -26,7 +27,13 @@ SHA-256  5770dade2db0e11918631d5c128c0bf7ab48e371f7b2267a4ff02531bb8e198e   star
 
 The original's serial number and registration check is not part of the port.
 
-## What is planned
+### Importing it
+
+Start the game and drop the file `stars26i.exe` on its window. On Android the button of the first screen opens the file picker. The app keeps
+a copy in its own folder (on the desktop `stars-recomp-go` in the user's folder for settings, or the folder given with `-data`), so this is
+needed once. The command line tool reads the file each time, from `-exe <file>` or the variable `STARS_EXE`.
+
+## What there is
 
 | Part | What it is |
 |--|--|
@@ -53,9 +60,49 @@ and a guide for ports written from it. This port is checked against it at four l
 Test data made by the original stays on the developer's computer. Tests that need it are skipped when
 it is not there.
 
+## Hosting
+
+**In the network.** File, Host Network Game opens a window with the game code. The others choose File, Join Network Game and type the code, or
+the address for a game in the local network. The turn is made when everybody has submitted, or when the time that the host has set is over.
+Whoever has the code can take a race that has no password, and the local network is not encrypted: see the
+[release notes](docs/RELEASE_NOTES.md).
+
+**With files**, by e-mail for example, as with the original: in the window with File, Open on the host file, or without a window:
+
+```
+starshost new game.def            # a new game beside its definition file
+starshost status <game folder>    # who has turned in
+starshost turn <game folder>      # the next year, when all orders are there; -force: in any case
+starshost verify <game folder>    # reads every file of the game
+```
+
 ## Building
 
-Nothing to build yet. Development needs Go 1.25 and two environment variables:
+Go 1.25 is needed, and `make` for the packages. On Linux the window also needs a C compiler and the development files of X11 and OpenGL (on Debian
+and Ubuntu `gcc libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config`), on a Mac
+the command line tools of Xcode. Windows needs nothing else.
+
+```
+go run ./cmd/stars                      # the game
+go run ./cmd/starshost                  # the host on the command line
+go run ./tools/fetch_bare.go            # once, for play over the internet: the network program, into dist/bare
+```
+
+For play over the internet the folder `bare` has to lie next to the program; the packages have it. They go to `dist/`:
+
+| Command | Where | What |
+|--|--|--|
+| `make desktop-windows` | any system | the game for Windows, amd64 |
+| `make desktop-macos` | a Mac | `Stars.app` for Apple and Intel processors |
+| `make desktop-linux` | Linux | the game for the processor of that computer |
+| `make host-all` | any system | `starshost` for six systems |
+| `make android-apk` | any system with the Android SDK, NDK and a JDK 17 | one debug APK for phone and TV, in `mobile/android/app/build/outputs/apk/debug` |
+| `make test check-clean` | any system | build, tests, and the check that nothing of the original and no path of a computer is tracked |
+| `make cover` | with both variables below | [what no test runs](docs/COVERAGE.md) |
+
+The version stands in the file `VERSION`.
+
+Development needs two environment variables. Without them the tests that compare with the original are skipped:
 
 | Variable | Points to |
 |--|--|

@@ -77,6 +77,10 @@ func (c lanConn) RemoteID() string {
 // the host screen. It is empty where the system does not tell.
 func LocalAddresses() []string {
 	addrs, _ := net.InterfaceAddrs()
+	return usableAddresses(addrs)
+}
+
+func usableAddresses(addrs []net.Addr) []string {
 	var out []string
 	for _, a := range addrs {
 		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() && !p.Addr().IsLoopback() && !p.Addr().IsLinkLocalUnicast() {

@@ -155,7 +155,7 @@ func (t *toolbar) Draw(c *widget.Canvas) {
 	}
 	t.percent.Draw(c)
 	t.list.Draw(c)
-	c.Arrow(t.list.Rect, false, 1)
+	c.Arrow(t.list.Rect, false, 1, widget.Black)
 }
 
 // drawButton draws a button with rounded corners; pressed moves its picture by that many pixels.

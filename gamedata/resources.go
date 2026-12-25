@@ -184,12 +184,9 @@ func readDIBHeader(data []byte) (dibHeader, color.Palette, []byte, error) {
 
 func rowBytes(width, bits int) int { return (width*bits + 31) / 32 * 4 }
 
-// unpackRows writes rows of 1, 4 or 8 bits per pixel, the bottom row first.
-func unpackRows(pix, data []byte, width, height, bits int) error {
+// unpackRows writes rows of 1, 4 or 8 bits per pixel, the bottom row first. The caller checks the length of data.
+func unpackRows(pix, data []byte, width, height, bits int) {
 	stride := rowBytes(width, bits)
-	if len(data) < stride*height {
-		return errTruncated
-	}
 	for y := range height {
 		row := data[(height-1-y)*stride:]
 		for x := range width {
@@ -197,7 +194,6 @@ func unpackRows(pix, data []byte, width, height, bits int) error {
 			pix[y*width+x] = row[bit/8] >> (8 - bits - bit%8) & (1<<bits - 1)
 		}
 	}
-	return nil
 }
 
 // decodeDIB decodes a bitmap without file header, as resources hold it.
@@ -222,9 +218,7 @@ func decodeDIB(data []byte) (*image.Paletted, error) {
 	if rle {
 		return out, unpackRLE(out, data, bits)
 	}
-	if err := unpackRows(out.Pix, data, width, height, bits); err != nil {
-		return nil, err
-	}
+	unpackRows(out.Pix, data, width, height, bits)
 	if topDown {
 		for a, b := 0, height-1; a < b; a, b = a+1, b-1 {
 			for x := range width {
@@ -311,9 +305,8 @@ func decodeMasked(data []byte) (*image.NRGBA, error) {
 		return nil, errTruncated
 	}
 	picture, mask := make([]byte, width*height), make([]byte, width*height)
-	if err := errors.Join(unpackRows(picture, data, width, height, bits), unpackRows(mask, data[size:], width, height, 1)); err != nil {
-		return nil, err
-	}
+	unpackRows(picture, data, width, height, bits)
+	unpackRows(mask, data[size:], width, height, 1)
 	out := image.NewNRGBA(image.Rect(0, 0, width, height))
 	black := color.RGBA{A: 255}
 	for n, v := range picture {

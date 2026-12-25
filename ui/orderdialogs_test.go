@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"testing"
@@ -550,6 +551,23 @@ func TestFleetTileMarks(t *testing.T) {
 	in.press(t, a, widget.Event{Pos: middle(merges[len(merges)-1].Rect)})
 	expect(t, a, "Cancel")
 	in.button(t, a, "Cancel")
+}
+
+func TestQueueOpensAndCloak(t *testing.T) {
+	a, in := openGame(t, "ai_all/year_65", 1)
+	inWindow[*widget.List](a)[0].OnOpen(0)
+	expect(t, a, "Add ->")
+	in.button(t, a, "Cancel")
+
+	a, _ = openGame(t, "trait_ss/year_0", 1) // whose ships are all cloaked
+	for _, f := range a.Game.Game.Fleets {
+		if f.Owner == a.Game.Player {
+			show(a, engine.ObjectFleet, f.ID)
+			expect(t, a, "Percent Cloaked", fmt.Sprint(a.Game.Game.FleetCloakPercent(f), "%"))
+			return
+		}
+	}
+	t.Fatal("no fleet")
 }
 
 func TestSmallLayout(t *testing.T) {

@@ -82,16 +82,15 @@ func (s *Stack) finger(e Event) bool {
 
 // tap presses and releases. When the press has opened or closed a window, the release is not for that.
 func (s *Stack) tap(down, up Event) {
-	top := s.Top()
-	up.Pos = down.Pos
+	top, t := s.Top(), &s.Compact.touch
+	t.down = down
 	s.point(down)
 	if s.Top() == top {
+		up.Pos = t.down.Pos // which point has moved to the middle of what is meant
 		s.point(up)
 		return
 	}
-	if w := s.capture; w != nil {
-		s.capture = nil
-	}
+	s.capture = nil
 }
 
 func (s *Stack) tickTouch() {
@@ -186,9 +185,16 @@ func (s *Stack) pan(from, by image.Point) {
 	}
 	if b := p.cellAt(from); b != nil {
 		used := false
+		at := []Widget{b.w}
+		if b.zoom > 0 { // a list on something painted
+			at = b.path(p.toWindow(b, from))
+		}
 		p.inside(s.Compact, b, func() {
-			if m, ok := b.w.(Panner); ok {
-				used = m.Pan(by)
+			for _, w := range at {
+				m, ok := w.(Panner)
+				if used = ok && m.Pan(by); used {
+					return
+				}
 			}
 		})
 		if used {
@@ -198,7 +204,7 @@ func (s *Stack) pan(from, by image.Point) {
 	p.scroll(by.Mul(-1))
 }
 
-// Pan scrolls the rows.
+// Pan scrolls the rows. On something enlarged they move a bit faster than the finger.
 func (l *List) Pan(by image.Point) bool {
 	l.layout()
 	if l.bar.Max == 0 || by.Y == 0 {
@@ -303,7 +309,7 @@ func (s *Stack) point(e Event) bool {
 		}
 	}
 	c.cell = b
-	s.hand(at, e, there)
+	p.inside(c, b, func() { s.hand(at, e, there) })
 	return true
 }
 

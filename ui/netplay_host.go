@@ -213,6 +213,9 @@ func (s *netHosted) show() {
 	if s.pear != nil {
 		safety = "The players need only the game code. The connection is encrypted."
 	}
+	if a.layout != layoutDesktop { // the system stops the network of an app that is not seen
+		safety += " Keep the app open while the others exchange their turns."
+	}
 	textLine(d, row(2), safety)
 	textLine(d, row(3), "A race without a password is open to anybody who has the code.")
 	state := textLine(d, row(4), "")

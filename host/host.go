@@ -162,6 +162,7 @@ type Game struct {
 type year struct {
 	*engine.Game
 	universe *engine.Game
+	extras   *files.FileExtras
 	password uint32
 	inUse    bool
 	file     []byte // the host file
@@ -318,7 +319,7 @@ func (h *Game) load() (*year, error) {
 	if err != nil {
 		return nil, &Error{files.MsgDamaged, h.name(extHost), err}
 	}
-	y.file, y.Game, y.password, y.inUse = hst, g, x.Password, x.Header.Flags&files.FlagInUse != 0
+	y.file, y.Game, y.extras, y.password, y.inUse = hst, g, x, x.Password, x.Header.Flags&files.FlagInUse != 0
 	return y, nil
 }
 

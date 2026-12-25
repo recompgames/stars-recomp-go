@@ -1,0 +1,12 @@
+/.gradle/
+/.kotlin/
+/build/
+/app/build/
+/app/libs/
+/local.properties
+
+# signing keys are never committed
+*.jks
+*.keystore
+*.p12
+keystore.properties

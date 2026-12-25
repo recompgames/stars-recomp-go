@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
 	"github.com/recompgames/stars-recomp-go/gamedata"
@@ -29,6 +30,7 @@ const usage = `usage:
   starshost turn <game folder> [-force]  make the next turn; -force: also when orders are missing or the game is in use
                                [-strict] drop orders that cannot be carried out instead of giving up the turn
   starshost verify <game folder>         read every file of the game
+  starshost -version                     show the version of this program
 The data of the game comes from your copy of the original program: -exe <file>, or the environment variable STARS_EXE.
 `
 
@@ -50,6 +52,7 @@ func (p *program) run(args []string) int {
 	flags.Usage = func() { fmt.Fprint(p.out, usage) }
 	force, strict := flags.Bool("force", false, ""), flags.Bool("strict", false, "")
 	flags.StringVar(&p.exe, "exe", p.exe, "")
+	version := flags.Bool("version", false, "")
 	var words []string
 	for { // flags may stand anywhere
 		if err := flags.Parse(args); err != nil {
@@ -62,6 +65,10 @@ func (p *program) run(args []string) int {
 			break
 		}
 		words, args = append(words, flags.Arg(0)), flags.Args()[1:]
+	}
+	if *version {
+		fmt.Fprintln(p.out, "starshost", stars.Version())
+		return done
 	}
 	if len(words) != 2 {
 		flags.Usage()

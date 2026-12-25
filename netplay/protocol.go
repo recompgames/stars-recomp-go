@@ -125,8 +125,8 @@ func readBody(c Conn, limit time.Duration, size uint32) ([]byte, error) {
 		return nil, err
 	}
 	var b bytes.Buffer
-	if n, err := io.CopyN(&b, c, int64(size)); err != nil {
-		if err == io.EOF && n < int64(size) {
+	if _, err := io.CopyN(&b, c, int64(size)); err != nil {
+		if err == io.EOF {
 			err = io.ErrUnexpectedEOF
 		}
 		return nil, err

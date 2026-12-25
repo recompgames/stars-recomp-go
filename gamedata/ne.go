@@ -29,6 +29,10 @@ func Open(data []byte) (*Image, error) {
 		return nil, fmt.Errorf("this is not the supported version, Stars! 2.6i (%d bytes, SHA-256 %s); the file has %d bytes, SHA-256 %s",
 			supportedSize, supportedSHA256, len(data), digest)
 	}
+	return parse(data), nil
+}
+
+func parse(data []byte) *Image {
 	im := &Image{data: data}
 	ne := int(get[uint32](data, 0x3c))
 	count := int(get[uint16](data, ne+0x1c))
@@ -45,7 +49,7 @@ func Open(data []byte) (*Image, error) {
 		im.segments = append(im.segments, data[start:start+length])
 	}
 	im.resources = readResources(data, ne+int(get[uint16](data, ne+0x24)))
-	return im, nil
+	return im
 }
 
 // Segment returns segment n, counted from 1, as it is in the file (without

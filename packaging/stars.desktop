@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Stars!
+Comment=Turn-based space strategy game
+Exec=stars
+Icon=stars
+Categories=Game;StrategyGame;
+Terminal=false

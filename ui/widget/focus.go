@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -229,21 +230,24 @@ func (s *Stack) aimAt(sp *spot) {
 // next or the previous thing in the order of the page, so that all can be reached.
 func (s *Stack) moveFocus(at *spot, dir image.Point) {
 	all := s.spots()
-	if len(all) == 0 {
-		return
-	}
-	if at == nil {
-		s.aimAt(&all[0])
+	if at == nil { // then there is nothing
 		return
 	}
 	best, least, index := -1, 0, 0
+	from := at.at
+	if from.Dy() > 0 && slices.ContainsFunc(all, func(sp spot) bool { return sp.w != at.w && sp.at.In(from) }) {
+		from.Max = from.Min.Add(image.Pt(from.Dx(), 1)) // what lies on something painted is below its upper edge
+	}
 	for n, sp := range all {
 		if sp.w == at.w {
 			index = n
 			continue
 		}
-		along, across := away(at.at, sp.at, dir)
-		if along <= 0 {
+		if at.at.In(sp.at) { // this lies on it
+			continue
+		}
+		along, across := away(from, sp.at, dir)
+		if along <= 0 || dir.X != 0 && across > 0 { // to the sides only in the same row
 			continue
 		}
 		if far := along + 3*across; best < 0 || far < least {
@@ -322,6 +326,25 @@ func (s *Stack) drawRemote(c *Canvas) {
 
 // Aiming tells whether the arrows move the cross in something painted.
 func (c *Compact) Aiming() bool { return c.aiming }
+
+// BackToFloat is the back key while only a window that stays above the others could be left: the
+// remote control goes to it, and from there it is closed, as with a finger. It answers false without one.
+func (s *Stack) BackToFloat() bool {
+	for _, f := range s.Floats {
+		d := dialogOf(f)
+		if d == nil || d.Hidden {
+			continue
+		}
+		all := s.page(f, true).spots(s.Compact)
+		if s.Compact.Remote && len(all) > 0 && !slices.ContainsFunc(all, func(sp spot) bool { return sp.w == s.Aimed() }) {
+			s.aimAt(&all[0])
+			return true
+		}
+		s.leave(d)
+		return true
+	}
+	return false
+}
 
 // Aim puts the remote control at a widget.
 func (s *Stack) Aim(w Widget) {

@@ -312,7 +312,7 @@ func (p *techPanel) drawEngine(c *widget.Canvas, r image.Rectangle, part *gameda
 	}
 	curve(c, points, darkBlue)
 	remarks := [...]int{41, 42, 43, 44, 45, 916}
-	switch kind := int(part.Value) - 1; {
+	switch kind := int(part.Kind) - 1; {
 	case kind >= 0 && kind < len(remarks):
 		return remarks[kind]
 	case item >= firstWithoutScoops && item <= lastWithoutScoops:

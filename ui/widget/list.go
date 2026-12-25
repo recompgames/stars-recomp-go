@@ -48,7 +48,11 @@ func (b *ScrollBar) along(p image.Point) int {
 // track returns the length of the bar, of an arrow and of the thumb, and the thumb's place.
 func (b *ScrollBar) track() (length, arrow, thumb, at int) {
 	length = b.along(b.Rect.Max)
-	arrow = min(BarSize, length/2)
+	broad := b.Rect.Dx()
+	if b.Horizontal {
+		broad = b.Rect.Dy()
+	}
+	arrow = min(max(BarSize, broad), length/2) // wider only on a compact screen
 	free := length - 2*arrow
 	thumb = min(BarSize, free)
 	if b.Page > 0 {
@@ -179,8 +183,9 @@ type List struct {
 	// DrawRow draws a row instead of its text; the background is painted already.
 	DrawRow func(c *Canvas, row int, r image.Rectangle, selected bool)
 
-	bar   ScrollBar
-	inBar bool
+	bar    ScrollBar
+	panned int // by a finger, less than a row
+	inBar  bool
 }
 
 // NewList makes a list without a selected row.

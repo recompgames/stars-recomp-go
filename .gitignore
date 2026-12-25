@@ -1,1 +1,23 @@
 /dist/
+
+# Never commit: crash logs, reports the game writes, files of the original
+/l.txt
+*.log
+*.fle
+*.pla
+*.map
+*.exe
+*.hst
+*.xy
+*.hlp
+*.m[0-9]
+*.m1[0-6]
+*.x[0-9]
+*.x1[0-6]
+*.h[0-9]
+*.h1[0-6]
+*.r[0-9]
+*.r1[0-6]
+
+# Made by make desktop-windows
+*.syso

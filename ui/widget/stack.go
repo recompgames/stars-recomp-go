@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image"
+	"maps"
 	"slices"
 )
 
@@ -92,9 +93,11 @@ type Stack struct {
 	Size image.Point // of the screen, in logical pixels
 	// OnKey gets the keys that no widget used.
 	OnKey func(Event) bool
-	// Floats are small windows that stay above all others. A click on one works even while a dialog is open; they
-	// get no keys.
+	// Floats are small windows that stay above all others but menus and pop-ups. A click on one works even
+	// while a dialog is open; they get no keys.
 	Floats []Widget
+	// Compact is set on a phone and a television.
+	Compact *Compact
 
 	layers  []*layer
 	capture Widget // gets the pointer until the button is released
@@ -297,6 +300,24 @@ func (s *Stack) Dispatch(e Event) bool {
 	if l == nil {
 		return false
 	}
+	if c := s.Compact; c != nil {
+		switch {
+		case e.Kind == KeyDown && c.Remote && s.remote(e):
+			return true
+		case e.Kind == Pinch:
+			return s.pinch(e)
+		case e.Kind == Wheel:
+			s.pan(e.Pos, image.Pt(0, 3*LineHeight*e.Notches))
+			return true
+		case e.Kind <= PointerUp:
+			return s.finger(e)
+		}
+	}
+	return s.dispatchPointer(l, e)
+}
+
+// dispatchPointer hands an event to a widget at its own place.
+func (s *Stack) dispatchPointer(l *layer, e Event) bool {
 	switch e.Kind {
 	case KeyDown, Char:
 		return s.dispatchKey(l, e)
@@ -309,19 +330,18 @@ func (s *Stack) Dispatch(e Event) bool {
 		}
 	case PointerDown:
 		s.capture = nil
-		for _, f := range slices.Backward(s.Floats) {
-			if at := path(f, e.Pos); at != nil {
-				s.ClosePopups()
-				s.hand(at, e, func() bool { return slices.Contains(s.Floats, f) })
-				return true
-			}
-		}
 		if l.popup && !e.Pos.In(l.root.Common().Rect) {
 			s.Close(l.root)
 			if l.outside != nil && l.outside(e) {
 				return true
 			}
 			return s.Dispatch(e)
+		}
+		for _, f := range slices.Backward(s.Floats) {
+			if at := path(f, e.Pos); at != nil && !l.popup {
+				s.hand(at, e, func() bool { return s.top() == l && slices.Contains(s.Floats, f) })
+				return true
+			}
 		}
 	}
 	at := path(l.root, e.Pos)
@@ -358,7 +378,9 @@ func (s *Stack) hand(at []Widget, e Event, there func() bool) bool {
 func (s *Stack) dispatchKey(l *layer, e Event) bool {
 	if w := s.Focused(); w != nil {
 		for _, w := range slices.Backward(pathTo(l.root, w)) {
-			if w.Handle(s, e) {
+			used := false
+			s.inFocus(func() { used = w.Handle(s, e) })
+			if used {
 				return true
 			}
 		}
@@ -405,6 +427,13 @@ func (s *Stack) dispatchKey(l *layer, e Event) bool {
 
 // Tick runs what goes on by itself, such as a button that repeats while it is held.
 func (s *Stack) Tick() {
+	if c := s.Compact; c != nil {
+		c.crossed = max(0, c.crossed-1)
+		s.tickTouch()
+		maps.DeleteFunc(c.pages, func(w Widget, _ *page) bool {
+			return !slices.Contains(s.Layers(), w) && !slices.Contains(s.Floats, w)
+		})
+	}
 	var all []Ticker
 	for _, root := range append(s.Layers(), s.Floats...) {
 		Walk(root, func(w Widget) {
@@ -420,8 +449,21 @@ func (s *Stack) Tick() {
 
 // Draw draws all layers.
 func (s *Stack) Draw(c *Canvas) {
-	for _, root := range append(s.Layers(), s.Floats...) {
+	below := len(s.layers) // the windows that lie below the floats
+	for below > 0 && s.layers[below-1].popup {
+		below--
+	}
+	for n, root := range slices.Insert(s.Layers(), below, s.Floats...) {
+		if b := root.Common(); s.Compact != nil && !b.Hidden && !b.Rect.Empty() {
+			if p := s.page(root, n >= below && n < below+len(s.Floats)); p != nil {
+				p.draw(s, c)
+				continue
+			}
+		}
 		drawWidget(c, root)
+	}
+	if s.Compact != nil && s.Compact.Remote {
+		s.drawRemote(c)
 	}
 }
 

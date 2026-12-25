@@ -345,14 +345,14 @@ func TestKeys(t *testing.T) {
 	}
 
 	var done []Command
-	for _, cmd := range []Command{CmdNextReport, CmdGenerate10, CmdGenerate100, CmdGenerate1000, CmdProduction, CmdRename} {
+	for _, cmd := range []Command{CmdNextReport, CmdGenerate10, CmdGenerate100, CmdGenerate1000, CmdResearch, CmdProduction, CmdRename} {
 		a.handle(cmd, handler{run: func() { done = append(done, cmd) }})
 	}
 	for _, e := range []widget.Event{{Key: widget.KeyF1 + 2}, {Key: widget.KeyF1 + 11}, {Key: widget.KeyF1 + 11, Ctrl: true}, {Key: widget.KeyF1 + 11, Shift: true}, {Key: widget.KeyF1 + 4}} {
 		in.key(t, a, e)
 	}
 	in.typed(t, a, "qr")
-	if want := []Command{CmdNextReport, CmdGenerate10, CmdGenerate100, CmdGenerate1000, CmdProduction, CmdRename}; !slices.Equal(done, want) {
+	if want := []Command{CmdNextReport, CmdGenerate10, CmdGenerate100, CmdGenerate1000, CmdResearch, CmdProduction, CmdRename}; !slices.Equal(done, want) {
 		t.Errorf("commands %v", done)
 	}
 

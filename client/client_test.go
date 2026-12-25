@@ -34,6 +34,9 @@ func read(t *testing.T, path string) []byte {
 
 func gameTables(t *testing.T) *files.Tables {
 	t.Helper()
+	if os.Getenv("STARS_EXE") == "" {
+		t.Skip("STARS_EXE is not set: it names the player's copy of the program")
+	}
 	data, err := gamedata.Load(read(t, os.Getenv("STARS_EXE")))
 	if err != nil {
 		t.Fatal(err)

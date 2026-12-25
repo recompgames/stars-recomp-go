@@ -686,3 +686,64 @@ func TestCapitals(t *testing.T) {
 		t.Error("the orders are not in GOLD.X1", entries)
 	}
 }
+
+func TestCloseWindow(t *testing.T) {
+	first, _ := newTestApp(t)
+	if first.closeWindow(); first.Update() != ebiten.Termination {
+		t.Error("the first screen cannot be closed")
+	}
+	a, _ := newProgram(t)
+	newTinyGame(t, a, t.TempDir())
+	change(a)
+	a.closeWindow()
+	button(top(t, a), 1065).OnClick()
+	if _, err := os.Stat(a.files.path("x1")); err != nil || a.Update() != ebiten.Termination {
+		t.Error("the turn is not saved before the window closes", err)
+	}
+}
+
+func TestWrongPasswordsCostTime(t *testing.T) {
+	a, _ := newProgram(t)
+	for before, want := range map[int]time.Duration{0: time.Second, 9: 5 * time.Second, 99: 10 * time.Second} {
+		a.files.passwords.wrong = before
+		cancelled := false
+		a.askPassword(1, false, func(string) { t.Error("a wrong password is right") }, func() { cancelled = true })
+		top(t, a).Default.OnClick()
+		says(t, a, a.Text(230), "OK")
+		if left := time.Until(ofType[*clock](t, a)[0].next); left > want || left < want-time.Second/2 {
+			t.Errorf("after %d wrong ones: %v and not %v", before, left, want)
+		}
+		if top(t, a).Cancel.OnClick(); !cancelled {
+			t.Error("not cancelled")
+		}
+	}
+}
+
+func TestFolders(t *testing.T) {
+	a, _ := newProgram(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.m1"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	a.chooseFile(fileChoice{title: "x", filter: "m", chosen: func(path string) { got = path }})
+	write(t, a, dir) // the name of a folder leads into it
+	push(t, a, "Open")
+	list := ofType[*widget.List](t, a)[0]
+	if !slices.Contains(list.Rows, "a.m1") {
+		t.Fatal("rows", list.Rows)
+	}
+	list.OnSelect(slices.Index(list.Rows, "a.m1"))
+	push(t, a, "Open")
+	if got != filepath.Join(dir, "a.m1") || a.Settings.Extra[folderSetting] != dir {
+		t.Error("chosen", got)
+	}
+	// the games' own folder cannot be made
+	a.Settings.Extra = nil
+	a.Dir = filepath.Join(dir, "a.m1")
+	a.Command(CmdOpen)
+	texts := strings.Join(written(a), "|")
+	if !strings.Contains(texts, "a.m1") || len(a.Stack.Layers()) < 3 {
+		t.Error("no message about the folder:", texts)
+	}
+}

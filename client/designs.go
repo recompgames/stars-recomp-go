@@ -257,7 +257,8 @@ func NameOfCopy(name string) string {
 	return name + " (2)"
 }
 
-func setText(to *engine.Text32, s string) {
+// SetText puts a text into a field of the game.
+func SetText(to *engine.Text32, s string) {
 	*to = engine.Text32{}
 	copy(to[:len(to)-1], Bytes(s))
 }
@@ -285,7 +286,7 @@ func (c *Client) CopyDesign(from DesignPlace, short func(string) string) (*Desig
 	d := *c.Design(from)
 	own := from.Player == c.Player && d.Flags&foreignHull == 0
 	if own {
-		setText(&d.Name, short(NameOfCopy(Text(d.Name[:]))))
+		SetText(&d.Name, short(NameOfCopy(Text(d.Name[:]))))
 	} else {
 		if !c.canBuildHull(d.Hull) {
 			return nil, Refusal(msgCannotHull)
@@ -326,7 +327,7 @@ func (d *Designer) Accept(name string) error {
 	if !d.Place.Starbases && d.Slots[0].Count == 0 {
 		return Refusal(msgNoEngine)
 	}
-	setText(&d.Name, name)
+	SetText(&d.Name, name)
 	d.TotalBuilt, d.TotalRemaining = 0, 0
 	return d.c.storeDesign(d.Place, d.ShipDesign)
 }

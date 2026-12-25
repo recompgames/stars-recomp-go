@@ -38,6 +38,7 @@ type scanner struct {
 	pressed image.Point  // where the drag began, in the window
 	flashes int          // ticks for which the cross is shown
 	mouse   widget.Event // where it is, for the cursor
+	panned  image.Point  // by a finger, less than a step
 }
 
 type aimMode int
@@ -80,9 +81,17 @@ func newScanner(a *App) *scanner {
 
 func (s *scanner) Children() []widget.Widget { return []widget.Widget{s.across, s.down} }
 
+// barSize is the width of the scroll bars, which a compact screen does not have.
+func (s *scanner) barSize() int {
+	if s.app.layout != layoutDesktop {
+		return 0
+	}
+	return widget.BarSize
+}
+
 // view is the part of the window with the map.
 func (s *scanner) view() image.Rectangle {
-	return image.Rect(s.Rect.Min.X, s.Rect.Min.Y, s.Rect.Max.X-widget.BarSize, s.Rect.Max.Y-widget.BarSize-statusHeight)
+	return image.Rect(s.Rect.Min.X, s.Rect.Min.Y, s.Rect.Max.X-s.barSize(), s.Rect.Max.Y-s.barSize()-statusHeight)
 }
 
 func (s *scanner) layout(r image.Rectangle) {
@@ -93,7 +102,8 @@ func (s *scanner) layout(r image.Rectangle) {
 	s.Rect = r
 	s.across.Rect = image.Rect(r.Min.X, r.Max.Y-widget.BarSize, r.Max.X-widget.BarSize, r.Max.Y)
 	s.down.Rect = image.Rect(r.Max.X-widget.BarSize, r.Min.Y, r.Max.X, r.Max.Y-widget.BarSize)
-	s.across.Hidden, s.down.Hidden = s.app.Game == nil, s.app.Game == nil
+	noBars := s.app.Game == nil || s.barSize() == 0
+	s.across.Hidden, s.down.Hidden = noBars, noBars
 	if s.app.Game != nil {
 		s.setRange()
 		if middle.X != 0 {
@@ -201,6 +211,9 @@ func (s *scanner) Handle(st *widget.Stack, e widget.Event) bool {
 			return s.across.Handle(st, e)
 		}
 		return s.down.Handle(st, e)
+	case widget.Pinch:
+		s.pinch(e.Notches)
+		return true
 	case widget.PointerDown:
 		st.SetFocus(nil) // the keys are for the map again
 		if e.Pos.In(s.view()) {
@@ -240,6 +253,8 @@ func (s *scanner) click(st *widget.Stack, e widget.Event) {
 		s.aim = aimNothing
 	case e.Right && e.Shift:
 		s.drag, s.from, s.at, s.hit = measureWaiting, hit.At, hit.At, hit
+	case e.Right && s.app.layout == layoutTV:
+		s.context(e.Pos)
 	case e.Right:
 		s.things(st, hit)
 	case c.HasFleet() && (e.Shift || s.has(viewAdding)):
@@ -466,8 +481,10 @@ func (s *scanner) Draw(c *widget.Canvas) {
 	v := s.view()
 	s.drawMap(c.Clip(v))
 	s.drawStatus(c, image.Rect(v.Min.X, v.Max.Y, v.Max.X, v.Max.Y+statusHeight))
-	s.across.Draw(c)
-	s.down.Draw(c)
+	if s.barSize() > 0 {
+		s.across.Draw(c)
+		s.down.Draw(c)
+	}
 }
 
 func (s *scanner) drawMap(c *widget.Canvas) {

@@ -48,3 +48,13 @@ func (a *App) leaveProgram() {
 	}
 	a.Quit()
 }
+
+// closeWindow is for the button of the window that closes it: the same as the command, but there is always a way out
+// of the first screen. While a turn is made nothing happens.
+func (a *App) closeWindow() {
+	if a.Assets == nil {
+		a.Quit()
+		return
+	}
+	a.Command(CmdExit)
+}

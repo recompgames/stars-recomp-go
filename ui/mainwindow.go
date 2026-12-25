@@ -52,6 +52,8 @@ type mainScreen struct {
 	scanner *scanner
 	info    *infoPanel
 
+	compact *compactMain // on a phone or a television, else not used
+
 	places places
 	drag   struct{ x, upper, lower bool }
 	from   image.Point // where the drag began
@@ -61,6 +63,7 @@ type mainScreen struct {
 func newMainScreen(a *App) *mainScreen {
 	m := &mainScreen{app: a, menu: &widget.MenuBar{Menus: a.menus}}
 	m.toolbar, m.scanner, m.info = newToolbar(a), newScanner(a), newInfoPanel(a)
+	m.compact = newCompactMain(a)
 	return m
 }
 
@@ -69,6 +72,13 @@ func (m *mainScreen) panes() []pane {
 }
 
 func (m *mainScreen) Children() []widget.Widget {
+	if m.Whole() {
+		out := []widget.Widget{m.scanner}
+		for _, b := range m.compact.bar {
+			out = append(out, b)
+		}
+		return out
+	}
 	out := []widget.Widget{m.menu}
 	for _, p := range m.panes() {
 		out = append(out, p)
@@ -90,6 +100,9 @@ func (m *mainScreen) overReport(at image.Point) bool {
 func (a *App) ShowGame(c *client.Client, name string) {
 	a.Game, a.GameName = c, name
 	a.reports = a.newReports()
+	if a.browser != nil {
+		a.browser.follow(c)
+	}
 	title := "Stars!"
 	if c != nil {
 		title = fmt.Sprintf("Stars! -- %s -- %s -- %s", client.Text(c.Game.Header.GameName[:]), c.PlayerName(c.Player, client.NameForm{Plural: true}), name)
@@ -118,7 +131,11 @@ func (a *App) Refresh() {
 		for _, p := range m.panes() {
 			p.refresh()
 		}
+		m.compact.refresh()
 		if a.reports != nil && a.reports.open != nil {
+			if m.Whole() {
+				a.reports.open.enlarge()
+			}
 			a.reports.open.refresh()
 		}
 	}
@@ -253,6 +270,10 @@ func (m *mainScreen) large() bool { return m.app.Settings.Layout == 0 }
 
 func (m *mainScreen) resize(size image.Point) {
 	m.Rect = image.Rectangle{Max: size}
+	if m.Whole() {
+		m.scanner.layout(m.compact.layout(size))
+		return
+	}
 	m.menu.Rect = image.Rect(0, 0, size.X, menuHeight)
 	d := m.app.dividers()
 	p := arrange(size, m.large(), m.app.Settings.Toolbar, d)
@@ -265,6 +286,14 @@ func (m *mainScreen) resize(size image.Point) {
 
 func (m *mainScreen) Draw(c *widget.Canvas) {
 	c.Fill(m.Rect, widget.Face)
+	if m.Whole() {
+		for _, w := range m.Children() {
+			if !w.Common().Hidden {
+				w.Draw(c)
+			}
+		}
+		return
+	}
 	p := m.places
 	top := menuHeight
 	if m.app.Settings.Toolbar && !m.large() {
@@ -303,6 +332,9 @@ func (m *mainScreen) Handle(s *widget.Stack, e widget.Event) bool {
 	case widget.Char:
 		return m.app.Game != nil && m.typed(e.Rune)
 	case widget.PointerDown:
+		if m.Whole() {
+			return false
+		}
 		if e.Pos.Y < menuHeight {
 			return false
 		}
@@ -349,6 +381,10 @@ func (m *mainScreen) cursor(at image.Point) string {
 
 // Tick follows the mouse for the pointer and for the tips of the toolbar.
 func (m *mainScreen) Tick(s *widget.Stack) {
+	if m.Whole() {
+		m.compact.tick()
+		return
+	}
 	at := m.app.mouse
 	if s.Top() != widget.Widget(m) || at.Touch || m.overReport(at.Pos) {
 		at.Pos = image.Pt(-1, -1)

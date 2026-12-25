@@ -24,6 +24,7 @@ func main() {
 	ebiten.SetWindowSize(app.Settings.WindowWidth, app.Settings.WindowHeight)
 	ebiten.SetWindowSizeLimits(520, 380, -1, -1) // the original's least size
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	ebiten.SetWindowClosingHandled(true) // the player is asked about an unsaved turn first
 	if err := ebiten.RunGame(app); err != nil {
 		log.Fatal(err)
 	}

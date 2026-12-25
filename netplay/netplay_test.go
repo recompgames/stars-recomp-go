@@ -466,6 +466,8 @@ func TestAllInMakesTurn(t *testing.T) {
 	wantRefusal(t, err, Refusal{Code: TryAgain})
 	_, err = a.FetchTurn()
 	wantRefusal(t, err, Refusal{Code: TryAgain})
+	_, err = a.FetchUniverse()
+	wantRefusal(t, err, Refusal{Code: TryAgain})
 	wantRefusal(t, a.SubmitOrders(ordersFile(0, "")), Refusal{Code: TryAgain})
 	wantRefusal(t, a.Login(0, 97), Refusal{Code: TryAgain})
 	close(tb.game.hold)

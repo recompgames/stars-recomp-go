@@ -206,6 +206,7 @@ func TestWorldTurn(t *testing.T) {
 		found = append(found, p.Planet.ID)
 	}
 	wantSame(t, "new planets", found, []uint16{0, 2, 3})
+	wantSame(t, "years", gx.Years, 1)
 	if gx.Comments[0].String() != "Greetings" || gx.Comments[1].String() != "Hi" {
 		t.Errorf("comments %q, %q", gx.Comments[0], gx.Comments[1])
 	}
@@ -408,4 +409,15 @@ func writeAll(t testing.TB, h Header, blocks []Block, seeds Seeds) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// TestNewComment: a text is packed unless that makes it longer.
+func TestNewComment(t *testing.T) {
+	packed, plain := NewComment(1, 2, 3, "Greetings"), NewComment(1, 0, 0, "ÀÁÂ")
+	if packed.Length != int16(len(packed.Text)) || len(packed.Text) >= len("Greetings") || packed.String() != "Greetings" || packed.From != 1 || packed.To != 2 || packed.About != 3 {
+		t.Errorf("%+v", packed)
+	}
+	if plain.Length != ^int16(len("ÀÁÂ")) || plain.String() != "ÀÁÂ" {
+		t.Errorf("%+v", plain)
+	}
 }

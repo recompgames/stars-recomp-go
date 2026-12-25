@@ -44,6 +44,12 @@ func (f *TextField) SetText(s string) {
 	f.caret, f.end, f.scroll = len(f.text), len(f.text), 0
 }
 
+// Cut leaves only the first letters, and the caret at its place.
+func (f *TextField) Cut(letters int) {
+	f.text = f.text[:letters]
+	f.caret, f.end = min(f.caret, letters), min(f.end, letters)
+}
+
 // FocusChanged selects the whole line, so that typing replaces it.
 func (f *TextField) FocusChanged(focused bool) {
 	f.end, f.caret = 0, len(f.text)

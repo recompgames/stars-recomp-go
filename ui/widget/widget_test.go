@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image"
+	"image/color"
 	"os"
 	"slices"
 	"strings"
@@ -293,6 +294,18 @@ func TestDropDown(t *testing.T) {
 	send(s, down(5, 5), up(5, 5), down(5, 5), up(5, 5))
 	if d.Index != 1 || len(s.Layers()) != 1 {
 		t.Errorf("left without a choice: index %d, %d layers", d.Index, len(s.Layers()))
+	}
+}
+
+func TestDropDownRowStyle(t *testing.T) {
+	d := NewDropDown(image.Rect(0, 0, 100, 21), "a", "b")
+	red := color.RGBA{R: 255, A: 255}
+	d.RowStyle = func(row int) Style { return Style{Bold: row == 1, Color: red} }
+	if st := d.style(1, false); !st.Bold || st.Color != red {
+		t.Errorf("row 1 is drawn with %+v", st)
+	}
+	if st := d.style(0, true); st.Bold || st.Color != White {
+		t.Errorf("the selected row 0 is drawn with %+v", st)
 	}
 }
 

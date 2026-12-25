@@ -299,3 +299,10 @@ func (a *App) explainFleet(f *engine.Fleet, at image.Point) {
 		}
 	})
 }
+
+// explainText shows a text of the game in lines of a width.
+func (a *App) explainText(text, width int, at image.Point) {
+	words := a.Text(text)
+	size := image.Pt(width+2*popupMargin, len(widget.Style{}.Wrap(words, width))*line+2*popupMargin)
+	a.openPopup(at, size, false, func(c *widget.Canvas, r image.Rectangle) { c.TextBox(r.Inset(popupMargin), words, widget.Style{}) })
+}

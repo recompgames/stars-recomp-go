@@ -143,7 +143,7 @@ func (a *App) startServer(h *host.Game, over, port int, turnTime time.Duration) 
 			return err
 		}
 		if over == overInternet {
-			s.pear = netplay.NewPear(a.pearDir())
+			s.pear = a.newPear()
 			if l, err = s.pear.Host(keys.Topic); err != nil {
 				s.pear.Close()
 				return err

@@ -13,6 +13,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
+	"github.com/recompgames/stars-recomp-go/netplay"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -53,8 +54,17 @@ type App struct {
 	// explainPart and explainDesign show the pop-ups about a part and a design with openPopup; designCommands sets them
 	explainPart   func(part engine.DesignSlot, at image.Point)
 	explainDesign func(s subject, at image.Point)
+	browser       *techBrowser   // nil when it is not open
 	tutorial      *tutorial      // nil when it does not run, see tutorial.go
 	reports       *reportWindows // of the open turn, see reports.go
+
+	// NewPear makes the transport for play over the internet; nil for the one of a desktop.
+	NewPear func() *netplay.Pear
+
+	shell             Shell
+	layout            layout
+	touch, mouseThere bool
+	remote            remoteKeys
 
 	screen screen
 	mouse  widget.Event // the last one of the mouse
@@ -77,7 +87,7 @@ func DefaultDir() (string, error) {
 // NewApp starts with the import screen when dir has no copy of the program.
 // pick is App.PickProgram.
 func NewApp(dir string, pick func()) *App {
-	a := &App{Stack: &widget.Stack{}, Dir: dir, PickProgram: pick, device: 1}
+	a := &App{Stack: &widget.Stack{}, Dir: dir, PickProgram: pick, device: 1, mouseThere: true}
 	a.Input = &deviceInput{scale: a.scale}
 	var settingsErr error
 	a.Settings, settingsErr = LoadSettings(dir)
@@ -146,15 +156,21 @@ func (a *App) start(assets *Assets) {
 }
 
 // scale is the number of screen pixels per logical pixel.
-func (a *App) scale() float64 { return a.device * a.Settings.Scale }
+func (a *App) scale() float64 { return a.device * a.zoom() }
 
 // LayoutF makes the screen as fine as the monitor.
 func (a *App) LayoutF(width, height float64) (float64, float64) {
 	if m := ebiten.Monitor(); m != nil {
 		a.device = m.DeviceScaleFactor()
 	}
+	return a.arrange(width, height)
+}
+
+// arrange lays all out for a screen, given in device-independent pixels, and answers its size in pixels.
+func (a *App) arrange(width, height float64) (float64, float64) {
 	w, h := math.Max(1, math.Ceil(width*a.device)), math.Max(1, math.Ceil(height*a.device))
-	size := image.Pt(int(w/a.scale()), int(h/a.scale()))
+	a.setLayout(width, height)
+	size := a.screenSize(w, h)
 	if size != a.Stack.Size {
 		a.Stack.Resize(size)
 		a.screen.resize(size)
@@ -178,11 +194,11 @@ func (a *App) Update() error {
 			s.showError(err)
 		}
 	}
-	for _, e := range a.Input.Events() {
-		if e.Kind <= widget.PointerUp {
-			a.mouse = e
-		}
-		a.Stack.Dispatch(e)
+	if ebiten.IsWindowBeingClosed() {
+		a.closeWindow()
+	}
+	for _, e := range append(a.Input.Events(), a.remote.events()...) {
+		a.dispatch(e)
 	}
 	a.Stack.Tick()
 	if a.quit {
@@ -192,7 +208,12 @@ func (a *App) Update() error {
 }
 
 func (a *App) Draw(img *ebiten.Image) {
-	c := &widget.Canvas{Image: img, Scale: a.scale()}
+	c := &widget.Canvas{Image: img, Scale: a.scale(), Offset: a.margin(img.Bounds().Size())}
+	if a.layout != layoutDesktop {
+		img.Fill(widget.Black)
+		a.Stack.Draw(c)
+		return
+	}
 	a.Stack.Draw(c)
 	mode := ebiten.CursorModeVisible
 	if m, ok := a.screen.(*mainScreen); ok && a.Stack.Top() == widget.Widget(m) {

@@ -29,6 +29,7 @@ const (
 	Wheel
 	KeyDown // also for each repeat of a key that is held
 	Char    // a character was typed
+	Pinch   // two fingers: Notches 1 enlarges, -1 makes smaller
 )
 
 // Key is a key with a meaning for widgets. Letters and digits are KeyRune with
@@ -67,6 +68,7 @@ type Event struct {
 	Rune             rune        // Char, and KeyDown with KeyRune
 	Shift, Ctrl, Alt bool
 	Touch            bool // a finger, so there is no mouse pointer
+	Held             bool // KeyDown: the key is held, this is a repeat
 }
 
 // Shortcut writes a KeyDown as menus do: "Ctrl+N", "F4".

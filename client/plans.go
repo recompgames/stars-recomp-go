@@ -72,6 +72,9 @@ func (p *Plans) SetTactic(line int)    { setLow(&p.Flags, line); p.changed = tru
 func (p *Plans) SetPrimary(line int)   { setLow(&p.Targets, line); p.changed = true }
 func (p *Plans) SetSecondary(line int) { setHigh(&p.Targets, line); p.changed = true }
 
+// Dumps tells whether the cargo is thrown away.
+func (p *Plans) Dumps() bool { return p.Flags&engine.BattlePlanDumpCargo != 0 }
+
 // SetDump chooses whether the cargo is thrown away.
 func (p *Plans) SetDump(on bool) {
 	p.Flags &^= engine.BattlePlanDumpCargo
@@ -106,7 +109,7 @@ func (p *Plans) CanCopy() bool { return len(p.all()) != mostBattlePlans }
 func (p *Plans) Copy() {
 	p.Keep()
 	p.Shown = len(p.all())
-	setText(&p.Name, NameOfCopy(Text(p.Name[:])))
+	SetText(&p.Name, NameOfCopy(Text(p.Name[:])))
 	setHigh(&p.OwnerAndNumber, p.Shown)
 	p.c.Game.BattlePlans[p.c.Player] = append(p.all(), p.BattlePlan)
 	p.changed = true
@@ -114,7 +117,7 @@ func (p *Plans) Copy() {
 
 // Rename gives the plan that is shown another name.
 func (p *Plans) Rename(name string) {
-	setText(&p.Name, name)
+	SetText(&p.Name, name)
 	p.changed = true
 	p.store()
 }

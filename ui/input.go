@@ -27,6 +27,8 @@ type deviceInput struct {
 	lastDown  int
 	lastPos   image.Point
 	lastRight bool
+	fingers   bool    // there were two
+	pinch     float64 // how far apart they were at the last step
 	wheel     float64
 	keys      []ebiten.Key
 	runes     []rune
@@ -72,6 +74,18 @@ func (d *deviceInput) down(p image.Point, right bool) widget.Event {
 	return widget.Event{Kind: widget.PointerDown, Pos: p, Right: right, Clicks: clicks}
 }
 
+// pinched tells whether two fingers have moved far enough for a step of the zoom.
+func pinched(from, to float64) int {
+	const step = 1.3
+	switch {
+	case to >= from*step:
+		return 1
+	case to*step <= from:
+		return -1
+	}
+	return 0
+}
+
 // Events must be called once in each Update.
 func (d *deviceInput) Events() []widget.Event {
 	d.tick++
@@ -89,7 +103,22 @@ func (d *deviceInput) Events() []widget.Event {
 		return image.Pt(int(math.Floor(float64(x)/s)), int(math.Floor(float64(y)/s)))
 	}
 
-	if !d.touching {
+	if ids := ebiten.AppendTouchIDs(nil); len(ids) >= 2 {
+		d.touching = false
+		x0, y0 := ebiten.TouchPosition(ids[0])
+		x1, y1 := ebiten.TouchPosition(ids[1])
+		apart := math.Max(1, math.Hypot(float64(x1-x0), float64(y1-y0)))
+		if d.pinch == 0 {
+			d.pinch = apart
+		}
+		if by := pinched(d.pinch, apart); by != 0 {
+			d.pinch = apart
+			add(widget.Event{Kind: widget.Pinch, Pos: logical((x0+x1)/2, (y0+y1)/2), Notches: by, Touch: true})
+		}
+		d.fingers = true
+	} else if d.fingers { // the last finger of two does nothing
+		d.fingers, d.pinch = len(ids) > 0, 0
+	} else if !d.touching {
 		if ids := inpututil.AppendJustPressedTouchIDs(nil); len(ids) > 0 {
 			d.touch, d.touching = ids[0], true
 			d.pos = logical(ebiten.TouchPosition(d.touch))
@@ -141,7 +170,7 @@ func (d *deviceInput) Events() []widget.Event {
 			continue
 		}
 		if key, r := keyOf(k); key != widget.KeyNone {
-			add(widget.Event{Kind: widget.KeyDown, Key: key, Rune: r})
+			add(widget.Event{Kind: widget.KeyDown, Key: key, Rune: r, Held: held != 1})
 		}
 	}
 	d.runes = ebiten.AppendInputChars(d.runes[:0])

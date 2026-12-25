@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
@@ -88,13 +89,20 @@ func (a *App) mergeFleets() {
 	widget.Find[*widget.Button](d, allID).OnClick = all(true)
 	widget.Find[*widget.Button](d, noneID).OnClick = all(false)
 	d.Default.OnClick = func() {
-		a.Stack.Close(d)
 		var ids []uint16
+		merged := make([]bool, len(fleets))
 		for n, id := range fleets {
-			if chosen[n] {
-				ids = append(ids, id)
+			// QUIRK: a fleet that was not chosen when the tutorial refused does not come back
+			if !chosen[n] {
+				fleets[n] = client.None
+			} else if id != client.None {
+				ids, merged[n] = append(ids, id), true
 			}
 		}
+		if !a.tutorialAllowsMerge(merged) {
+			return
+		}
+		a.Stack.Close(d)
 		a.done(a.Game.Merge(ids))
 	}
 	d.Show(a.Stack)

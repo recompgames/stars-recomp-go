@@ -65,8 +65,13 @@ func (a *App) highDisplay() bool { return a.Stack.Size.Y >= 600 }
 
 // drawPart draws the picture of a part, a hull excepted.
 func (a *Assets) drawPart(c *widget.Canvas, p image.Point, picture uint16) {
-	n := int(picture)
-	a.part(c, fmt.Sprint(500+n>>5), square(slotSize, n&7, 3-n>>3&3), p)
+	sheet, from := partPicture(int(picture))
+	a.part(c, sheet, from, p)
+}
+
+// partPicture is where a picture is: 32 on a sheet, eight in a row, the first at the upper left.
+func partPicture(n int) (sheet string, at image.Rectangle) {
+	return fmt.Sprint(500 + n>>5), square(slotSize, n&7, n>>3&3)
 }
 
 // drawHullFrame draws the picture of a hull in its frame.

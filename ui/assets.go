@@ -38,7 +38,7 @@ func NewAssets(exe []byte) (*Assets, error) {
 			p, e := data.Image.Bitmap(r.ID)
 			if err = e; err == nil {
 				// the background of two sheets is the colour of the windows
-				if n := map[string]int{"437": 249, "178": 253}[r.ID]; n != 0 {
+				if n := map[string]int{"1079": 249, "178": 253}[r.ID]; n != 0 {
 					p.(*image.Paletted).Palette[n] = widget.Face
 				}
 				a.Bitmaps[r.ID] = ebiten.NewImageFromImage(p)

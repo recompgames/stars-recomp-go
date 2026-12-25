@@ -131,13 +131,18 @@ func (p *commandPane) waypointTile() *tile {
 		normalRows, smallRows                            = 4, 3
 	)
 	a := p.app
-	list := &widget.List{RowHeight: line + 2, Index: -1}
+	list := &widget.List{RowHeight: line, Index: -1}
 	list.OnSelect = func(n int) {
 		a.Game.SelectWaypoint(uint16(n))
 		a.Refresh()
 	}
 	list.DrawRow = func(c *widget.Canvas, n int, r image.Rectangle, selected bool) {
-		drawListLine(c, r, list.Rows[n], "", widget.Black, selected)
+		st := bold
+		if selected {
+			c.Fill(r, widget.Black)
+			st.Color = widget.White
+		}
+		c.Clip(r).Text(r.Min.Add(image.Pt(2, 0)), list.Rows[n], st)
 	}
 	repeat := &widget.CheckBox{Text: a.Text(repeatText)}
 	repeat.OnChange = func(on bool) {
@@ -163,7 +168,7 @@ func (p *commandPane) waypointTile() *tile {
 				list.Select(n)
 				list.OnSelect = choose
 			}
-			y = list.Rect.Max.Y + p.smaller(2, 1)
+			y = list.Rect.Max.Y + p.smaller(2, 0)
 			gauge = image.Rectangle{}
 			if g.Waypoint > 0 && len(g.Fleet.Waypoints) > 1 {
 				left := r.Min.X + max(bold.Width(a.Text(comingFrom)), bold.Width(a.Text(next)))
@@ -176,7 +181,7 @@ func (p *commandPane) waypointTile() *tile {
 			repeat.Checked = g.Fleet.Flags&engine.FleetRepeatsOrders != 0
 		},
 		draw: func(c *widget.Canvas, r image.Rectangle) {
-			g, y := a.Game, list.Rect.Max.Y+p.smaller(2, 1)
+			g, y := a.Game, list.Rect.Max.Y+p.smaller(2, 0)
 			ways := g.Fleet.Waypoints
 			diamond(c, mark)
 			caption, target, shown := comingFrom, "", int(g.Waypoint)
@@ -284,7 +289,7 @@ func (p *commandPane) compositionTile() *tile {
 	list.OnSelect = func(n int) {
 		if n >= 0 {
 			slot := slots()[n]
-			p.explain(subject{Kind: subjectDesign, Design: design(slot), Player: a.Game.Player, Ships: a.Game.Fleet.Ships(slot),
+			p.explain(subject{Kind: subjectDesign, Design: design(slot), Player: a.Game.Player, Ships: int(a.Game.Fleet.Ships(slot)),
 				Damage: a.Game.Fleet.Damage[slot]}, a.mouse.Pos)
 		}
 	}

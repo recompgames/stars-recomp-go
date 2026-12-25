@@ -101,7 +101,7 @@ func (a *App) netJoinDialog() {
 func (a *App) connect(code string, over int, address string) {
 	n := &netJoined{a: a, way: netplay.LAN{Address: address}, orders: make(chan []byte, 1), ended: make(chan struct{})}
 	if over == overInternet {
-		n.pear = netplay.NewPear(a.pearDir())
+		n.pear = a.newPear()
 		n.way = n.pear
 	}
 	n.ctx, n.cancel = context.WithCancel(context.Background())

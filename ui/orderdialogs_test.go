@@ -516,6 +516,42 @@ type testError string
 
 func (e testError) Error() string { return string(e) }
 
+func TestFleetTileMarks(t *testing.T) {
+	a, in := openGame(t, "ai_all/year_65", 1)
+	c := a.Game
+	// a damaged ship with a cloak, more fleets here, one of them on its way
+	for _, f := range c.Game.Fleets {
+		if f.Owner != c.Player || f.PlanetID == client.None {
+			continue
+		}
+		c.Show(engine.ObjectFleet, f.ID)
+		if len(c.MergeChoice()) > 2 {
+			break
+		}
+	}
+	id := c.ID
+	slot := slices.IndexFunc(c.Fleet.ShipCount[:], func(n uint16) bool { return n > 0 })
+	c.Fleet.Damage[slot] = 100<<7 | 100
+	c.SetFleet(&c.Fleet)
+	show(a, engine.ObjectFleet, id)
+	written(a)
+	a.Game.AddWaypoint(a.Game.Game.Positions[20])
+	a.mergeFleets()
+	if rows := widget.Find[*widget.List](a.Stack.Top(), 81).Rows; !slices.Contains(rows, c.FleetName(id)+" *") {
+		t.Error("no fleet has a star:", rows)
+	}
+	in.button(t, a, "Cancel")
+
+	others := inWindow[*widget.Button](a)
+	merges := slices.DeleteFunc(others, func(b *widget.Button) bool { return b.Text != buttonOf(t, a, "Merge").Text || b.Disabled })
+	if len(merges) == 0 {
+		t.Fatal("no Merge button")
+	}
+	in.press(t, a, widget.Event{Pos: middle(merges[len(merges)-1].Rect)})
+	expect(t, a, "Cancel")
+	in.button(t, a, "Cancel")
+}
+
 func TestSmallLayout(t *testing.T) {
 	a, _ := openGame(t, "turn_1", 1)
 	a.Settings.Layout = 2

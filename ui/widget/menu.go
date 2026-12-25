@@ -25,6 +25,7 @@ type Menu struct {
 	Base
 	Items []MenuItem
 	Index int // the marked entry, -1 = none
+	high  int // of an entry
 	// side is called when the left or right arrow has nothing to do here
 	side func(direction int)
 }
@@ -35,13 +36,16 @@ func OpenMenu(s *Stack, p image.Point, items []MenuItem) *Menu {
 }
 
 func openMenu(s *Stack, p image.Point, items []MenuItem, outside func(Event) bool, closed func()) *Menu {
-	m := &Menu{Items: items, Index: -1}
+	m := &Menu{Items: items, Index: -1, high: menuRow}
+	if s.Compact != nil {
+		m.high = s.Compact.Target
+	}
 	width, height, keys := 0, 4, 0
 	for _, item := range items {
 		shown, _ := mnemonic(item.Text)
 		width, keys = max(width, Style{}.Width(shown)), max(keys, Style{}.Width(item.Key))
-		if height += menuRow; item.Text == "" {
-			height -= menuRow - menuLine
+		if height += m.high; item.Text == "" {
+			height -= m.high - menuLine
 		}
 	}
 	size := image.Pt(menuMark+width+20+keys+12, height)
@@ -58,12 +62,15 @@ func (m *Menu) row(n int) image.Rectangle {
 	r := image.Rect(m.Rect.Min.X+2, m.Rect.Min.Y+2, m.Rect.Max.X-2, m.Rect.Min.Y+2)
 	for i := range n + 1 {
 		r.Min.Y = r.Max.Y
-		if r.Max.Y += menuRow; m.Items[i].Text == "" {
-			r.Max.Y -= menuRow - menuLine
+		if r.Max.Y += m.high; m.Items[i].Text == "" {
+			r.Max.Y -= m.high - menuLine
 		}
 	}
 	return r
 }
+
+// marked is the place of the marked entry.
+func (m *Menu) marked() image.Rectangle { return m.row(max(0, m.Index)) }
 
 func (m *Menu) at(p image.Point) int {
 	for n := range m.Items {
@@ -178,14 +185,14 @@ func (m *Menu) Draw(c *Canvas) {
 			if col == nil {
 				col = Black
 			}
-			p := r.Min.Add(image.Pt(6, 5))
+			p := r.Min.Add(image.Pt(6, (r.Dy()-8)/2))
 			c.Line(p.Add(image.Pt(0, 3)), p.Add(image.Pt(3, 6)), 1.5, col)
 			c.Line(p.Add(image.Pt(3, 6)), p.Add(image.Pt(8, 0)), 1.5, col)
 		}
 		r.Min.X, r.Max.X = r.Min.X+menuMark, r.Max.X-10
 		c.caption(r, item.Text, st)
 		if len(item.Items) > 0 {
-			c.Text(image.Pt(r.Max.X, r.Min.Y+2), "\u203a", st)
+			c.Text(image.Pt(r.Max.X, r.Min.Y+(r.Dy()-14)/2), "\u203a", st)
 		}
 		st.Align = 2
 		c.TextIn(r, item.Key, st)

@@ -82,23 +82,31 @@ func (st Style) Wrap(s string, width int) []string {
 type Canvas struct {
 	Image *ebiten.Image
 	Scale float64 // pixels of the image per logical pixel
+	// Offset is where the logical point 0, 0 lies in the image, in pixels.
+	Offset image.Point
 	// OnText, when it is set, is told of each text, so that a test sees what is written.
 	OnText func(p image.Point, s string)
 }
 
 func (c *Canvas) device(r image.Rectangle) image.Rectangle {
 	f := func(v int) int { return int(math.Round(float64(v) * c.Scale)) }
-	return image.Rect(f(r.Min.X), f(r.Min.Y), f(r.Max.X), f(r.Max.Y))
+	return image.Rect(f(r.Min.X), f(r.Min.Y), f(r.Max.X), f(r.Max.Y)).Add(c.Offset)
+}
+
+// point is the middle of a logical pixel in the image.
+func (c *Canvas) point(p image.Point) (x, y float32) {
+	f := func(v, offset int) float32 { return float32((float64(v)+0.5)*c.Scale) + float32(offset) }
+	return f(p.X, c.Offset.X), f(p.Y, c.Offset.Y)
 }
 
 // Clip returns a canvas that only draws inside r.
 func (c *Canvas) Clip(r image.Rectangle) *Canvas {
-	return &Canvas{Image: c.Image.SubImage(c.device(r)).(*ebiten.Image), Scale: c.Scale, OnText: c.OnText}
+	return &Canvas{Image: c.Image.SubImage(c.device(r)).(*ebiten.Image), Scale: c.Scale, Offset: c.Offset, OnText: c.OnText}
 }
 
 // ClipRect is the part that can be drawn on.
 func (c *Canvas) ClipRect() image.Rectangle {
-	b := c.Image.Bounds()
+	b := c.Image.Bounds().Sub(c.Offset)
 	return image.Rect(int(float64(b.Min.X)/c.Scale), int(float64(b.Min.Y)/c.Scale),
 		int(math.Ceil(float64(b.Max.X)/c.Scale)), int(math.Ceil(float64(b.Max.Y)/c.Scale)))
 }
@@ -131,19 +139,20 @@ func (c *Canvas) Sunken(r image.Rectangle, inside color.Color) {
 
 // Line draws from the middle of one pixel to the middle of another.
 func (c *Canvas) Line(from, to image.Point, width float64, col color.Color) {
-	f := func(v int) float32 { return float32((float64(v) + 0.5) * c.Scale) }
-	vector.StrokeLine(c.Image, f(from.X), f(from.Y), f(to.X), f(to.Y), float32(width*c.Scale), col, from.X != to.X && from.Y != to.Y)
+	x0, y0 := c.point(from)
+	x1, y1 := c.point(to)
+	vector.StrokeLine(c.Image, x0, y0, x1, y1, float32(width*c.Scale), col, from.X != to.X && from.Y != to.Y)
 }
 
 // Circle draws the edge of a circle, Disc a filled one.
 func (c *Canvas) Circle(middle image.Point, radius, width float64, col color.Color) {
-	f := func(v int) float32 { return float32((float64(v) + 0.5) * c.Scale) }
-	vector.StrokeCircle(c.Image, f(middle.X), f(middle.Y), float32(radius*c.Scale), float32(width*c.Scale), col, true)
+	x, y := c.point(middle)
+	vector.StrokeCircle(c.Image, x, y, float32(radius*c.Scale), float32(width*c.Scale), col, true)
 }
 
 func (c *Canvas) Disc(middle image.Point, radius float64, col color.Color) {
-	f := func(v int) float32 { return float32((float64(v) + 0.5) * c.Scale) }
-	vector.FillCircle(c.Image, f(middle.X), f(middle.Y), float32(radius*c.Scale), col, true)
+	x, y := c.point(middle)
+	vector.FillCircle(c.Image, x, y, float32(radius*c.Scale), col, true)
 }
 
 // Picture draws an image, scaled to r.
@@ -171,7 +180,7 @@ func (c *Canvas) Text(p image.Point, s string, st Style) {
 	}
 	var op text.DrawOptions
 	op.GeoM.Rotate(-st.Turn)
-	op.GeoM.Translate(math.Round(float64(p.X)*c.Scale), math.Round(float64(p.Y)*c.Scale))
+	op.GeoM.Translate(math.Round(float64(p.X)*c.Scale)+float64(c.Offset.X), math.Round(float64(p.Y)*c.Scale)+float64(c.Offset.Y))
 	if st.Color == nil {
 		st.Color = Black
 	}

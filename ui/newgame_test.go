@@ -170,8 +170,12 @@ func TestAdvancedNewGame(t *testing.T) {
 	if marks := ofType[*playerMark](t, a); len(marks) != 3 || !marks[0].Disabled {
 		t.Error("players", len(marks))
 	}
-	a.Game.Game.Players[1].StatusFlags |= 1
-	written(a)
+	other := &a.Game.Game.Players[1]
+	other.StatusFlags |= 1
+	name := a.Game.PlayerName(1, client.NameForm{Start: true, Plural: true, Article: true})
+	expect(t, a, name)
+	other.TurnFlags |= engine.PlayerTurnOut
+	expect(t, a, name+" (Deceased)")
 	page(t, a, pageNext)
 	page(t, a, pageFinish)
 	onlyWindow(t, a)

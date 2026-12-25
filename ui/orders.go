@@ -132,7 +132,7 @@ func (p *commandPane) stack() {
 	tops := [2]int{tileGap, tileGap}
 	for _, t := range p.tiles() {
 		column, height := 0, line+3
-		if t.second {
+		if t.second && p.app.layout != layoutPhone {
 			column = 1
 		}
 		if t.open {

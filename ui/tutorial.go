@@ -61,7 +61,7 @@ const (
 
 // isOpen tells whether a dialog of the original is on the screen.
 func (a *App) isOpen(template string) bool {
-	return slices.ContainsFunc(a.Stack.Layers(), func(w widget.Widget) bool {
+	return slices.ContainsFunc(append(a.Stack.Layers(), a.Stack.Floats...), func(w widget.Widget) bool {
 		d, ok := w.(*widget.Dialog)
 		return ok && d.Template == template
 	})
@@ -225,7 +225,7 @@ func (t *tutorial) begin() {
 		t.app.endTutorial(false)
 		return
 	}
-	t.app.Stack.Floats = []widget.Widget{&tutorialWatch{t: t}, t.window}
+	t.app.Stack.Floats = append(t.app.Stack.Floats, &tutorialWatch{t: t}, t.window)
 	t.show()
 }
 
@@ -365,6 +365,9 @@ func (a *App) endTutorial(restore bool) {
 		return
 	}
 	a.tutorial, a.Stack.Floats = nil, nil
+	if a.browser != nil {
+		a.Stack.Floats = []widget.Widget{a.browser.d}
+	}
 	a.keepPlace(tutorialPlace, t.window.Rect)
 	if a.Game != nil {
 		a.Game.Game.TutorialRuns = false

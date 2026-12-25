@@ -9,7 +9,6 @@ import (
 
 // rateDesigns gives the designs of a player the ratings that the scanners need while the files are written.
 func (y *year) rateDesigns(player uint16) {
-	const oldTechnology = 0x80 // of ShipDesign.Flags: its owner cannot build it any more
 	for n := range y.StarbaseDesigns[player] {
 		if d := &y.StarbaseDesigns[player][n]; !d.IsFree() {
 			cloak, _ := y.DesignCloakPercent(d, player)
@@ -39,6 +38,7 @@ func (y *year) writeFiles(orders []*files.Orders) *Result {
 			file = addYear(y.opt.OldTurns[player], file)
 		}
 		r.Turns[player] = file
+		y.markWhatPlayerSees(host) // so the ships of the others are counted in the next files
 		y.trace("write_game_file")
 	}
 	y.markWhatPlayerSees(host)

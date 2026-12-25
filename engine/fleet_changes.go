@@ -38,7 +38,7 @@ func (p *Planet) ChangeCargo(kind int, change int32) int32 {
 
 // ChangeCargo is that for a packet or salvage, which has minerals only.
 func (m *MapObject) ChangeCargo(kind int, change int32) int32 {
-	const unit = 100 // kT, of the size
+	const unit = 10 // kT, of the size
 	if kind >= Minerals {
 		return 0
 	}
@@ -196,9 +196,6 @@ func (g *Game) dropShips(f *Fleet, slot int, player uint16) {
 
 // DropQueued takes entries out of the production queue; a queue without entries goes away.
 func (p *Planet) DropQueued(drop func(ProdItem) bool) {
-	if len(p.Queue) == 0 {
-		return
-	}
 	if p.Queue = slices.DeleteFunc(p.Queue, drop); len(p.Queue) == 0 {
 		p.Queue = nil
 	}

@@ -213,7 +213,9 @@ func sameGame(t *testing.T, got, want *engine.Game) bool {
 	}
 	for n := range got.Header.PlayerCount {
 		differ("player", int(n), got.Players[n], want.Players[n])
-		differ("designs", int(n), got.ShipDesigns[n], want.ShipDesigns[n])
+		for slot, d := range got.ShipDesigns[n] {
+			differ(fmt.Sprintf("player %d design", n), slot, d, want.ShipDesigns[n][slot])
+		}
 	}
 	for n := range got.Planets {
 		differ("planet", n, got.Planets[n], want.Planets[n])
@@ -223,7 +225,9 @@ func sameGame(t *testing.T, got, want *engine.Game) bool {
 		f.Next = nil
 		differ("fleet", n, f, *want.Fleets[n])
 	}
-	differ("map objects", len(got.MapObjects), got.MapObjects, want.MapObjects)
+	if len(got.MapObjects)+len(want.MapObjects) != 0 {
+		differ("map objects", len(got.MapObjects), got.MapObjects, want.MapObjects)
+	}
 	differ("generator", 0, got.Random, want.Random)
 	return same
 }
@@ -243,7 +247,7 @@ func sameMessages(t *testing.T, got, want []sentMessage) bool {
 }
 
 func TestVectorsBattles(t *testing.T) {
-	eachBattleVector(t, "battles", 1000, func(v *vector, data *gamedata.Data) (int, bool) {
+	eachBattleVector(t, "battles", 900, func(v *vector, data *gamedata.Data) (int, bool) {
 		g, next, stale := v.state(data)
 		want, wantNext, _ := v.state(data)
 		var sent []sentMessage

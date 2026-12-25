@@ -28,9 +28,10 @@ const planetWasOwned = 32 // of Planet.Flags: it had an owner when this pass ove
 type Result struct {
 	Messages []Message
 	Battles  []files.Battle
-	GameOver bool     // somebody has won
-	Host     []byte   // the new host file
-	Turns    [][]byte // the new turn files by player
+	GameOver bool       // somebody has won
+	Rejected []Rejected // with Options.StrictOrders: the orders that were dropped
+	Host     []byte     // the new host file
+	Turns    [][]byte   // the new turn files by player
 }
 
 var errPlayers = errors.New("turn: more orders than players")
@@ -42,13 +43,16 @@ func Generate(g *engine.Game, t *files.Tables, orders []*files.Orders, opt Optio
 		return nil, errPlayers
 	}
 	y := newYear(g, t, opt)
+	var rejected []Rejected
 	for player, o := range orders {
 		if o == nil {
 			continue
 		}
-		if err := y.applyOrders(uint16(player), o.Log); err != nil {
-			return nil, err
+		bad := y.applyOrders(uint16(player), o.Log)
+		if len(bad) != 0 && !opt.StrictOrders {
+			return nil, bad[0]
 		}
+		rejected = append(rejected, bad...)
 		y.comments = append(y.comments, o.Comments...)
 	}
 	y.repairFirstSlots()
@@ -64,7 +68,7 @@ func Generate(g *engine.Game, t *files.Tables, orders []*files.Orders, opt Optio
 		y.rateDesigns(player)
 	}
 	r := y.writeFiles(orders)
-	r.Messages, r.Battles, r.GameOver = y.messages, y.battles, y.gameOver
+	r.Messages, r.Battles, r.GameOver, r.Rejected = y.messages, y.battles, y.gameOver, rejected
 	return r, nil
 }
 
@@ -128,13 +132,6 @@ func (y *year) runFleetOrderPhases(after bool) {
 	if !after {
 		y.deliverGifts()
 	}
-}
-
-// wearDownMapObjects: the original handles all objects in one walk. Minefields come first in the table, so the
-// salvage that a detonation leaves is worn down in the same year here too.
-func (y *year) wearDownMapObjects() {
-	y.wearDownMinefields()
-	y.wearDownPackets()
 }
 
 // repairFirstSlots: the first slot of a ship design must hold an engine.

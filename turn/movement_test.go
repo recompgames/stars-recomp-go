@@ -42,7 +42,7 @@ func TestVectorsRetarget(t *testing.T) {
 }
 func TestVectorsFleetFuel(t *testing.T) { stepVectors(t, "fleet_fuel", (*year).regenerateFleetFuel) }
 func TestVectorsWearMinefields(t *testing.T) {
-	stepVectors(t, "wear_minefields", (*year).wearDownMinefields)
+	stepVectors(t, "wear_minefields", (*year).wearDownMapObjects)
 }
 func TestVectorsSweepMines(t *testing.T) { stepVectors(t, "sweep_mines", (*year).sweepMines) }
 

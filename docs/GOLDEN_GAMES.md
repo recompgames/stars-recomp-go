@@ -92,6 +92,9 @@ Not reached by any game: stargates, detonated minefields, orders of a person, an
   that aims at a planet (`WAYPOINT_KEEPS_PLACE`, which has a meaning only when a fleet is followed). The C of the decomp differs from the original in
   this bit in `trait_ar` (years 7, 8), `trait_pp` (year 7) and `ar` (years 6, 34 to 37). Apart from that each turn of all games gives the same
   `.HST` and `.M` files and the same state in the C (`--replay`).
+- **What was in the memory.** The original makes the waypoint of a new fleet without clearing it, so bits 14 and 15 of its flags and the words of the
+  orders (which its task does not use) can hold anything. It happens in `ai_all` and `crowded`. `TestGoldenGames` leaves these and bit 13 out of the
+  comparison.
 - The orders files of the computer players hold more such remains: the last words of waypoint orders whose task does not use them (so also the length of
   the order, because zeros at the end are cut off), and the high bits of the slot in a design order.
 - **The C of the computer players is not proven.** With `--decomp`, where the C also plays the computer players, every game with computer players has

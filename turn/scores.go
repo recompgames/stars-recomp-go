@@ -96,16 +96,14 @@ func conditionValue(h *engine.GameHeader, condition int) int16 {
 		return (steps + 1) * 10
 	case engine.ConditionHighest, engine.ConditionYears:
 		return (steps + 3) * 10
-	case engine.ConditionsNeeded:
-		on := int16(0)
-		for other := range engine.ConditionsNeeded {
-			if other != engine.ConditionTechFields && h.VictoryConditions[other]&engine.ConditionCounts != 0 {
-				on++
-			}
-		}
-		return min(steps, on)
 	}
-	return steps
+	on := int16(0) // of ConditionsNeeded
+	for other := range engine.ConditionsNeeded {
+		if other != engine.ConditionTechFields && h.VictoryConditions[other]&engine.ConditionCounts != 0 {
+			on++
+		}
+	}
+	return min(steps, on)
 }
 
 // standing compares the players.

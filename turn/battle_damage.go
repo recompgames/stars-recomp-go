@@ -1,8 +1,6 @@
 package turn
 
 import (
-	"slices"
-
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
 )
@@ -78,8 +76,8 @@ func (f *fight) hitStarbase(t *engine.BattleToken, hit *engine.BattleHit, damage
 		f.baseDestroyed = true
 		if f.g.Players[planet.Owner].PrimaryTrait() != engine.TraitAlternateReality {
 			planet.Flags &^= engine.PlanetHasStarbase
-			dropQueuedShips(planet)
-			dropQueuedPackets(planet)
+			planet.DropQueuedShips()
+			planet.DropQueuedPackets()
 		}
 	} else {
 		part := uint16(engine.Idiv32(damage*wholeShip, strength))
@@ -244,35 +242,6 @@ func salvageLostShips(g *engine.Game, lost *engine.Fleet, heap **engine.MapObjec
 	}
 	if total != 0 {
 		addSalvage(g, heap, minerals, lost.Owner, lost.X, lost.Y)
-	}
-}
-
-// dropQueued takes entries out of the production queue of a planet; a queue without entries goes away.
-func dropQueued(p *engine.Planet, drop func(engine.ProdItem) bool) {
-	if len(p.Queue) == 0 {
-		return
-	}
-	if p.Queue = slices.DeleteFunc(p.Queue, drop); len(p.Queue) == 0 {
-		p.Queue = nil
-	}
-}
-
-// dropQueuedPackets: a planet lost its mass driver, so no packets are built any more.
-func dropQueuedPackets(p *engine.Planet) {
-	dropQueued(p, func(i engine.ProdItem) bool {
-		return i.Class() == engine.ProdClassPlanet && i.Item() >= engine.ProdPacketIronium && i.Item() <= engine.ProdPacketMixed
-	})
-}
-
-// dropQueuedShips: a planet lost its dock, so no ships are built any more, and starbases are begun anew.
-func dropQueuedShips(p *engine.Planet) {
-	dropQueued(p, func(i engine.ProdItem) bool {
-		return i.Class() == engine.ProdClassShip && i.Item() < engine.StarbaseDesignBase
-	})
-	for n, i := range p.Queue {
-		if i.Class() == engine.ProdClassShip {
-			p.Queue[n] = i.WithPercent(0)
-		}
 	}
 }
 

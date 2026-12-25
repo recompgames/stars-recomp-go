@@ -69,7 +69,7 @@ func TestMineDecay(t *testing.T) {
 			y.Positions = append(y.Positions, engine.Point{X: 1300 + uint16(n), Y: 1300})
 			y.Header.PlanetCount++
 		}
-		if y.wearDownMinefields(); m.MineCount() != c.want {
+		if y.wearDownMapObjects(); m.MineCount() != c.want {
 			t.Errorf("%+v: %d mines are left", c, m.MineCount())
 		}
 	}

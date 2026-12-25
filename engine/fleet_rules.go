@@ -451,3 +451,52 @@ func WholeDistance(distance float64) int16 {
 	const almostOne = 0.9999 // fuel_almost_one of the rules
 	return int16(F80FromFloat64(distance).Add(F80FromFloat64(almostOne)).Ftol())
 }
+
+// BestWarp is the warp that suits the engines of all ships of a fleet: not a wasteful one and, unless fastest
+// is wanted, a slower one that needs no fuel at all. It is 0 when a ship has no engine.
+func (g *Game) BestWarp(f *Fleet, fastest bool) int {
+	const (
+		wasteful, topWarp, safeWarp = 120, 10, 9
+		freeWarps, slowestFree      = 3, 4
+		interspace10, transStar10   = 7, 9
+		mizerScoop, galaxyScoop     = 14, 15
+	)
+	warp := topWarp
+	for n := range f.ShipCount {
+		if f.Ships(n) <= 0 {
+			continue
+		}
+		d := &g.ShipDesigns[f.Owner][n]
+		slot := slices.IndexFunc(d.Slots[:d.SlotCount], func(s DesignSlot) bool { return s.Category == PartsEngines })
+		if slot < 0 {
+			return 0
+		}
+		item := d.Slots[slot].Item
+		use, scoop := g.Part(PartsEngines, item).FuelUse, item == mizerScoop || item == galaxyScoop
+		for warp > 0 && use[warp] > wasteful {
+			warp--
+		}
+		if warp > 0 && use[warp] > 0 && !fastest && !scoop {
+			for less := 1; less <= freeWarps && warp >= slowestFree+less; less++ {
+				if use[warp-less] == 0 {
+					warp -= less
+					break
+				}
+			}
+		}
+		if warp == topWarp && !scoop && (item < interspace10 || item > transStar10) {
+			warp = safeWarp
+		}
+	}
+	return warp
+}
+
+// EqualDesign is the ship design of a player with the same hull and parts as d, or -1.
+func (g *Game) EqualDesign(d *ShipDesign, player uint16) int {
+	const old = 128 // of ShipDesign.Flags; QUIRK: designs that the player can still build do not count
+	same := func(a, b DesignSlot) bool { return a == b || a.Count == 0 && b.Count == 0 }
+	return slices.IndexFunc(g.ShipDesigns[player][:], func(own ShipDesign) bool {
+		return own.Flags&(DesignFree|old) == old && own.Hull == d.Hull && own.SlotCount == d.SlotCount &&
+			slices.EqualFunc(own.Slots[:own.SlotCount], d.Slots[:d.SlotCount], same)
+	})
+}

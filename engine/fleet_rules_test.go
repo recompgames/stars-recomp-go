@@ -52,3 +52,26 @@ func TestFuelConstants(t *testing.T) {
 		}
 	}
 }
+
+func TestEqualDesign(t *testing.T) {
+	const old = 128
+	g := &Game{}
+	for n := range g.ShipDesigns[1] {
+		g.ShipDesigns[1][n].Flags = DesignFree
+	}
+	d := ShipDesign{Hull: 3, SlotCount: 2, Slots: [DesignSlots]DesignSlot{{Category: PartsEngines, Item: 2, Count: 1}, {Item: 7}}}
+	own := &g.ShipDesigns[1][4]
+	*own = d
+	if got := g.EqualDesign(&d, 1); got != -1 {
+		t.Errorf("a design that can still be built counts: %d", got)
+	}
+	own.Flags = old
+	own.Slots[1].Item = 9 // an empty slot has no part
+	if got := g.EqualDesign(&d, 1); got != 4 {
+		t.Errorf("slot %d, want 4", got)
+	}
+	own.Slots[0].Count = 2
+	if got := g.EqualDesign(&d, 1); got != -1 {
+		t.Errorf("another number of engines is equal: %d", got)
+	}
+}

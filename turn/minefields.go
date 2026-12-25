@@ -335,19 +335,6 @@ func (y *year) shrinkMinefield(field *engine.MapObject, player uint16) {
 	*field.KnownToMask() |= playerBit(player)
 }
 
-// wearDownMinefields: minefields decay and detonate (step 7, the minefields of wear_down_map_objects).
-func (y *year) wearDownMinefields() {
-	for _, f := range y.Fleets {
-		f.Flags &^= fleetBlownUp
-	}
-	for n := 0; n < len(y.MapObjects); n++ {
-		if m := y.MapObjects[n]; m.Kind() == engine.KindMinefield && y.wearDownMinefield(m) {
-			y.RemoveMapObject(m)
-			n--
-		}
-	}
-}
-
 // wearDownMinefield: a field loses 2 percent, 4 more for each planet in it, or 1 for the race of space
 // demolition, and 25 more when it goes off. It tells whether the field is gone.
 func (y *year) wearDownMinefield(m *engine.MapObject) bool {

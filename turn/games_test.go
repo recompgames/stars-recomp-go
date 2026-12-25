@@ -1,6 +1,8 @@
 package turn
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -123,30 +125,46 @@ func compareStages(want, have []stageState) string {
 	return ""
 }
 
-// knownRemains: in these years the original leaves WAYPOINT_KEEPS_PLACE at a planet by chance (GOLDEN_GAMES.md).
-func knownRemains(diffs []string, want, have []*engine.Game) []string {
-	if len(want) != len(have) {
-		return diffs
-	}
-	allowed := map[string]bool{}
-	for n := range want {
-		for _, f := range want[n].Fleets {
-			g := have[n].FleetByID(f.ID)
-			if g == nil || len(g.Waypoints) != len(f.Waypoints) {
-				continue
-			}
-			for k, w := range f.Waypoints {
-				h := g.Waypoints[k]
-				if w.TargetKind() == engine.WaypointPlanet && w.Flags^h.Flags == engine.WaypointKeepsPlace {
-					allowed[fmt.Sprintf("fleet %d Waypoints[%d] Flags = %d, want %d", f.ID, k, h.Flags, w.Flags)] = true
-				}
-			}
+// withoutRemains takes out of the blocks what the original leaves in waypoints by chance (GOLDEN_GAMES.md): high
+// bits of the flags at a planet, and the orders of a task that has none. They are what the memory held before.
+func withoutRemains(blocks []files.Block) []files.Block {
+	const withOrders, short, shortSize, unused = 19, 20, 8, engine.WaypointKeepsPlace | 0xc000
+	blocks = slices.Clone(blocks)
+	for n := range blocks {
+		b := &blocks[n]
+		if b.Type != withOrders && b.Type != short || len(b.Data) < shortSize {
+			continue
+		}
+		b.Data = slices.Clone(b.Data)
+		w := engine.Waypoint{Flags: binary.LittleEndian.Uint16(b.Data[6:])}
+		if w.TargetKind() == engine.WaypointPlanet {
+			binary.LittleEndian.PutUint16(b.Data[6:], w.Flags&^unused)
+		}
+		switch w.Task() {
+		case engine.TaskTransport, engine.TaskLayMines, engine.TaskPatrol, engine.TaskTransfer:
+		default:
+			b.Type, b.Data = short, b.Data[:shortSize]
 		}
 	}
-	return slices.DeleteFunc(diffs, func(d string) bool {
-		_, field, _ := strings.Cut(d, ": ")
-		return allowed[field]
-	})
+	return blocks
+}
+
+// compareTurnFiles is compareFiles without the differences that are only such remains.
+func compareTurnFiles(name string, want, have []byte, universe *engine.Game, tables *files.Tables) []string {
+	diffs := compareFiles(name, want, have, universe, tables)
+	if len(diffs) == 0 {
+		return nil
+	}
+	a, ha, errA := files.ReadAll(want, tables.Seeds)
+	b, hb, errB := files.ReadAll(have, tables.Seeds)
+	if errA != nil || errB != nil || ha.Turn != hb.Turn || ha.Player() != hb.Player() {
+		return diffs
+	}
+	same := func(a, b files.Block) bool { return a.Type == b.Type && (a.Type == 8 || bytes.Equal(a.Data, b.Data)) }
+	if slices.EqualFunc(withoutRemains(a), withoutRemains(b), same) {
+		return nil
+	}
+	return diffs
 }
 
 // playYear makes the turn of a saved year and tells what differs from the next one.
@@ -190,27 +208,19 @@ func playYear(game string, state savedState, stages []stageState, tables *files.
 	if err != nil {
 		return "", nil, err
 	}
+	made, _, err := files.ReadHost(r.Host, next.universe, tables) // without the empty fleets
+	if err == nil {
+		err = made.CheckInvariants()
+	}
+	if err != nil {
+		return "", nil, err
+	}
 	stage = compareStages(stages, have)
 	for n := range next.turns {
 		name := fmt.Sprintf("GOLD.M%d", n+1)
-		d := compareFiles(name, next.turns[n], r.Turns[n], next.universe, tables)
-		if len(d) > 0 {
-			a, _, errA := files.ReadTurnYears(next.turns[n], next.universe, tables)
-			b, _, errB := files.ReadTurnYears(r.Turns[n], next.universe, tables)
-			if errA == nil && errB == nil {
-				d = knownRemains(d, a, b)
-			}
-		}
-		diffs = append(diffs, d...)
+		diffs = append(diffs, compareTurnFiles(name, next.turns[n], r.Turns[n], next.universe, tables)...)
 	}
-	d := compareFiles("GOLD.HST", next.host, r.Host, next.universe, tables)
-	if len(d) > 0 {
-		a, _, errA := files.ReadHost(next.host, next.universe, tables)
-		b, _, errB := files.ReadHost(r.Host, next.universe, tables)
-		if errA == nil && errB == nil {
-			d = knownRemains(d, []*engine.Game{a}, []*engine.Game{b})
-		}
-	}
+	d := compareTurnFiles("GOLD.HST", next.host, r.Host, next.universe, tables)
 	return stage, append(d, diffs...), nil
 }
 

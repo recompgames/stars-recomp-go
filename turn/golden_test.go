@@ -227,12 +227,6 @@ func goldenTurn(t *testing.T, trace func(stage string, a, b int32)) (g, want *en
 	if err != nil || h == nil {
 		t.Fatalf("orders of the tutorial: %v", err)
 	}
-	for _, order := range h.Log { // TODO(P6.1): applyOrders does this
-		if c, _ := order.Decode(tables); c != nil {
-			q := c.(files.ProductionOrder)
-			g.PlanetByID(q.Planet).Queue = slices.Clone(q.Queue)
-		}
-	}
 	g.Random = tutorialRandom
 	r, err = Generate(g, tables, []*files.Orders{h}, Options{OldTurns: start.turns, Trace: trace})
 	if err != nil {
@@ -389,7 +383,7 @@ func TestEmptyTurnDraws(t *testing.T) {
 	rules.ResearchLevelCosts = make([]uint32, 27)
 	rules.RaceAttributeLowest, rules.RaceAttributeHighest = make([]int8, engine.RaceAttrs), make([]int8, engine.RaceAttrs)
 	rules.RacePointsLesserTraits, rules.RacePointsPrimaryTraits = make([]int16, 14), make([]int16, 10)
-	g.Header.PlayerCount = 3
+	g.Header.PlayerCount, g.Header.Flags80 = 3, engine.GameNoRandomEvents
 	g.BattlePlans[2] = make([]engine.BattlePlan, 1)
 	g.Header.PlanetCount = 3
 	for n := range uint16(3) {

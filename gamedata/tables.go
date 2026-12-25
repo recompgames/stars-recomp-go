@@ -110,6 +110,7 @@ type Design struct {
 	Minerals     Minerals     `json:"minerals"`
 	Picture      uint16       `json:"picture"`
 	DockCapacity uint16       `json:"dock_capacity"`
+	Unknown36    [2]uint8     `json:"-"` // not in the extractor's output
 	Strength     uint16       `json:"strength"`
 	Slots        []DesignSlot `json:"slots"`
 	Flags        uint8        `json:"flags"`
@@ -363,7 +364,7 @@ func readDesign(raw []byte) Design {
 	return Design{
 		Hull: get[uint16](raw, 0), Name: cText(raw[8:40]), Mass: get[uint16](raw, 40), Resources: get[uint16](raw, 42),
 		Minerals: get[Minerals](raw, 44), Picture: get[uint16](raw, 50), DockCapacity: get[uint16](raw, 52),
-		Strength: get[uint16](raw, 56), Slots: readSlots(raw), Flags: raw[124],
+		Unknown36: get[[2]uint8](raw, 54), Strength: get[uint16](raw, 56), Slots: readSlots(raw), Flags: raw[124],
 	}
 }
 

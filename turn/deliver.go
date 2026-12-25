@@ -60,7 +60,7 @@ func (y *year) deliverStarbase(p *engine.Planet, n uint16) bool {
 	if p.HasStarbase() {
 		old := &designs[p.StarbaseSlot()]
 		if int16(old.Hull) > int16(d.Hull) {
-			dropQueuedShips(p)
+			p.DropQueuedShips()
 		}
 		old.TotalRemaining--
 	} else {
@@ -71,7 +71,7 @@ func (y *year) deliverStarbase(p *engine.Planet, n uint16) bool {
 		p.DriverTarget = p.DriverTarget&^engine.TargetWarpMask | uint16(two+warp-engine.TargetWarpBase)<<engine.TargetWarpShift&engine.TargetWarpMask
 	} else {
 		p.DriverTarget &^= engine.TargetWarpMask | engine.TargetPlanetMask
-		dropQueuedPackets(p)
+		p.DropQueuedPackets()
 	}
 	d.TotalBuilt++
 	d.TotalRemaining++

@@ -689,3 +689,16 @@ func (g *Game) BattleRating(d *ShipDesign) uint32 {
 	beams += uint32(faster * int32(beams) / 10)
 	return beams + torpedoes + bombs
 }
+
+// DesignFromTemplate is a ready-made ship design of the game as a record.
+func DesignFromTemplate(t *gamedata.Design) ShipDesign {
+	d := ShipDesign{
+		Hull: t.Hull, Mass: t.Mass, Resources: t.Resources, Minerals: t.Minerals, Picture: t.Picture, DockCapacity: t.DockCapacity,
+		Unknown36: t.Unknown36, Strength: t.Strength, SlotCount: uint8(len(t.Slots)), Version: CurrentRecordVersion, Flags: t.Flags, TurnDesigned: 1,
+	}
+	d.Name.Set(t.Name)
+	for n, s := range t.Slots {
+		d.Slots[n] = DesignSlot(s)
+	}
+	return d
+}

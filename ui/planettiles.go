@@ -173,7 +173,7 @@ func (p *commandPane) productionTile() *tile {
 		normalRows, smallRows         = 5, 3
 	)
 	a := p.app
-	queue := &widget.List{RowHeight: line + 2, Index: -1, OnOpen: func(int) { a.Command(CmdProduction) }}
+	queue := &widget.List{RowHeight: line + 2, Index: -1}
 	queue.DrawRow = func(c *widget.Canvas, n int, r image.Rectangle, selected bool) {
 		a.drawQueueLine(c, &a.Game.Planet, n, r, selected)
 	}

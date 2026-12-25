@@ -22,10 +22,10 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | tools/coverage | 99.2 % (1 of 120) |
 | tools/icon | 94.0 % (3 of 50) |
 | tools | 88.6 % (9 of 79) |
-| ui | UIPCT |
+| ui | 99.2 % (72 of 8528) |
 | ui/widget | 100 % |
 | ui/font | 80 % (1 of 5) |
-| cmd/stars | 33 % (6 of 9: `main` alone) |
+| cmd/stars | 40.7 % (16 of 27: `main` alone) |
 
 ## Functions with blocks that no test runs
 

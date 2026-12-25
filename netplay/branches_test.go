@@ -77,7 +77,8 @@ func TestBrokenHello(t *testing.T) {
 		err   error
 	}{
 		{"nothing", script(), 9, false, io.EOF},
-		{"another version", script(hello(2)...), 9, true, errProtocol},
+		{"another version", script(hello(2)...), 9, false, errOtherVersion},
+		{"a hello of the wrong length", script(message(msgHello, 2)...), 9, true, errProtocol},
 		{"gone before our hello", script(hello(protocolVersion)...), 0, false, errTest},
 		{"gone before the proof", script(hello(protocolVersion)...), 9, false, io.EOF},
 		{"no proof", script(append(hello(protocolVersion), message(msgStatus)...)...), 9, true, errProtocol},
@@ -104,6 +105,49 @@ func TestBrokenHello(t *testing.T) {
 			t.Errorf("client, %s: %v, want %s", c.name, err, c.err)
 		}
 	}
+}
+
+// A player with another version learns it from the host's hello, and nothing else is sent.
+func TestOtherVersion(t *testing.T) {
+	keys, _ := testKeys()
+	c := script(hello(protocolVersion + 1)...)
+	if wrong, err := hostHello(c, &keys); wrong || err != errOtherVersion {
+		t.Errorf("host: %t, %v", wrong, err)
+	}
+	sent := c.out.Bytes()
+	if len(sent) != 5+helloSize || sent[4] != msgHello || sent[5] != protocolVersion {
+		t.Fatalf("the host sent %x", sent)
+	}
+	sent[5]-- // to a client of this program the host now has another version
+	if err := clientHello(script(sent...), &keys); err == nil || err.Error() != "the host uses another version of network play" {
+		t.Errorf("client: %v", err)
+	}
+}
+
+// Who has failed too often in the meantime gets no answer, even with the right code.
+func TestBlockedDuringHello(t *testing.T) {
+	tb := newTable(t)
+	keys, _ := testKeys()
+	for range maxFailures {
+		tb.srv.failures.fail("c", tb.clock.now())
+	}
+	a, b := net.Pipe()
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		tb.srv.talk(memConn{a, "c"})
+		a.Close()
+	}()
+	if err := clientHello(memConn{b, "h"}, &keys); err != nil {
+		t.Fatal(err)
+	}
+	b.SetDeadline(time.Now().Add(10 * time.Second))
+	b.Write(message(msgStatus)) // nobody reads it
+	if n, err := b.Read(make([]byte, 1)); n != 0 || err != io.EOF {
+		t.Errorf("an answer: %d, %v", n, err)
+	}
+	b.Close()
+	<-ended
 }
 
 func TestBrokenMessages(t *testing.T) {
@@ -408,7 +452,7 @@ func TestPearWaitingConnections(t *testing.T) {
 	}
 	go func() { _, err := p.Join(ctx, [32]byte{2}); joined <- result{nil, err} }()
 	time.Sleep(20 * time.Millisecond)
-	w.bridge.Ended()
+	w.bridge.Ended(w.session)
 	if r := <-joined; r.err != errPearEnded {
 		t.Errorf("Join when the program ends: %v", r.err)
 	}

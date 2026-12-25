@@ -37,7 +37,6 @@ var (
 	errResearch   = errors.New("no such division of research")
 	errRelations  = errors.New("too few relations")
 	errLivedIn    = errors.New("people live in starbases of this design")
-	errElsewhere  = errors.New("the waypoint is not where its planet is")
 	errNotThere   = errors.New("more than there is")
 	errItem       = errors.New("a production item that does not exist")
 )
@@ -69,6 +68,9 @@ func (y *year) applyOrders(player uint16, log []files.Order) (rejected []Rejecte
 		if err := o.carryOut(order); err != nil {
 			rejected = append(rejected, Rejected{player, n, err})
 		}
+	}
+	if o.strict {
+		rejected = append(rejected, o.dropUnfinished(log)...)
 	}
 	return rejected
 }
@@ -199,7 +201,7 @@ func (o *orders) withFleet(id uint16, do func(f *engine.Fleet) error) error {
 }
 
 // checkOwner refuses what an honest client never writes and the original does not look for: orders for things
-// of others, and more cargo or ships than there are.
+// of others, more cargo or ships than there are, and the rest of what strict.go lists.
 func (o *orders) checkOwner(command files.Command) error {
 	own := func(ids ...uint16) error {
 		for _, id := range ids {
@@ -213,14 +215,15 @@ func (o *orders) checkOwner(command files.Command) error {
 	case files.CargoOrder:
 		return o.checkCargo(c)
 	case files.DeleteWaypointOrder:
-		return own(c.Fleet)
-	case files.WaypointOrder:
-		// A fleet that arrives beside its planet would leave a host file that nobody can read.
-		w := &c.Waypoint
-		if w.TargetKind() == engine.WaypointPlanet && int(w.TargetID) < len(o.Positions) && o.Positions[w.TargetID] != (engine.Point{X: w.X, Y: w.Y}) {
-			return errElsewhere
+		if err := own(c.Fleet); err != nil {
+			return err
 		}
-		return own(c.Fleet)
+		return o.checkDeletedWaypoint(c)
+	case files.WaypointOrder:
+		if err := own(c.Fleet); err != nil {
+			return err
+		}
+		return o.checkWaypoint(c)
 	case files.RepeatOrder:
 		return own(c.Fleet)
 	case files.WaypointTaskOrder:
@@ -232,7 +235,10 @@ func (o *orders) checkOwner(command files.Command) error {
 	case files.FleetNameOrder:
 		return own(c.Fleet)
 	case files.MergeFleetsOrder:
-		return own(c.Fleets...)
+		if err := own(c.Fleets...); err != nil {
+			return err
+		}
+		return o.checkSamePlace(c.Fleets...)
 	case files.MoveShipsOrder:
 		from, to := o.FleetByID(c.From), o.FleetByID(c.To)
 		if from == nil || to == nil {
@@ -246,18 +252,26 @@ func (o *orders) checkOwner(command files.Command) error {
 				return errNotThere
 			}
 		}
-		return own(c.From, c.To)
-	case files.DesignOrder:
-		// Where people live in starbases a colony that loses its own has room for nobody, and the original divides by that.
-		if slot := int(c.Number) - engine.StarbaseDesignBase; c.Delete && slot >= 0 && o.Players[o.player].LivesInStarbases() &&
-			slices.ContainsFunc(o.Planets, func(p engine.Planet) bool {
-				return p.Owner == o.player && p.HasStarbase() && int(p.StarbaseSlot()) == slot
-			}) {
-			return errLivedIn
+		if err := own(c.From, c.To); err != nil {
+			return err
 		}
+		return o.checkSamePlace(c.From, c.To)
+	case files.DesignOrder:
+		if uint16(c.Player) == o.player {
+			return o.checkDesign(c)
+		}
+	case files.ProductionOrder:
+		return o.checkProduction(c)
 	case files.DetonateOrder:
-		if m := o.MapObjectByID(c.Object); m != nil && m.Owner() != o.player {
+		m := o.MapObjectByID(c.Object)
+		if m == nil || m.Kind() != engine.KindMinefield {
+			return errNoObject
+		}
+		if m.Owner() != o.player {
 			return errNotOwn
+		}
+		if m.MineType() != engine.MineStandard || o.Players[o.player].PrimaryTrait() != engine.TraitSpaceDemolition {
+			return errRace
 		}
 	}
 	return nil
@@ -360,6 +374,12 @@ func (o *orders) checkCargo(c files.CargoOrder) error {
 				return errNotOwn
 			}
 		}
+	}
+	if c.ToKind == engine.ObjectMapObject && to.object.Kind() != engine.KindPacket {
+		return errNoObject
+	}
+	if at := o.place(from, engine.Point{}); o.place(to, at) != at {
+		return errElsewhere
 	}
 	return nil
 }
@@ -613,31 +633,37 @@ func (o *orders) changeDesign(c files.DesignOrder) error {
 		table = o.StarbaseDesigns[o.player][:]
 		slot -= engine.StarbaseDesignBase
 	}
-	count := func(more int16) {
-		if starbase {
-			p.AddStarbaseDesigns(more)
-		} else {
-			p.DesignCount += uint8(more)
-		}
-	}
-	d := &table[slot]
 	if c.Delete {
-		if !d.IsFree() {
-			o.RemoveDesign(uint16(c.Number), o.player)
-			d.Flags |= engine.DesignFree
-			count(-1)
-		}
+		o.removeDesign(uint16(c.Number))
 		return nil
 	}
+	d := &table[slot]
 	if !d.IsFree() && d.TotalRemaining != 0 || !o.validDesign(&c.Design, starbase) {
 		return errDesign
 	}
-	if d.IsFree() {
-		count(1)
+	if d.IsFree() && starbase {
+		p.AddStarbaseDesigns(1)
+	} else if d.IsFree() {
+		p.DesignCount++
 	}
 	*d = c.Design
 	o.RecomputeDesignStats(d, o.player)
 	return nil
+}
+
+func (o *orders) removeDesign(number uint16) {
+	p := &o.Players[o.player]
+	if number < engine.StarbaseDesignBase {
+		if d := &o.ShipDesigns[o.player][number]; !d.IsFree() {
+			o.RemoveDesign(number, o.player)
+			d.Flags |= engine.DesignFree
+			p.DesignCount--
+		}
+	} else if d := &o.StarbaseDesigns[o.player][number-engine.StarbaseDesignBase]; !d.IsFree() {
+		o.RemoveDesign(number, o.player)
+		d.Flags |= engine.DesignFree
+		p.AddStarbaseDesigns(-1)
+	}
 }
 
 // validDesign: a new design has no ships yet, a hull of its kind and parts that exist.
@@ -671,6 +697,9 @@ func (o *orders) changeProduction(c files.ProductionOrder) error {
 	if len(c.Queue) == 0 {
 		p.Queue = nil
 		return nil
+	}
+	if o.strict {
+		honestProgress(p.Queue, c.Queue)
 	}
 	for n, item := range c.Queue {
 		if item.Percent() == 0 {

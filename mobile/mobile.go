@@ -71,6 +71,11 @@ func ExportFile(name string) []byte {
 	return data
 }
 
+// Background is called when the player may not come back: what was not saved is
+// kept for the next start. It answers like ImportProgram, and waits for the game's
+// own goroutine, so the view must still run.
+func Background() string { return text(app.KeepDraft()) }
+
 // Select and Back are the keys of a remote control, and Back also the gesture of
 // a phone, that the view does not hand to the game.
 func Select(down bool) { app.Select(down) }

@@ -164,6 +164,15 @@ func (s *Stack) Close(root Widget) {
 	}
 }
 
+// OnClose has closed called when a window that is open goes away.
+func (s *Stack) OnClose(root Widget, closed func()) {
+	for _, l := range s.layers {
+		if l.root == root {
+			l.closed = closed
+		}
+	}
+}
+
 // ClosePopups closes the menus and lists at the top.
 func (s *Stack) ClosePopups() {
 	for l := s.top(); l != nil && l.popup; l = s.top() {

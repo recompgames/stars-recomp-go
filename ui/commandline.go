@@ -148,7 +148,8 @@ func (a *App) followLine() {
 		p.hash, p.text = engine.PasswordHash(client.Bytes(l.password)), l.password
 	}
 	switch {
-	case l.file == "": // the title stays
+	case l.file == "": // the title stays, but for a turn that was not saved
+		a.openDraft()
 	case l.create:
 		a.createFromFile()
 	case l.generate:

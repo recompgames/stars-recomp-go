@@ -100,7 +100,7 @@ func (a *App) editProduction() {
 	panel.Rect = body
 	x.Kids = append([]widget.Widget{panel}, x.Kids...)
 	x.open()
-	x.Show(a.Stack)
+	a.showAt(x.Dialog, productionPlace)
 }
 
 // open begins with the queue of the commanded planet.
@@ -261,6 +261,7 @@ func (x *productionDialog) customize() {
 	before, sets := a.Settings.Productions, a.templates()
 	a.Settings.Productions = sets
 	a.customize(presetDialog{
+		place: templatePlace,
 		title: title, renameTitle: renameTitle, fixed: true,
 		name:    func(n int) *string { return &sets[n].Name },
 		fill:    func(n int) { sets[n].Kind, sets[n].Items = x.edit.Template() },

@@ -13,16 +13,16 @@ and reads its pictures, texts and tables from it. Nothing of the original is in 
 | `stars-<version>-linux-amd64.tar.gz` | Linux with X11 or XWayland and OpenGL |
 | `stars-<version>-linux-arm64.tar.gz` | the same on arm64; no play over the internet, because there is no pinned network runtime for it |
 | `stars-<version>-macos-arm64.zip`, `...-macos-amd64.zip` | macOS 12 or later, Apple or Intel processor |
-| APK | Android 10 or later, phone and TV in one package |
+| `stars-<version>-android-<processor>.apk` | Android 10 or later, phone and TV: `arm64-v8a` for nearly all phones, `armeabi-v7a` for older ones and many televisions, `x86_64` for emulators |
 | `starshost-<version>-<system>.zip` | the host on the command line, for games by e-mail |
 
 The desktop packages are not signed by a known developer. macOS refuses the first start until you allow it in System Settings, Privacy &
-Security; Windows shows a warning. The Android package is a debug build.
+Security; Windows shows a warning. The Android packages are debug builds.
 
 ### Android
 
-Android 10 (API level 29) is the oldest version that the network runtime runs on. The package has the libraries for three processors and is
-about 250 MB large. Files of a game come in and go out through the file menu, "open with" and the share sheet.
+Android 10 (API level 29) is the oldest version that the network runtime runs on. Each package is 75 to 95 MB
+large, most of it this runtime. If one does not install, try that of another processor. Files of a game come in and go out through the file menu, "open with" and the share sheet.
 
 A television has no file picker. Copy the program into the app's folder with a computer that has `adb`:
 
@@ -33,6 +33,9 @@ A television has no file picker. Copy the program into the app's folder with a c
 
 On the map the arrows go to the next planet or fleet, select chooses it, and a long select opens a menu with everything else. In a picture, such as
 the hull in the ship designer, select starts a cross that the arrows move; back ends it. While a window of the tutorial is open, back goes to it.
+
+When you leave the app with orders that are not saved, it keeps them in a draft and shows them again at the next start, also when Android has
+ended it in the meantime. They are not saved or submitted by that: File, Save is still needed, and closing the turn still asks.
 
 A player who hosts a network game must keep the app open: Android stops the network of an app in the background.
 

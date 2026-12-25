@@ -339,11 +339,11 @@ func TestPlaceOf(t *testing.T) {
 		t.Error("the first place is", got)
 	}
 	a.keepPlace("p", image.Rect(5000, 5000, 5100, 5100))
-	if got := a.placeOf("p", r); got != image.Rect(760, 560, 860, 660) {
+	if got := a.placeOf("p", r); got != image.Rect(700, 500, 800, 600) {
 		t.Error("a window beyond the screen is at", got)
 	}
 	a.keepPlace("p", image.Rect(-500, -500, -400, -400))
-	if got := a.placeOf("p", r); got != image.Rect(-60, 0, 40, 100) {
+	if got := a.placeOf("p", r); got != image.Rect(0, 0, 100, 100) {
 		t.Error("a window before the screen is at", got)
 	}
 }

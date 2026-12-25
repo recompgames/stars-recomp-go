@@ -14,7 +14,7 @@ func checkRaces(players []engine.Player, data *gamedata.Data, rnd *engine.Random
 	for n := range players {
 		p := &players[n]
 		if !RaceCounts(p) {
-			return fmt.Errorf("newgame: the race of player %d has traits that do not exist", n+1)
+			return fmt.Errorf("newgame: the race of player %d is damaged", n+1)
 		}
 		if !p.IsComputer() && !engine.RaceValid(p, data) {
 			*p = StandardRace(0, data)

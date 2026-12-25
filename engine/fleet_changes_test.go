@@ -118,6 +118,12 @@ func TestMergeFleets(t *testing.T) {
 	if g.MergeFleets(a, []uint16{0}, 0) {
 		t.Error("merged with itself")
 	}
+	g = changesGame()
+	a, b = g.Fleets[0], g.Fleets[1]
+	a.ShipCount[0], b.ShipCount[0], a.Damage[0] = 1, 2, 100<<FleetDamageShift|100
+	if g.MergeFleets(a, []uint16{0, 1}, 0); a.Damage[0] != 100<<FleetDamageShift|34 { // (1*100 + 3-1) / 3
+		t.Errorf("one of three ships is damaged: %#x", a.Damage[0])
+	}
 }
 
 func TestRemoveDesign(t *testing.T) {

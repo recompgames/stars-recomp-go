@@ -31,7 +31,14 @@ func orderGame() (*engine.Game, *files.Tables) {
 	data.Hulls.Starbases = make([]gamedata.Hull, 5)
 	for n := range data.Hulls.Ships {
 		data.Hulls.Ships[n].Hold, data.Hulls.Ships[n].Fuel, data.Hulls.Ships[n].Armor = 100, 300, 25
+		data.Hulls.Ships[n].Slots = []gamedata.HullSlot{{Categories: engine.PartsEngines, Max: 1}, {Categories: engine.PartsArmor | engine.PartsMechanical | engine.PartsElectrical, Max: 2}}
 	}
+	for n := range data.Hulls.Starbases {
+		data.Hulls.Starbases[n].Slots = []gamedata.HullSlot{{Categories: engine.PartsEngines | engine.PartsElectrical, Max: 1}}
+	}
+	data.Parts[gamedata.PartArmor] = make([]gamedata.Part, 1)
+	data.Parts[gamedata.PartMechanical] = make([]gamedata.Part, 2)
+	data.Parts[gamedata.PartElectrical] = make([]gamedata.Part, 17)
 	data.Parts[gamedata.PartEngines] = make([]gamedata.Part, 2)
 	g := &engine.Game{Data: data, Random: engine.Random{A: 12345, B: 67890}}
 	g.Header.PlayerCount, g.Header.PlanetCount = 2, 3
@@ -75,7 +82,7 @@ func orderGame() (*engine.Game, *files.Tables) {
 
 func theDesign(number int, hull uint16) engine.ShipDesign {
 	d := engine.ShipDesign{Hull: hull, Version: engine.InfoLevelEverything, Flags: uint8(number) << engine.DesignNumberShift, SlotCount: 1}
-	d.Slots[0] = engine.DesignSlot{Category: engine.PartsEngines, Count: 1}
+	d.Slots[0] = engine.DesignSlot{Category: engine.PartsEngines, Item: 1, Count: 1}
 	return d
 }
 
@@ -187,7 +194,7 @@ func TestOrderEachKind(t *testing.T) {
 		{"default production", files.ZipProductionOrder{Data: []byte{5, 6}}, func(g *engine.Game) any { return g.Players[0].ZipProduction[:3] }, []uint8{5, 6, 0}},
 	} {
 		g, tables := orderGame()
-		_, rejected := play(g, tables, true, c.order)
+		_, rejected := play(g, tables, false, c.order)
 		if len(rejected) != 0 {
 			t.Errorf("%s: %v", c.name, rejected[0])
 			continue
@@ -201,7 +208,7 @@ func TestOrderEachKind(t *testing.T) {
 	g, tables := orderGame()
 	at := engine.Waypoint{X: 7, Flags: engine.WaypointSpace}
 	add := files.WaypointOrder{Add: true, Fleet: first, Number: 1, Waypoint: at}
-	_, rejected := play(g, tables, true, add, add, add, files.DeleteWaypointOrder{Fleet: first, Number: 0, Two: true}, files.DeleteWaypointOrder{Fleet: first, Number: 1})
+	_, rejected := play(g, tables, false, add, add, add, files.DeleteWaypointOrder{Fleet: first, Number: 0, Two: true}, files.DeleteWaypointOrder{Fleet: first, Number: 1})
 	if len(rejected) != 0 || !slices.Equal(g.FleetByID(first).Waypoints, []engine.Waypoint{at}) {
 		t.Errorf("delete waypoints: %v, %v", rejected, g.FleetByID(first).Waypoints)
 	}
@@ -327,11 +334,16 @@ func TestOrderLimits(t *testing.T) {
 	}
 	g, tables = orderGame()
 	y := newYear(g, tables, Options{})
-	g.Landings = make([]engine.Landing, mostLandings)
+	g.Landings = make([]engine.Landing, 1000)
 	g.Landings[0].Fleet = far
 	r := y.applyOrders(0, []files.Order{cargo(fleet, first, planet, 1, 0, 0, 0, -5).Encode()})
-	if len(r) != 1 || !errors.Is(r[0], errFull) || len(g.Landings) != mostLandings {
+	if len(r) != 1 || !errors.Is(r[0], errFull) || len(g.Landings) != 1000 {
 		t.Errorf("one landing more: %v", r)
+	}
+	g.Landings = g.Landings[:999]
+	r = y.applyOrders(0, []files.Order{cargo(fleet, first, planet, 1, 0, 0, 0, -5).Encode()})
+	if len(r) != 0 || len(g.Landings) != 1000 {
+		t.Errorf("the last landing: %v", r)
 	}
 }
 
@@ -343,7 +355,7 @@ func TestOrderQueueLimits(t *testing.T) {
 	for n := range queue {
 		queue[n] = ship(1023, uint16(n%16), 0)
 	}
-	if _, r := play(g, tables, true, files.ProductionOrder{Planet: 0, Queue: slices.Clone(queue)}); len(r) != 0 || !slices.Equal(g.Planets[0].Queue, queue) {
+	if _, r := play(g, tables, false, files.ProductionOrder{Planet: 0, Queue: slices.Clone(queue)}); len(r) != 0 || !slices.Equal(g.Planets[0].Queue, queue) {
 		t.Errorf("%v, queue %v", r, g.Planets[0].Queue)
 	}
 	if _, r := play(g, tables, true, files.ProductionOrder{Planet: 0}); len(r) != 0 || g.Planets[0].Queue != nil {
@@ -352,12 +364,24 @@ func TestOrderQueueLimits(t *testing.T) {
 }
 
 func TestOrderKeepsProgress(t *testing.T) {
-	g, tables := orderGame()
-	g.Planets[0].Queue = []engine.ProdItem{ship(1, 0, 40), ship(1, 1, 0), ship(2, 0, 30)}
+	old := []engine.ProdItem{ship(1, 0, 40), ship(1, 1, 0), ship(2, 0, 30)}
 	order := []engine.ProdItem{ship(1, 1, 99), ship(5, 0, 40), ship(1, 0, 40), ship(1, 0, 7)}
-	want := []engine.ProdItem{ship(1, 1, 0), ship(5, 0, 40), ship(1, 0, 40), ship(1, 0, 0)}
-	if _, r := play(g, tables, true, files.ProductionOrder{Planet: 0, Queue: order}); len(r) != 0 || !slices.Equal(g.Planets[0].Queue, want) {
-		t.Errorf("%v, queue %x, want %x", r, g.Planets[0].Queue, want)
+	for _, c := range []struct {
+		strict      bool
+		order, want []engine.ProdItem
+	}{
+		{false, order, []engine.ProdItem{ship(1, 1, 0), ship(5, 0, 40), ship(1, 0, 40), ship(1, 0, 0)}},
+		// a percentage that was not there is a lie
+		{true, order, []engine.ProdItem{ship(1, 1, 0), ship(5, 0, 40), ship(1, 0, 30), ship(1, 0, 0)}},
+		{true, []engine.ProdItem{ship(1, 0, 99)}, []engine.ProdItem{ship(1, 0, 40)}},
+		{false, []engine.ProdItem{ship(1, 0, 99)}, []engine.ProdItem{ship(1, 0, 99)}},
+		{true, []engine.ProdItem{ship(2, 0, 30), ship(1, 0, 40)}, []engine.ProdItem{ship(2, 0, 30), ship(1, 0, 40)}},
+	} {
+		g, tables := orderGame()
+		g.Planets[0].Queue = slices.Clone(old)
+		if _, r := play(g, tables, c.strict, files.ProductionOrder{Planet: 0, Queue: c.order}); len(r) != 0 || !slices.Equal(g.Planets[0].Queue, c.want) {
+			t.Errorf("strict %v: %v, queue %x, want %x", c.strict, r, g.Planets[0].Queue, c.want)
+		}
 	}
 }
 
@@ -461,6 +485,7 @@ func TestOrdersThatWouldBreakTheGame(t *testing.T) {
 func TestOrderLandings(t *testing.T) {
 	land := func(n int32) files.Command { return cargo(fleet, first, planet, 1, 0, 0, 0, n) }
 	g, tables := orderGame()
+	g.Positions[2] = g.Positions[1]
 	_, r := play(g, tables, true, land(-30), land(-20), land(10), cargo(fleet, first, planet, 2, 0, 0, 0, -5), land(41))
 	want := []engine.Landing{{Fleet: first, Owner: 0, Planet: 1, Flags: engine.LandingMaySettle, Colonists: 40}, {Fleet: first, Owner: 0, Planet: 2, Colonists: 5}}
 	if len(r) != 1 || r[0].Number != 4 || !reflect.DeepEqual(g.Landings, want) || g.FleetByID(first).Cargo[engine.CargoColonists] != 55 || g.Planets[1].SurfaceCargo[engine.CargoColonists] != 50 {
@@ -561,7 +586,7 @@ func TestOrderShipCuts(t *testing.T) {
 
 func TestOrderMergeByIDs(t *testing.T) {
 	g, tables := orderGame()
-	if _, r := play(g, tables, true, files.MergeFleetsOrder{Fleets: []uint16{far, second, 9}}); len(r) != 0 || g.FleetByID(second) != nil || g.FleetByID(far).ShipCount[0] != 20 || g.FleetByID(far).PlanetID != 0 {
+	if _, r := play(g, tables, false, files.MergeFleetsOrder{Fleets: []uint16{far, second, 9}}); len(r) != 0 || g.FleetByID(second) != nil || g.FleetByID(far).ShipCount[0] != 20 || g.FleetByID(far).PlanetID != 0 {
 		t.Errorf("%v", r)
 	}
 }
@@ -622,7 +647,8 @@ func TestGenerateRejects(t *testing.T) {
 	}
 }
 
-// No order that a player or a computer player of the original gave is refused, not even with StrictOrders.
+// No order that a player or a computer player of the original gave is refused, not even with StrictOrders, and each
+// has the same effect. The random people of the game "people" also let minefields explode that no client offers it for.
 func TestGoldenOrdersAccepted(t *testing.T) {
 	folders, tables := goldenGames(t)
 	for _, folder := range folders {
@@ -654,11 +680,28 @@ func TestGoldenOrdersAccepted(t *testing.T) {
 					count += len(o.Log)
 					for _, r := range y.applyOrders(uint16(player), o.Log) {
 						c, _ := o.Log[r.Number].Decode(tables)
+						if d, ok := c.(files.DetonateOrder); ok && r.Err == errRace && g.MapObjectByID(d.Object).MineType() != engine.MineStandard {
+							g.MapObjectByID(d.Object).SetDetonating(uint8(d.Value))
+							continue
+						}
 						t.Errorf("year %d: %v: %T %+v", n, r, c, c)
 					}
 				}
 				if err := g.CheckInvariants(); err != nil && before == nil {
 					t.Errorf("year %d: %v", n, err)
+				}
+				plain, _, err := files.ReadHost(year.host, year.universe, tables)
+				if err != nil {
+					t.Fatal(err)
+				}
+				y = newYear(plain, tables, Options{})
+				for player, o := range orders {
+					if o != nil {
+						y.applyOrders(uint16(player), o.Log)
+					}
+				}
+				if diffs := compareGames("strict", plain, g); len(diffs) != 0 {
+					t.Errorf("year %d: %d differences, %s", n, len(diffs), diffs[0])
 				}
 			}
 			t.Logf("%d orders", count)
@@ -698,4 +741,176 @@ func FuzzApplyOrders(f *testing.F) {
 			}
 		}
 	})
+}
+
+// The tricks of a changed client that the final review tried, and their neighbours. Without StrictOrders the original
+// carries them out.
+func TestStrictOrdersPlacesAndDesigns(t *testing.T) {
+	const armor, mechanical, electrical = engine.PartsArmor, engine.PartsMechanical, engine.PartsElectrical
+	design := func(hull uint16, change func(d *engine.ShipDesign)) files.Command {
+		number := 3
+		if hull >= theFort {
+			number = engine.StarbaseDesignBase + 3
+		}
+		d := theDesign(number, hull)
+		if change != nil {
+			change(&d)
+		}
+		return files.DesignOrder{Number: uint8(number), Design: d}
+	}
+	part := func(hull uint16, category uint16, item, count uint8) files.Command {
+		return design(hull, func(d *engine.ShipDesign) {
+			slot := 1
+			if hull >= theFort {
+				slot = 0
+			}
+			d.SlotCount, d.Slots[slot] = uint8(slot+1), engine.DesignSlot{Category: category, Item: item, Count: count}
+		})
+	}
+	here := func(kind, target uint16) engine.Waypoint {
+		return engine.Waypoint{X: 1200, Y: 1200, TargetID: target, Flags: kind}
+	}
+	first0 := func(w engine.Waypoint) files.Command { return files.WaypointOrder{Fleet: first, Waypoint: w} }
+	queue := func(items ...engine.ProdItem) files.Command { return files.ProductionOrder{Planet: 0, Queue: items} }
+	item := func(n uint16) engine.ProdItem { return engine.PackProdItem(n, 1, engine.ProdClassPlanet) }
+	dock := func(hold, mass uint16) func(g *engine.Game) {
+		return func(g *engine.Game) {
+			g.Planets[0].Flags |= engine.PlanetHasStarbase
+			g.Data.Hulls.Starbases[0].Hold, g.ShipDesigns[0][0].Mass = hold, mass
+		}
+	}
+	person := func(g *engine.Game) { g.Players[0].StatusFlags = 0 }
+	trait := func(n int8) func(g *engine.Game) {
+		return func(g *engine.Game) { g.Players[0].Attrs[engine.RaceAttrPrimaryTrait] = n }
+	}
+	route := func(points ...uint16) func(g *engine.Game) {
+		return func(g *engine.Game) {
+			for _, x := range points {
+				f := g.FleetByID(first)
+				f.Waypoints = append(f.Waypoints, engine.Waypoint{X: x, Y: 1200, Flags: engine.WaypointSpace})
+			}
+		}
+	}
+	for n, c := range []struct {
+		prepare func(g *engine.Game)
+		order   files.Command
+		want    error
+	}{
+		{nil, files.MergeFleetsOrder{Fleets: []uint16{first, far}}, errElsewhere},
+		{nil, files.MergeFleetsOrder{Fleets: []uint16{first, second}}, nil},
+		{nil, shipMove(first, far, -4), errElsewhere},
+		{nil, shipMove(first, second, -4), nil},
+		{nil, cargo(fleet, first, planet, 2, 0, 0, 0, -5), errElsewhere},
+		{nil, cargo(fleet, first, planet, 1, 0, 0, 0, -5), nil},
+		{nil, cargo(fleet, first, planet, 0, 5), errElsewhere},
+		{nil, cargo(fleet, far, object, packet, 5), errElsewhere},
+		{nil, cargo(fleet, first, object, packet, 5), nil},
+		{nil, cargo(fleet, first, object, ownField, 5), errNoObject},
+		{nil, cargo(fleet, first, space, 0, -5), nil},
+
+		{nil, first0(here(engine.WaypointFleet, far)), errElsewhere},
+		{nil, first0(here(engine.WaypointFleet, 99)), errElsewhere},
+		{nil, first0(here(engine.WaypointFleet, second)), nil},
+		{nil, first0(here(engine.WaypointFleet, foreign)), nil},
+		{nil, first0(here(engine.WaypointMapObject, packet)), nil},
+		{nil, first0(here(engine.WaypointMapObject, 99)), errElsewhere},
+		{nil, first0(here(engine.WaypointSpace, 0)), nil},
+		{func(g *engine.Game) { g.FleetByID(first).Waypoints[0] = here(engine.WaypointFleet, far) }, first0(here(engine.WaypointFleet|engine.TaskMerge, far)), nil}, // it went on last year
+		{nil, first0(engine.Waypoint{X: 1300, Y: 1300, TargetID: 2, Flags: engine.WaypointPlanet}), errElsewhere},
+		{nil, files.WaypointOrder{Add: true, Fleet: first, Waypoint: newWaypoint(engine.WaypointPlanet, 2)}, errElsewhere},
+		{nil, files.WaypointOrder{Add: true, Fleet: first, Number: 1, Waypoint: newWaypoint(engine.WaypointPlanet, 2)}, nil},
+		{route(1201), files.DeleteWaypointOrder{Fleet: first}, errElsewhere},
+		{route(1200), files.DeleteWaypointOrder{Fleet: first}, nil},
+		{route(1200, 1201), files.DeleteWaypointOrder{Fleet: first, Two: true}, errElsewhere},
+		{route(1201), files.DeleteWaypointOrder{Fleet: first, Number: 1}, nil},
+
+		{nil, part(theHull, armor, 0, 2), nil},
+		{nil, part(theHull, armor, 0, 3), errParts},
+		{nil, part(theHull, engine.PartsEngines, 1, 1), errParts}, // the slot is not for engines
+		{nil, design(theHull, func(d *engine.ShipDesign) { d.SlotCount, d.Slots[2] = 3, engine.DesignSlot{Category: armor, Count: 1} }), errParts},
+		{func(g *engine.Game) { g.Data.Parts[gamedata.PartArmor][0].Tech[0] = 1 }, part(theHull, armor, 0, 1), errParts},
+		{func(g *engine.Game) { g.Data.Hulls.Ships[0].Tech[0] = 1 }, design(theHull, nil), errParts},
+		{func(g *engine.Game) { g.Data.Hulls.Ships[0].Slots[0].Max = 2 }, design(theHull, nil), errNoEngines},
+		{nil, design(theHull, func(d *engine.ShipDesign) { d.Slots[0].Count = 0 }), errNoEngines},
+		{trait(engine.TraitHyperExpansion), design(theHull, func(d *engine.ShipDesign) { d.Slots[0].Item = 0 }), errParts}, // Settler's Delight
+		{trait(engine.TraitHyperExpansion), design(14, func(d *engine.ShipDesign) { d.Slots[0].Item = 0 }), nil},
+		{nil, part(theHull, mechanical, 1, 1), errParts}, // Orbital Construction Module
+		{trait(engine.TraitAlternateReality), part(15, mechanical, 1, 1), nil},
+		{func(g *engine.Game) { trait(engine.TraitSuperStealth)(g); g.Data.Hulls.Ships[0].Traits = 64 }, part(theHull, electrical, 0, 1), errParts}, // Transport Cloaking
+		{trait(engine.TraitSuperStealth), part(theHull, electrical, 0, 1), nil},
+		{trait(engine.TraitInnerStrength), part(theFort, electrical, 15, 1), errParts}, // Tachyon Detector
+		{func(g *engine.Game) { g.Planets[0].Queue = []engine.ProdItem{ship(1, 3, 50)} }, design(theHull, nil), errBegun},
+		{func(g *engine.Game) { g.Planets[0].Queue = []engine.ProdItem{ship(1, 3, 0)} }, design(theHull, nil), nil},
+
+		{trait(engine.TraitSpaceDemolition), files.DetonateOrder{Object: ownField, Value: 1}, errRace}, // a heavy field
+		{func(g *engine.Game) { g.MapObjectByID(ownField).SetMineType(engine.MineStandard) }, files.DetonateOrder{Object: ownField, Value: 1}, errRace},
+		{func(g *engine.Game) {
+			trait(engine.TraitSpaceDemolition)(g)
+			g.MapObjectByID(ownField).SetMineType(engine.MineStandard)
+		}, files.DetonateOrder{Object: ownField, Value: 1}, nil},
+
+		{nil, first0(here(engine.WaypointPlanet|engine.TaskMerge, 1)), nil},
+		{person, queue(ship(1, 0, 0)), errCannot}, // there is no dock
+		{dock(0, 0), queue(ship(1, 0, 0)), errCannot},
+		{dock(100, 101), queue(ship(1, 0, 0)), errCannot},
+		{dock(100, 100), queue(ship(1, 0, 0)), nil},
+		{func(g *engine.Game) { g.Planets[0].Queue = []engine.ProdItem{ship(1, 0, 0)} }, queue(ship(2, 0, 0)), nil}, // it was in the queue
+		{nil, queue(ship(1, engine.StarbaseDesignBase, 0), item(engine.ProdMine)), nil},
+		{nil, queue(item(engine.ProdGenesisDevice)), errCannot},
+		{func(g *engine.Game) { g.Players[0].SpecialParts = 1 << engine.LootGenesisDevice }, queue(item(engine.ProdGenesisDevice)), nil},
+		{func(g *engine.Game) { g.Data.Parts[gamedata.PartPlanetary][1].Tech[0] = 1 }, queue(item(engine.ProdScannerFirst + 1)), errCannot},
+		{nil, queue(item(engine.ProdScannerFirst + 1)), nil},
+	} {
+		start := func() (*engine.Game, *files.Tables) {
+			g, tables := orderGame()
+			g.Data.Parts[gamedata.PartPlanetary] = make([]gamedata.Part, 15)
+			person(g)
+			g.MapObjectByID(ownField).SetMineType(1)
+			if c.prepare != nil {
+				c.prepare(g)
+			}
+			return g, tables
+		}
+		for _, strict := range []bool{true, false} {
+			g, tables := start()
+			o := orders{Game: g, tables: tables, player: 0, host: true, strict: strict, send: func(uint16, uint16, uint16, ...uint16) {}}
+			log := []files.Order{c.order.Encode()}
+			err := o.carryOut(log[0])
+			if strict && err == nil {
+				if r := o.dropUnfinished(log); len(r) == 1 {
+					err = r[0].Err
+				}
+			}
+			if strict && !errors.Is(err, c.want) || !strict && err != nil {
+				t.Errorf("order %d (%T), strict %v: %v, want %v", n, c.order, strict, err, c.want)
+			}
+			if fresh, _ := start(); strict && c.want != nil && !(g.ShipDesigns[0][3].IsFree() && reflect.DeepEqual(fresh.Fleets, g.Fleets) &&
+				reflect.DeepEqual(fresh.Planets, g.Planets) && reflect.DeepEqual(fresh.MapObjects, g.MapObjects)) {
+				t.Errorf("order %d (%T): the game changed", n, c.order)
+			}
+		}
+	}
+}
+
+// A new design is stored before it has engines. When that is all, it goes; otherwise it stays.
+func TestStrictOrdersUnfinishedDesign(t *testing.T) {
+	bare, full := theDesign(3, theHull), theDesign(3, theHull)
+	bare.Slots[0] = engine.DesignSlot{}
+	g, tables := orderGame()
+	_, r := play(g, tables, true, files.DesignOrder{Number: 3, Design: bare}, files.PasswordOrder{Hash: 1})
+	if len(r) != 1 || r[0].Number != 0 || !errors.Is(r[0], errNoEngines) || !g.ShipDesigns[0][3].IsFree() || g.Players[0].DesignCount != 2 {
+		t.Errorf("bare: %v, %d designs", r, g.Players[0].DesignCount)
+	}
+	g, tables = orderGame()
+	g.ShipDesigns[0][1].Slots[0] = engine.DesignSlot{} // not of this log
+	if _, r = play(g, tables, true, files.DesignOrder{Number: 3, Design: bare}, files.DesignOrder{Number: 3, Design: full}); len(r) != 0 || g.ShipDesigns[0][3].IsFree() || g.Players[0].DesignCount != 3 {
+		t.Errorf("finished: %v, %d designs", r, g.Players[0].DesignCount)
+	}
+}
+
+func TestStrictOrdersDetonateNothing(t *testing.T) {
+	g, tables := orderGame()
+	if _, r := play(g, tables, true, files.DetonateOrder{Object: packet, Value: 1}); len(r) != 1 || !errors.Is(r[0], errNoObject) || !unchanged(g) {
+		t.Errorf("%v", r)
+	}
 }

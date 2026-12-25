@@ -19,6 +19,7 @@ import to.holepunch.bare.kit.Worklet
 class NetWorklet(private val assets: AssetManager) : NetSink {
     private val thread = Handler(HandlerThread("worklet").apply { start() }.looper)
     private var worklet: Worklet? = null
+    private var session = 0L // the game's number for the worklet
     private var ipc: IPC? = null
     private val waiting = ArrayDeque<ByteBuffer>()
     private var writing = false
@@ -28,7 +29,7 @@ class NetWorklet(private val assets: AssetManager) : NetSink {
         suspended = worklet != null
     }
 
-    override fun startWorklet() {
+    override fun startWorklet(session: Long) {
         val start = FutureTask<Unit> {
             end()
             val code = assets.open("stars-net.bundle").use { it.readBytes() }
@@ -36,6 +37,7 @@ class NetWorklet(private val assets: AssetManager) : NetSink {
             val started = Worklet(null)
             started.start("/stars-net.bundle", source, arrayOf())
             worklet = started
+            this.session = session
             ipc = IPC(started).also(::read)
         }
         thread.post(start)
@@ -98,7 +100,7 @@ class NetWorklet(private val assets: AssetManager) : NetSink {
             }
             val bytes = ByteArray(data.remaining())
             data.get(bytes)
-            Mobile.netFrameFromWorklet(bytes)
+            Mobile.netFrameFromWorklet(session, bytes)
             thread.post { if (ipc === from) read(from) }
         }
     }
@@ -112,7 +114,7 @@ class NetWorklet(private val assets: AssetManager) : NetSink {
         writing = false
         suspended = false
         old.terminate()
-        Mobile.netWorkletEnded()
+        Mobile.netWorkletEnded(session)
     }
 
     private companion object {

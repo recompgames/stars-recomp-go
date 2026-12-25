@@ -196,7 +196,7 @@ func (p *commandPane) Draw(c *widget.Canvas) {
 	g := p.app.Game
 	if g != nil && p.tiles() == nil && g.Me().IsOut() {
 		const deceased = 783
-		c.TextIn(p.Rect, p.app.Text(deceased), widget.Style{Size: 40, Bold: true, Align: 1})
+		diagonal(c, p.Rect, p.app.Text(deceased), widget.Black)
 	}
 	for _, t := range p.tiles() {
 		c.Raised(t.rect)
@@ -431,19 +431,30 @@ func (p *commandPane) pictureTile() *tile {
 		},
 		draw: func(c *widget.Canvas, r image.Rectangle) {
 			at := image.Pt(r.Min.X+margin-tileMargin, r.Min.Y+p.smaller(6, 2))
+			if a.Game.HasFleet() {
+				fleetFrame(c, at)
+				a.drawFleet(c, at.Add(image.Pt(2, 2)), &a.Game.Fleet, false)
+				return
+			}
 			frame := image.Rectangle{Min: at, Max: at.Add(image.Pt(edge, edge))}
 			c.Frame(frame, widget.Shadow, widget.Light)
 			c.Frame(frame.Inset(1), widget.Shadow, widget.Light)
 			c.Fill(frame.Inset(2), widget.Black)
 			at = at.Add(image.Pt(3, 3))
-			if a.Game.HasFleet() {
-				a.drawFleet(c, at, &a.Game.Fleet, false)
-				return
-			}
 			n := (int(a.Game.ID) + firstPicture) % pictures
 			a.Assets.part(c, planetSheet, square(pictureSize, n%inRow, n/inRow), at)
 		},
 	}
+}
+
+// fleetFrame is the frame around the picture of a fleet, 68 pixels wide (draw_picture_frame).
+func fleetFrame(c *widget.Canvas, at image.Point) {
+	const edge, inner = 68, 66
+	box(c, at.X, at.Y, edge, 2, widget.Shadow)
+	box(c, at.X, at.Y, 2, edge, widget.Shadow)
+	box(c, at.X+2, at.Y+inner, inner, 1, widget.Light) // QUIRK: there is no second line below it
+	box(c, at.X+inner, at.Y+2, 1, inner-2, widget.Light)
+	box(c, at.X+inner+1, at.Y+1, 1, inner-1, widget.Light)
 }
 
 // othersTile lists the fleets in the orbit of a planet, or the other ones where a fleet is.

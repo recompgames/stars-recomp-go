@@ -30,7 +30,6 @@ type scoreDialog struct {
 	*widget.Dialog
 	app      *App
 	page     *area
-	view     int
 	captions int // the width of the captions
 	chart    int // the number that the chart shows
 }
@@ -42,11 +41,11 @@ func (a *App) showScores() {
 	s.page = &area{draw: s.draw, handle: s.click}
 	behind(s.Dialog, s.page)
 	button(s.Dialog, switchView).OnClick = func() {
-		s.view = (s.view + 1) % scoreViews
+		a.scoreView = (a.scoreView + 1) % scoreViews
 		s.place()
 	}
 	s.place()
-	s.Show(a.Stack)
+	a.showAt(s.Dialog, scorePlace)
 }
 
 const switchView = 198
@@ -58,9 +57,9 @@ func halves(n int) int { return 3 * line * n / 2 }
 func (s *scoreDialog) place() {
 	const titles, longestScore, longestCondition, fewest = 1193, 433, 930, 4
 	size, digit := image.Pt(600, 400), bold.Width("8")
-	if s.view != viewChart {
+	if s.app.scoreView != viewChart {
 		columns := max(fewest, int(s.app.Game.Game.Header.PlayerCount))
-		if s.view == viewScores {
+		if s.app.scoreView == viewScores {
 			s.captions = bold.Width(s.app.Text(longestScore)) + 8
 			size.X = 5 * columns * digit
 		} else {
@@ -82,11 +81,11 @@ func (s *scoreDialog) place() {
 	y := body.Min.Y + size.Y - 4 - next.Rect.Dy()
 	next.Rect = next.Rect.Add(image.Pt(body.Min.X+gap, y).Sub(next.Rect.Min))
 	done.Rect = done.Rect.Add(image.Pt(body.Min.X+2*gap+width, y).Sub(done.Rect.Min))
-	s.Title = s.app.Text(titles + s.view)
+	s.Title = s.app.Text(titles + s.app.scoreView)
 }
 
 func (s *scoreDialog) draw(c *widget.Canvas, r image.Rectangle) {
-	switch s.view {
+	switch s.app.scoreView {
 	case viewScores:
 		s.drawScores(c, r.Min)
 	case viewConditions:
@@ -288,7 +287,7 @@ func (s *scoreDialog) drawChart(c *widget.Canvas, body image.Rectangle) {
 // click opens the menu of the title of the chart: which number it shows.
 func (s *scoreDialog) click(_ *widget.Stack, e widget.Event) bool {
 	y := e.Pos.Y - s.page.Rect.Min.Y
-	if s.view != viewChart || e.Kind != widget.PointerDown || y <= 2 || y >= cellHeight+line-2 {
+	if s.app.scoreView != viewChart || e.Kind != widget.PointerDown || y <= 2 || y >= cellHeight+line-2 {
 		return false
 	}
 	var items []widget.MenuItem

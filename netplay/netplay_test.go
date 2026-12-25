@@ -294,7 +294,7 @@ func TestWrongCode(t *testing.T) {
 func TestProofIsBound(t *testing.T) {
 	k, _ := testKeys()
 	a, b := make([]byte, nonceSize), bytes.Repeat([]byte{1}, nonceSize)
-	proofs := [][]byte{k.proofOf("client", a, b, nil), k.proofOf("host", a, b, nil), k.proofOf("client", b, a, nil), k.proofOf("client", a, b, []byte{1})}
+	proofs := [][]byte{k.proofOf("client", a, b, nil), k.proofOf("host", a, b, nil), k.proofOf("client", b, a, nil), k.proofOf("client", a, a, nil), k.proofOf("client", b, b, nil), k.proofOf("client", a, b, []byte{1})}
 	for i := range proofs {
 		for j := range i {
 			if bytes.Equal(proofs[i], proofs[j]) {
@@ -352,7 +352,7 @@ func TestOrdersTooLarge(t *testing.T) {
 	c := tb.login(t, "a", 0, 97)
 	wantRefusal(t, c.SubmitOrders(ordersFile(0, strings.Repeat("a", MaxOrdersFile))), Refusal{BadOrders, 1})
 	// Only the head: the answer must come without the body.
-	head := binary.LittleEndian.AppendUint32(nil, 65<<10)
+	head := binary.LittleEndian.AppendUint32(nil, 64<<10+1)
 	if _, err := c.conn.Write(append(head, msgSubmitOrders)); err != nil {
 		t.Fatal(err)
 	}
@@ -414,6 +414,9 @@ func TestRateLimit(t *testing.T) {
 
 func TestConnectionLimits(t *testing.T) {
 	tb := newTable(t)
+	if maxConnsOfRemote != 8 {
+		t.Errorf("one device may have %d connections, want 8", maxConnsOfRemote)
+	}
 	for i := range maxConns {
 		tb.dial(t, string(rune('a'+i/maxConnsOfRemote)))
 		if i == maxConnsOfRemote-1 {

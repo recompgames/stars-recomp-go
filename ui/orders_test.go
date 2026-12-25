@@ -2,10 +2,12 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
@@ -148,7 +150,9 @@ func TestPlanetTiles(t *testing.T) {
 	// without a planet
 	selectNothing(c)
 	c.Me().TurnFlags |= engine.PlayerTurnOut
-	expect(t, a, "Deceased")
+	if look := styles(a, "Deceased"); len(look) != 1 || look[0].Turn <= 0 {
+		t.Errorf("Deceased is not written across the pane: %+v", look)
+	}
 	if pane.cursor(image.Pt(50, 100)) != "" || pane.Handle(a.Stack, widget.Event{Kind: widget.PointerDown, Pos: image.Pt(50, 100)}) {
 		t.Error("an empty pane uses the mouse")
 	}
@@ -484,5 +488,36 @@ func TestSaveOrders(t *testing.T) {
 	}
 	if len(kinds) < 3 {
 		t.Errorf("the log has %v", kinds)
+	}
+}
+
+// TestFleetPicture: the frame of the picture and the place of the pop-up about a design.
+func TestFleetPicture(t *testing.T) {
+	a, in := openGame(t, "turn_1", 1)
+	show(a, engine.ObjectFleet, a.order(engine.ObjectFleet)[0])
+	at := tileOf(t, a, 'A').inside().Min.Add(image.Pt(12-tileMargin, 6))
+	var shadows, lights []image.Rectangle
+	a.commandPane.Draw(&widget.Canvas{Image: ebiten.NewImage(1000, 720), Scale: 1, OnFill: func(r image.Rectangle, col color.Color) {
+		if r.Empty() || !r.In(image.Rectangle{Min: at, Max: at.Add(image.Pt(70, 70))}) {
+			return
+		}
+		switch r = r.Sub(at); col {
+		case widget.Shadow:
+			shadows = append(shadows, r)
+		case widget.Light:
+			lights = append(lights, r)
+		}
+	}})
+	if !slices.Equal(shadows, []image.Rectangle{image.Rect(0, 0, 68, 2), image.Rect(0, 0, 2, 68)}) ||
+		!slices.Equal(lights, []image.Rectangle{image.Rect(2, 66, 68, 67), image.Rect(66, 2, 67, 66), image.Rect(67, 1, 68, 66)}) {
+		t.Errorf("the frame has the dark lines %v and the light ones %v", shadows, lights)
+	}
+
+	var place image.Point
+	a.explain = func(s subject, at image.Point) { place = at }
+	list := tileOf(t, a, 'J').kids[0].(*widget.List)
+	in.press(t, a, widget.Event{Pos: list.Rect.Min.Add(image.Pt(40, 5))})
+	if want := list.Rect.Min.Add(image.Pt(10, 10)); place != want {
+		t.Errorf("the pop-up is at %v, not at %v", place, want)
 	}
 }

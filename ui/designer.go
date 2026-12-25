@@ -407,7 +407,6 @@ func (x *designer) cancel() {
 	a := x.app
 	if x.edited == nil {
 		a.designing = nil
-		a.keepPlace(designerPlace, x.d.Rect)
 		a.Stack.Close(x.d)
 		a.Refresh()
 		a.tutorialStep()

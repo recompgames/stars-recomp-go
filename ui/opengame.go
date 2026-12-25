@@ -171,6 +171,9 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 		a.sayFile(files.MsgDamaged, name)
 		return
 	}
+	if kept := a.withDraft(f, &next, c); kept != nil {
+		c = kept
+	}
 	a.askPassword(c.Me().Password, true, func(string) {
 		if folder != a.files.folder || base != a.files.base {
 			next.host = nil
@@ -179,7 +182,7 @@ func (a *App) openTurn(folder, base string, player int, opened func()) {
 		a.files = next
 		a.ShowGame(c, name)
 		if a.files.net != nil {
-			a.files.net.opened(c.Me().Password)
+			a.files.net.opened(c)
 		} else { // the files of a network game are opened by joining again
 			a.Settings.AddRecent(a.files.path(numbered("m", player)))
 		}
@@ -236,6 +239,7 @@ func (a *App) saveTurn(turnedIn bool) error {
 		c.Changed = changed
 		return err
 	}
+	f.dropDraft(player)
 	if f.net != nil && (turnedIn || f.net.submitted) { // the latter takes the submitted orders back
 		f.net.send(data)
 		f.net.submitted = turnedIn
@@ -261,7 +265,7 @@ func (a *App) newerTurn() bool {
 	if err != nil {
 		return false
 	}
-	h, _, ok := files.CheckFile(data, a.tables().Seeds, files.Want{Kind: files.KindTurn, Player: int(a.Game.Player), GameID: a.Game.Game.Header.GameID})
+	h, _, ok := files.CheckFile(data, a.tables().Seeds, files.Want{Kind: files.KindTurn, Player: int(a.Game.Player), GameID: a.Game.Game.Header.GameID, LastYear: true})
 	return ok && h.Turn > a.Game.Game.Header.Turn
 }
 
@@ -287,6 +291,7 @@ func (a *App) takeNewTurn() {
 // reopen reads the files of the open turn again.
 func (a *App) reopen(opened func()) {
 	a.Game.Changed = false
+	a.files.dropDraft(int(a.Game.Player))
 	a.openTurn(a.files.folder, a.files.base, int(a.Game.Player), opened)
 }
 
@@ -300,6 +305,8 @@ func (a *App) closeTurn(then func()) {
 		return
 	}
 	a.rememberSelection()
+	closeIt := then
+	then = func() { a.afterSending(closeIt) }
 	if a.files.base == "" || !a.Game.Changed {
 		then()
 		return
@@ -326,6 +333,7 @@ func (a *App) closeTurn(then func()) {
 	}
 	button(d, doNotSave).OnClick = func() {
 		a.Stack.Close(d)
+		a.files.dropDraft(int(a.Game.Player))
 		then()
 	}
 	d.Show(a.Stack)
@@ -559,6 +567,12 @@ func (a *App) waitForTurn() {
 	d.Cancel = widget.NewButton(image.Rect(middle-50, in.Max.Y-23, middle+50, in.Max.Y), "Stop Waiting", stop)
 	d.Default = d.Cancel
 	d.Add(words, d.Cancel, &clock{every: a.lookEvery(), run: func() {
+		if n := a.files.net; n != nil {
+			words.Text = "Waiting for the new turn..."
+			if n.waiting() != nil {
+				words.Text = "The host does not have your orders yet..."
+			}
+		}
 		if a.Stack.Top() != widget.Widget(d) || !a.newerTurn() {
 			return
 		}

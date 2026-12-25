@@ -27,7 +27,7 @@ func (a *App) askName(title int, name string, longest int, change func(*widget.T
 		a.Stack.Close(d)
 		accept(field.Text())
 	}
-	d.Show(a.Stack)
+	a.showAt(d, namePlace)
 	a.Stack.SetFocus(field)
 }
 
@@ -40,6 +40,7 @@ func (a *App) renameFleet() {
 		}
 		return string(text)
 	}
+	a.keepPlace(namePlace, a.commandPane.Common().Rect) // QUIRK: the original notes the place of the pane before it asks
 	a.askName(title, a.Game.FleetName(a.Game.ID), longest, func(f *widget.TextField) {
 		if s := cut(f.Text()); s != f.Text() {
 			f.SetText(s)
@@ -105,7 +106,7 @@ func (a *App) mergeFleets() {
 		a.Stack.Close(d)
 		a.done(a.Game.Merge(ids))
 	}
-	d.Show(a.Stack)
+	a.showAt(d, mergePlace)
 }
 
 const (
@@ -117,6 +118,7 @@ const (
 
 // presetDialog names, fills and clears four sets of the player. fill takes the present orders over into a set.
 type presetDialog struct {
+	place              string // the key of showAt
 	title, renameTitle int
 	fixed              bool // the first set always is there and has its own name
 	name               func(n int) *string
@@ -218,7 +220,7 @@ func (a *App) customize(p presetDialog) {
 		p.restore()
 	}
 	show()
-	d.Show(a.Stack)
+	a.showAt(d, p.place)
 }
 
 // customizeTransports is for the player's own transport orders (ZIPORDERDLG).
@@ -228,6 +230,7 @@ func (a *App) customizeTransports() {
 	sets := append(a.Settings.Transports, make([]TransportPreset, presets)...)[:max(presets, len(before))]
 	a.Settings.Transports = sets
 	a.customize(presetDialog{
+		place: transportPlace,
 		title: title, renameTitle: renameTitle,
 		name:    func(n int) *string { return &sets[n].Name },
 		fill:    func(n int) { sets[n].Orders = a.Game.Fleet.Waypoints[a.Game.Waypoint].Orders },

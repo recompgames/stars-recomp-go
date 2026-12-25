@@ -35,6 +35,15 @@ func OpenMenu(s *Stack, p image.Point, items []MenuItem) *Menu {
 	return openMenu(s, p, items, nil, nil)
 }
 
+// OpenMenuCentered opens a menu whose middle is above or below the point.
+func OpenMenuCentered(s *Stack, p image.Point, items []MenuItem) *Menu {
+	m := OpenMenu(s, p, items)
+	width := m.Rect.Dx()
+	left := max(0, min(p.X-width/2, s.Size.X-width))
+	m.Rect.Min.X, m.Rect.Max.X = left, left+width
+	return m
+}
+
 func openMenu(s *Stack, p image.Point, items []MenuItem, outside func(Event) bool, closed func()) *Menu {
 	m := &Menu{Items: items, Index: -1, high: menuRow}
 	if s.Compact != nil {

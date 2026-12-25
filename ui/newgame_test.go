@@ -393,3 +393,72 @@ func TestSaveRace(t *testing.T) {
 	page(t, a, pageCancel)
 	onlyWindow(t, a)
 }
+
+func TestRangeButtonsWidth(t *testing.T) {
+	a, _ := newProgram(t)
+	r := a.runRaceWizard(client.NewRaceWizard(newgame.StandardRace(0, a.Assets.Data), a.Assets.Data), false, "", nil)
+	r.turnTo(pageEnvironment)
+	d := top(t, a)
+	count := 0
+	for _, b := range ofType[*widget.Button](t, a) {
+		if b.Text == "<<  >>" || b.Text == ">>  <<" {
+			if count++; b.Rect.Dx() != 60 {
+				t.Errorf("%q is %d wide", b.Text, b.Rect.Dx())
+			}
+			for n := range 3 {
+				if b.Rect.Overlaps(check(d, 291+n).Rect) {
+					t.Errorf("%q lies over a check box", b.Text)
+				}
+			}
+		}
+	}
+	if count != 6 {
+		t.Error(count, "buttons")
+	}
+	for n := range 3 {
+		const mark = 17 // before the text
+		b := check(d, 291+n)
+		if text := strings.ReplaceAll(b.Text, "&", ""); mark+(widget.Style{}).Width(text) > b.Rect.Dx() {
+			t.Errorf("%q does not fit into %d", text, b.Rect.Dx())
+		}
+	}
+}
+
+func TestPlayerMenuIsCentred(t *testing.T) {
+	a, in := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, a, folder)
+	a.openPath(filepath.Join(folder, "Three.hst"))
+	centred := func(where string, mark *playerMark) {
+		t.Helper()
+		at := middle(mark.Rect).Add(image.Pt(2, 1))
+		in.press(t, a, widget.Event{Pos: at})
+		m, ok := a.Stack.Top().(*widget.Menu)
+		if !ok {
+			t.Fatalf("%s: no menu but %T", where, a.Stack.Top())
+		}
+		half := m.Rect.Dx() / 2
+		if want := max(0, at.X-half); m.Rect.Min != image.Pt(want, at.Y) {
+			t.Errorf("%s: the menu is at %v for a click at %v", where, m.Rect, at)
+		}
+		a.Stack.Close(m)
+		mark.OnClick() // without a mouse
+		if got := a.Stack.Top().Common().Rect.Min; got != image.Pt(mark.Rect.Min.X, mark.Rect.Max.Y) {
+			t.Errorf("%s: by the keyboard the menu is at %v", where, got)
+		}
+		a.Stack.Close(a.Stack.Top())
+	}
+	marks := ofType[*playerMark](t, a)
+	body := top(t, a).Body()
+	for n, m := range marks { // TestHostRows
+		if got := m.Rect.Min.Sub(body.Min).Y; got != 48+17*n {
+			t.Errorf("player %d is at %d", n+1, got)
+		}
+	}
+	centred("host", marks[1])
+	top(t, a).Cancel.OnClick()
+	a.Command(CmdNew)
+	button(top(t, a), idAdvanced).OnClick()
+	page(t, a, pageNext)
+	centred("new game", ofType[*playerMark](t, a)[2])
+}

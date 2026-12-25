@@ -44,7 +44,7 @@ func (a *App) runRaceWizard(w *client.RaceWizard, viewOnly bool, fileName string
 	if done == nil {
 		done = func(bool) {}
 	}
-	r := &raceWizard{wizard: wizard{a: a}, RaceWizard: w, viewOnly: viewOnly, fileName: fileName, done: done}
+	r := &raceWizard{wizard: wizard{a: a, place: racePlace}, RaceWizard: w, viewOnly: viewOnly, fileName: fileName, done: done}
 	r.turnTo(pageNames)
 	return r
 }
@@ -286,13 +286,14 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 	const (
 		firstImmune = 291
 		growthText  = 241
-		left, right = 86, 74 // room for the names and for the values
 		row, height = 60, 20
-		wide        = 44 // the original has 60, but this font is wider and the check box between them needs the room
+		wide        = 60
+		indent      = 3 * (height + 2) // of the check box between them
 		firstRow    = 40
 		axes        = 3
 		fast        = 10
 	)
+	left, right := bold.Width(axisNames[1]+":")+10, bold.Width("100mR")+10 // for the longest name and value (init_environment)
 	body := d.Body()
 	in := func(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h).Add(body.Min) }
 	width := body.Dx() - left - right
@@ -308,7 +309,7 @@ func (r *raceWizard) environment(d *widget.Dialog) {
 		narrower := widget.NewButton(in(left+width-wide, y+height+4, wide, height-2), ">>  <<", func() { r.ChangeRange(axis, 0, r.faster(-1, fast)) })
 		wider.Repeat, narrower.Repeat = true, true
 		immune := check(d, firstImmune+axis)
-		immune.Rect = in(left+wide+6, y+height+4, width-2*wide-12, height-2)
+		immune.Rect = in(left+indent, y+height+4, width-2*indent, height)
 		immune.Checked = r.IsImmune(axis)
 		enable := func() {
 			off := r.viewOnly || r.IsImmune(axis)

@@ -73,12 +73,15 @@ type App struct {
 	touch, mouseThere bool
 	remote            remoteKeys
 
-	stopKeys func() bool // Shift and Ctrl are down: they end a series of years
+	scoreView int         // which page of the scores was shown last
+	stopKeys  func() bool // Shift and Ctrl are down: they end a series of years
 
 	screen screen
 	mouse  widget.Event // the last one of the mouse
 	device float64      // pixels per device-independent pixel
 	quit   bool
+
+	running sync.Mutex // held by Update and Draw, for KeepDraft
 
 	mu   sync.Mutex
 	todo []func()
@@ -193,6 +196,8 @@ func (a *App) arrange(width, height float64) (float64, float64) {
 func (a *App) Layout(width, height int) (int, int) { return width, height }
 
 func (a *App) Update() error {
+	a.running.Lock()
+	defer a.running.Unlock()
 	a.mu.Lock()
 	todo := a.todo
 	a.todo = nil
@@ -222,6 +227,8 @@ func (a *App) Update() error {
 }
 
 func (a *App) Draw(img *ebiten.Image) {
+	a.running.Lock()
+	defer a.running.Unlock()
 	c := &widget.Canvas{Image: img, Scale: a.scale(), Offset: a.margin(img.Bounds().Size())}
 	if a.layout != layoutDesktop {
 		img.Fill(widget.Black)

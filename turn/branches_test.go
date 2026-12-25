@@ -137,8 +137,12 @@ func TestDamageOfJoinedFleets(t *testing.T) {
 		{1, 1<<7 | 1, 200, 1},
 		{0, 100<<7 | 50, 10, 0},
 		{10, 50, 10, 0},
+		{3, 167<<7 | 100, 1, 142<<7 | 75}, // of a strength of 7: 1169/10*3/50*5/3*100/7
 	} {
 		y := smallYear(2)
+		if c.ships == 3 {
+			y.ShipDesigns[0][0].Strength = 7
+		}
 		f := addFleet(y.Game, 0, 0, c.ships)
 		f.Damage[0] = c.before
 		if y.spreadDamage(f, 0, c.joining); f.Damage[0] != c.want {

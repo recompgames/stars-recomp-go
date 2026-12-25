@@ -34,7 +34,6 @@ func (a *App) openRelations() {
 	behind(d, frame)
 	d.Cancel.OnClick = func() {
 		r.Keep()
-		a.keepPlace(relationsPlace, d.Rect)
 		a.Stack.Close(d)
 		a.Refresh()
 	}

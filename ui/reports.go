@@ -100,9 +100,12 @@ func (a *App) setExtra(key, value string) {
 func (a *App) placeOf(key string, otherwise image.Rectangle) image.Rectangle {
 	r := otherwise
 	fmt.Sscan(a.Settings.Extra[key], &r.Min.X, &r.Min.Y, &r.Max.X, &r.Max.Y)
-	const least = 40 // of it stays on the screen
-	at := image.Pt(max(least-r.Dx(), min(r.Min.X, a.Stack.Size.X-least)), max(0, min(r.Min.Y, a.Stack.Size.Y-least)))
-	return r.Add(at.Sub(r.Min))
+	return onScreen(r, a.Stack.Size)
+}
+
+// onScreen moves a window that is partly beside the screen; one that is too large begins at the upper left corner.
+func onScreen(r image.Rectangle, screen image.Point) image.Rectangle {
+	return r.Add(image.Pt(max(0, min(r.Min.X, screen.X-r.Dx())), max(0, min(r.Min.Y, screen.Y-r.Dy()))).Sub(r.Min))
 }
 
 func (a *App) keepPlace(key string, r image.Rectangle) {

@@ -81,7 +81,6 @@ func (a *App) openBattlePlans() {
 	}
 	d.Default.OnClick = func() {
 		p.Keep()
-		a.keepPlace(plansPlace, d.Rect)
 		a.Stack.Close(d)
 		a.Refresh()
 		a.tutorialStep()

@@ -256,7 +256,7 @@ func TestNewGameTrouble(t *testing.T) {
 	})
 
 	// the mark of a player with the focus has a frame
-	mark := newPlayerMark(nil)
+	mark := newPlayerMark(nil, nil)
 	mark.Rect = image.Rect(5, 5, 19, 19)
 	frames := func() (count int) {
 		mark.Draw(&widget.Canvas{Image: ebiten.NewImage(40, 40), Scale: 1, OnFill: func(r image.Rectangle, _ color.Color) {

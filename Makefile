@@ -28,10 +28,11 @@ test:
 check-clean:
 	sh tools/check_clean.sh
 
+# -count=1: a cached result keeps the line numbers of packages that have changed since.
 cover:
 	@test -n "$$STARS_DECOMP" -a -n "$$STARS_EXE" || { echo "set STARS_DECOMP and STARS_EXE"; exit 2; }
 	mkdir -p dist
-	STARS_GOLDEN_GAMES=1 go test -coverpkg=./... -coverprofile=dist/cover.out ./...
+	STARS_GOLDEN_GAMES=1 go test -count=1 -coverpkg=./... -coverprofile=dist/cover.out ./...
 	go run ./tools/coverage dist/cover.out docs/COVERAGE.md
 
 icons:
@@ -103,6 +104,7 @@ $(HOSTS:%=host-%):
 
 EBITENMOBILE = go run github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@v2.10.7
 ANDROID = mobile/android
+ABIS = arm64-v8a armeabi-v7a x86_64
 
 .PHONY: android-aar android-apk
 
@@ -112,6 +114,11 @@ android-aar:
 	$(EBITENMOBILE) bind -target android/arm64,android/arm,android/amd64 -androidapi 29 \
 		-ldflags "-s -w" -trimpath -javapkg tech.recompgames.starsrecomp -o $(ANDROID)/app/libs/stars.aar ./mobile
 
-# The debug APK is $(ANDROID)/app/build/outputs/apk/debug/app-debug.apk.
-android-apk: android-aar
+# A debug APK for each processor.
+android-apk: APK = dist/stars-$(VERSION)-android
+android-apk:
+	@test -z "$$(ls $(APK)-*.apk 2> /dev/null)" || { echo "$(APK)-*.apk are there already: delete them to build again"; exit 2; }
+	$(MAKE) android-aar
 	cd $(ANDROID) && ./gradlew --console=plain $(if $(BARE_KIT_ZIP),-PbareKitZip=$(abspath $(BARE_KIT_ZIP))) assembleDebug
+	mkdir -p dist
+	for abi in $(ABIS); do cp $(ANDROID)/app/build/outputs/apk/debug/app-$$abi-debug.apk $(APK)-$$abi.apk || exit 1; done

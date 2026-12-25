@@ -77,7 +77,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: A debug build
+      - name: Debug builds, one for each processor
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" make android-apk
+          ls -l dist/*.apk

@@ -48,9 +48,9 @@ var pageButtons = [...]int{widget.IDCancel, 1070, 1071, 1072}
 
 // wizard is a dialog of several pages that stays at its place.
 type wizard struct {
-	a    *App
-	page *widget.Dialog
-	at   image.Point
+	a     *App
+	place string // the key of App.showAt
+	page  *widget.Dialog
 }
 
 // open shows a page in the place of the one before. leave is called with the button that ends it.
@@ -67,15 +67,11 @@ func (w *wizard) open(id, title string, leave func(button int)) *widget.Dialog {
 func (w *wizard) show(d *widget.Dialog) {
 	w.close()
 	w.page = d
-	d.Show(w.a.Stack)
-	if w.at != (image.Point{}) {
-		widget.Move(d, w.at.Sub(d.Rect.Min))
-	}
+	w.a.showAt(d, w.place)
 }
 
 func (w *wizard) close() {
 	if w.page != nil {
-		w.at = w.page.Rect.Min
 		w.a.Stack.Close(w.page)
 		w.page = nil
 	}

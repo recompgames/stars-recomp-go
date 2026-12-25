@@ -4,9 +4,10 @@ import "github.com/recompgames/stars-recomp-go/netplay"
 
 // NetSink is the side of the activity: it runs the worklet with the network
 // program and hands bytes to it, without looking into them. All three calls come
-// from goroutines of the game. SendToWorklet must keep the order.
+// from goroutines of the game. SendToWorklet must keep the order. session is to be
+// repeated in what the activity says about this worklet.
 type NetSink interface {
-	StartWorklet() error
+	StartWorklet(session int) error
 	SendToWorklet(data []byte)
 	StopWorklet()
 }
@@ -20,7 +21,7 @@ func SetNetSink(s NetSink) {
 }
 
 // NetFrameFromWorklet takes bytes from the worklet, in order.
-func NetFrameFromWorklet(data []byte) { bridge.Received(data) }
+func NetFrameFromWorklet(session int, data []byte) { bridge.Received(session, data) }
 
 // NetWorkletEnded says that the worklet has ended.
-func NetWorkletEnded() { bridge.Ended() }
+func NetWorkletEnded(session int) { bridge.Ended(session) }

@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/recompgames/stars-recomp-go/netplay"
@@ -121,6 +122,10 @@ func (a *App) storeGameFile(name string, data []byte) {
 			return
 		}
 		ext := strings.ToLower(filepath.Ext(name))
+		if player, err := strconv.Atoi(strings.TrimPrefix(ext, ".x")); err == nil { // they take the place of a draft
+			f := gameFiles{folder: filepath.Dir(path), base: strings.TrimSuffix(name, filepath.Ext(name))}
+			f.dropDraft(player - 1)
+		}
 		if a.Assets != nil && (strings.HasPrefix(ext, ".m") || strings.HasPrefix(ext, "."+raceFilter) || ext == ".hst") {
 			a.openPath(path)
 			return

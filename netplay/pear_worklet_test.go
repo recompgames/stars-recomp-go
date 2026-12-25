@@ -15,6 +15,7 @@ import (
 // fakeWorklet is the app's side of the bridge.
 type fakeWorklet struct {
 	bridge  *WorkletBridge
+	session int
 	starts  int
 	stops   int
 	refuses error
@@ -27,8 +28,12 @@ func newFakeWorklet() *fakeWorklet {
 	return w
 }
 
-func (w *fakeWorklet) StartWorklet() error { w.starts++; return w.refuses }
-func (w *fakeWorklet) StopWorklet()        { w.stops++ }
+func (w *fakeWorklet) StartWorklet(session int) error {
+	w.starts++
+	w.session = session
+	return w.refuses
+}
+func (w *fakeWorklet) StopWorklet() { w.stops++ }
 func (w *fakeWorklet) SendToWorklet(data []byte) {
 	f, err := readFrame(bytes.NewReader(data))
 	if err != nil {
@@ -41,7 +46,7 @@ func (w *fakeWorklet) says(f frame) {
 	var b bytes.Buffer
 	writeFrame(&b, f)
 	for _, half := range [][]byte{b.Bytes()[:3], b.Bytes()[3:]} { // frames do not arrive in one piece
-		w.bridge.Received(half)
+		w.bridge.Received(w.session, half)
 	}
 }
 
@@ -59,8 +64,8 @@ func (w *fakeWorklet) expect(t *testing.T, kind byte, conn uint32, payload []byt
 
 func TestAndroidTransportFrames(t *testing.T) {
 	w := newFakeWorklet()
-	w.bridge.Received([]byte("before a start this goes nowhere"))
-	w.bridge.Ended()
+	w.bridge.Received(w.session, []byte("before a start this goes nowhere"))
+	w.bridge.Ended(w.session)
 	p := w.bridge.Pear()
 	topic := [32]byte{1, 2, 3}
 	l, err := p.Host(topic)
@@ -104,7 +109,7 @@ func TestAndroidTransportFrames(t *testing.T) {
 	if _, err := l.Accept(); err != net.ErrClosed {
 		t.Errorf("Accept after Close: %v", err)
 	}
-	go w.bridge.Ended()
+	go w.bridge.Ended(w.session)
 	if err := p.Close(); err != nil {
 		t.Error(err)
 	}
@@ -131,8 +136,8 @@ func TestAndroidTransportFrames(t *testing.T) {
 		t.Error(err)
 	}
 	// A worklet that sends nonsense is stopped, and what it still sends blocks nobody.
-	w.bridge.Received(bytes.Repeat([]byte{255}, 100))
-	w.bridge.Received([]byte("more"))
+	w.bridge.Received(w.session, bytes.Repeat([]byte{255}, 100))
+	w.bridge.Received(w.session, []byte("more"))
 	select {
 	case <-p.worker.done:
 	case <-ctx.Done():
@@ -192,7 +197,7 @@ func TestPearConnEnds(t *testing.T) {
 		t.Errorf("write to a player who left: %v", err)
 	}
 	c.Close()
-	w.bridge.Ended()
+	w.bridge.Ended(w.session)
 	if _, err := l.Accept(); err != errPearEnded {
 		t.Errorf("Accept after the end: %v", err)
 	}
@@ -211,5 +216,102 @@ func TestWorkletDoesNotStart(t *testing.T) {
 	w.refuses = errors.New("no library for this device")
 	if _, err := w.bridge.Pear().Host([32]byte{}); err != w.refuses {
 		t.Errorf("Host: %v", err)
+	}
+}
+
+// hangingWorklet never leaves the swarm, and the news of its end comes late.
+type hangingWorklet struct {
+	bridge  *WorkletBridge
+	session int
+	sent    []int       // to which session
+	late    chan func() // what the app still has to say about ended worklets
+}
+
+func (w *hangingWorklet) StartWorklet(session int) error { w.session = session; return nil }
+func (w *hangingWorklet) SendToWorklet([]byte)           { w.sent = append(w.sent, w.session) }
+func (w *hangingWorklet) StopWorklet() {
+	old := w.session
+	w.late <- func() {
+		w.bridge.Received(old, []byte{1, 0, 0, 0, 200}) // no frame: it would end a session
+		w.bridge.Ended(old)
+	}
+}
+
+func waits(t *testing.T, l Listener) {
+	t.Helper()
+	ended := make(chan error, 1)
+	go func() {
+		_, err := l.Accept()
+		ended <- err
+	}()
+	select {
+	case err := <-ended:
+		t.Errorf("the second session ended: %v", err)
+	case <-time.After(time.Second):
+	}
+}
+
+func TestLateEndOfWorklet(t *testing.T) {
+	w := &hangingWorklet{late: make(chan func(), 10)}
+	w.bridge = NewWorkletBridge(w)
+	p := w.bridge.Pear()
+	if _, err := p.Host([32]byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	p.Close()
+	l, err := p.Host([32]byte{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for len(w.late) > 0 {
+		(<-w.late)()
+	}
+	waits(t, l)
+	w.bridge.Ended(w.session)
+	if _, err := l.Accept(); err != errPearEnded {
+		t.Errorf("Accept after the end: %v", err)
+	}
+}
+
+// A transport that is closed in the background must not end the one that has taken its place.
+func TestSecondTransportTakesTheWorklet(t *testing.T) {
+	w := &hangingWorklet{late: make(chan func(), 10)}
+	w.bridge = NewWorkletBridge(w)
+	old, next := w.bridge.Pear(), w.bridge.Pear()
+	first, err := old.Host([32]byte{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := next.Host([32]byte{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.Accept(); err != errPearEnded {
+		t.Errorf("the first session: %v", err)
+	}
+	old.Close()
+	if len(w.late) != 0 || len(w.sent) != 2 {
+		t.Errorf("%d stops, frames sent to the sessions %v", len(w.late), w.sent)
+	}
+	waits(t, l)
+}
+
+func TestStopWhileNobodyReads(t *testing.T) {
+	w := newFakeWorklet()
+	p, err := w.bridge.Pear().launch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	received := make(chan bool)
+	go func() {
+		w.bridge.Received(w.session, []byte("nobody reads this"))
+		close(received)
+	}()
+	time.Sleep(20 * time.Millisecond) // now it waits for a reader
+	p.kill()
+	select {
+	case <-received:
+	case <-time.After(5 * time.Second):
+		t.Error("the worklet's thread still waits")
 	}
 }

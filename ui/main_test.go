@@ -2,7 +2,8 @@ package ui
 
 import (
 	"fmt"
-	"image" "image/color"
+	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"slices"
@@ -678,7 +679,7 @@ func TestNextTipAtOnce(t *testing.T) {
 	if move(1, 1); b.tipIsVisible() {
 		t.Error("the tip comes at once after half a second")
 	}
-	move(1, 50)
+	move(toolIdle, 50)
 	*in = events{{Kind: widget.PointerDown, Pos: middle(b.place(toolIdle)), Clicks: 1}, {Kind: widget.PointerUp, Pos: middle(b.place(toolIdle))}}
 	update(t, a)
 	if move(toolIdle, 100); b.tipIsVisible() {

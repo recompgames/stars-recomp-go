@@ -553,13 +553,21 @@ func TestFleetTileMarks(t *testing.T) {
 	in.button(t, a, "Cancel")
 }
 
-func TestQueueOpensAndCloak(t *testing.T) {
+func TestQueueDoubleClick(t *testing.T) {
 	a, in := openGame(t, "ai_all/year_65", 1)
-	inWindow[*widget.List](a)[0].OnOpen(0)
+	list := tileOf(t, a, 'G').kids[0].(*widget.List)
+	if len(list.Rows) == 0 {
+		t.Fatal("the queue is empty")
+	}
+	*in = events{{Kind: widget.PointerDown, Pos: list.Rect.Min.Add(image.Pt(20, 5)), Clicks: 2}, {Kind: widget.PointerUp, Pos: list.Rect.Min.Add(image.Pt(20, 5))}}
+	update(t, a)
+	onlyWindow(t, a) // nothing opens
+	in.button(t, a, "Change")
 	expect(t, a, "Add ->")
-	in.button(t, a, "Cancel")
+}
 
-	a, _ = openGame(t, "trait_ss/year_0", 1) // whose ships are all cloaked
+func TestCloakOfAll(t *testing.T) {
+	a, _ := openGame(t, "trait_ss/year_0", 1) // whose ships are all cloaked
 	for _, f := range a.Game.Game.Fleets {
 		if f.Owner == a.Game.Player {
 			show(a, engine.ObjectFleet, f.ID)

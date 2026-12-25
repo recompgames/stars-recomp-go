@@ -61,6 +61,6 @@ func (a *App) find() {
 		m.scanner.flash()
 		a.Refresh()
 	}
-	d.Show(a.Stack)
+	a.showAt(d, findPlace)
 	a.Stack.SetFocus(name)
 }

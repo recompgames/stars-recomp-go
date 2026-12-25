@@ -56,7 +56,7 @@ func Create(s Settings, races []engine.Player, data *gamedata.Data, rnd *engine.
 	}
 	for n, race := range races {
 		if !RaceCounts(&race) {
-			return nil, fmt.Errorf("newgame: the race of player %d has traits that do not exist", n+1)
+			return nil, fmt.Errorf("newgame: the race of player %d is damaged", n+1)
 		}
 		race.DesignCount = 0
 		g.Players[n] = race
@@ -141,14 +141,22 @@ func ComputerRace(kind, level int, data *gamedata.Data) engine.Player {
 	return p
 }
 
-// RaceCounts says whether the points of a race can be counted; a damaged race file can hold anything.
+// RaceCounts says whether the points of a race can be counted; a damaged race file can hold anything. The original
+// divides by zero for the last two cases: PlanetValue on a planet at the ideal that is also the upper limit, and the
+// resources of a planet.
 func RaceCounts(p *engine.Player) bool {
 	for _, cost := range p.Attrs[engine.RaceAttrResearchCosts:][:engine.TechFields] {
 		if cost < 0 || cost > 2 {
 			return false
 		}
 	}
-	return p.PrimaryTrait() >= 0 && p.PrimaryTrait() <= engine.TraitJackOfAllTrades
+	for axis, high := range p.EnvHigh {
+		if high >= 0 && p.EnvCenter[axis] == high && p.EnvLow[axis] <= high {
+			return false
+		}
+	}
+	return p.PrimaryTrait() >= 0 && p.PrimaryTrait() <= engine.TraitJackOfAllTrades &&
+		p.Attrs[engine.RaceAttrColonistsPerResource] != 0
 }
 
 var errHomeWorlds = errors.New("newgame: no places for the home worlds")

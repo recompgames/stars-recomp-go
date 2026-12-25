@@ -177,3 +177,27 @@ func TestTurnThatPanics(t *testing.T) {
 		t.Errorf("%v, warnings %v", err, g.Warnings)
 	}
 }
+
+// A fleet that arrives beside the planet it is bound for leaves a host file that no one can open. The turn is given up
+// before anything is written.
+func TestTurnThatCannotBeOpened(t *testing.T) {
+	tables := testTables(t)
+	m := golden(t, "trait_he", "year_10")
+	g := open(t, m, tables)
+	y, err := g.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log []files.Order
+	for _, f := range y.Fleets {
+		if f.Owner == 0 && f.PlanetID != engine.None && len(log) < 30 {
+			w := engine.Waypoint{X: f.X + 1, Y: f.Y, TargetID: f.PlanetID, Flags: engine.WaypointPlanet | 5<<engine.WaypointWarpShift}
+			log = append(log, files.WaypointOrder{Add: true, Fleet: f.ID, Number: 1, Waypoint: w}.Encode())
+		}
+	}
+	m.files["GOLD.X1"] = orders(t, g, 0, files.FlagTurnedIn, log...)
+	before := m.copy()
+	if err := g.Generate(testTime); message(t, err) != files.MsgBadOrders || !sameFiles(before, m) {
+		t.Errorf("%d orders: %v", len(log), err)
+	}
+}

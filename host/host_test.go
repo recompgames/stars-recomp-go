@@ -222,7 +222,7 @@ func TestStates(t *testing.T) {
 		{"turned in", in, TurnedIn, files.NoMessage, files.NoMessage, "turned in"},
 		{"saved", header(func(h *files.Header) { h.Flags &^= files.FlagTurnedIn }), NotSubmitted, files.NoMessage, files.NoMessage, "saved, not submitted"},
 		{"cut off", cut, Damaged, files.MsgDamaged, files.MsgDamaged, "damaged orders"},
-		{"too large", make([]byte, MaxOrdersFile+1), Damaged, files.MsgBadOrders, files.MsgBadOrders, "damaged orders"},
+		{"too large", make([]byte, 64<<10+1), Damaged, files.MsgBadOrders, files.MsgBadOrders, "damaged orders"},
 		{"other year", header(func(h *files.Header) { h.Turn = 2 }), OtherYear, files.MsgOtherTurn, files.MsgOtherTurn, "orders for another year"},
 		{"other game", header(func(h *files.Header) { h.GameID++ }), OtherGame, files.MsgOtherGame, files.MsgOtherGame, "orders for another game"},
 		{"other player", orders(t, g, 1, files.FlagTurnedIn), Damaged, files.MsgDamaged, files.MsgDamaged, "damaged orders"},
@@ -405,6 +405,11 @@ func TestOrdersAreCarriedOut(t *testing.T) {
 	}
 	if err := g.Generate(testTime); err != nil || m.files["backup1/GOLD.HST"] == nil {
 		t.Error("no backup of year 4 in backup1", err)
+	}
+	delete(m.files, "backup0/GOLD.HST")
+	g.Backups = 1
+	if err := g.Generate(testTime); err != nil || m.files["backup0/GOLD.HST"] != nil {
+		t.Error("the only backup has a number", err)
 	}
 }
 

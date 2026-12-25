@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image"
+
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -22,8 +24,32 @@ func designCommands(a *App) {
 	}})
 }
 
-// showAt shows a dialog where it was the last time, or in the middle. Give keepPlace the same key when it closes.
+// The places of dialogs, in Settings.Extra. Some share one, as in the original.
+const (
+	findPlace       = "find_place"
+	productionPlace = "production_place"
+	templatePlace   = "template_place"
+	transportPlace  = "transport_place"
+	namePlace       = "name_place"
+	mergePlace      = "merge_place"
+	cargoPlace      = "cargo_place"
+	scorePlace      = "score_place"
+	battlePlace     = "battle_place"
+	newGamePlace    = "new_game_place"
+	racePlace       = "race_place"
+	hostPlace       = "host_place"
+)
+
+// showAt shows a dialog where it was the last time, or in the middle, and keeps its place when it closes.
 func (a *App) showAt(d *widget.Dialog, key string) {
 	d.Show(a.Stack)
-	widget.Move(d, a.placeOf(key, d.Rect).Min.Sub(d.Rect.Min))
+	if a.layout != layoutDesktop { // the others place dialogs themselves
+		return
+	}
+	at := a.placeOf(key, d.Rect).Min
+	widget.Move(d, onScreen(image.Rectangle{Min: at, Max: at.Add(d.Rect.Size())}, a.Stack.Size).Min.Sub(d.Rect.Min))
+	a.Stack.OnClose(d, func() {
+		a.keepPlace(key, d.Rect)
+		a.SaveSettings()
+	})
 }

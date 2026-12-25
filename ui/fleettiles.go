@@ -259,6 +259,7 @@ func (p *commandPane) compositionTile() *tile {
 		infinite, lightYears, editPlans     = 861, 863, 883
 		split, splitAll, merge              = 419, 420, 421
 		normalRows, smallRows               = 5, 3
+		fromCorner                          = 10 // of the list to the pop-up
 	)
 	a := p.app
 	list := &widget.List{RowHeight: line + 2, Index: -1}
@@ -290,7 +291,7 @@ func (p *commandPane) compositionTile() *tile {
 		if n >= 0 {
 			slot := slots()[n]
 			p.explain(subject{Kind: subjectDesign, Design: design(slot), Player: a.Game.Player, Ships: int(a.Game.Fleet.Ships(slot)),
-				Damage: a.Game.Fleet.Damage[slot]}, a.mouse.Pos)
+				Damage: a.Game.Fleet.Damage[slot]}, list.Rect.Min.Add(image.Pt(fromCorner, fromCorner)))
 		}
 	}
 	plans := &widget.DropDown{Index: -1}

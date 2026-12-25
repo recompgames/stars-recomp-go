@@ -452,11 +452,43 @@ func (b *cell) controls() (out []Widget) {
 	return out
 }
 
-// hit is the room around a control in which a finger means it, in the units of the window.
-func hit(r image.Rectangle, target int, zoom float64) image.Rectangle {
+// rooms are where a finger means each of the controls, in the units of the window. Two that are close to each other
+// have theirs on the far sides. apart tells whether none overlaps another one.
+func rooms(all []Widget, target int, zoom float64) (out []image.Rectangle, apart bool) {
 	least := int(math.Ceil(float64(target) / zoom))
-	grow := image.Pt(max(0, least-r.Dx()+1), max(0, least-r.Dy()+1)).Div(2)
-	return image.Rectangle{Min: r.Min.Sub(grow), Max: r.Max.Add(grow)}
+	for _, w := range all {
+		r := w.Common().Rect
+		grow := image.Pt(max(0, least-r.Dx()+1), max(0, least-r.Dy()+1)).Div(2)
+		out = append(out, image.Rectangle{Min: r.Min.Sub(grow), Max: r.Max.Add(grow)})
+	}
+	for n, w := range all {
+		for m, o := range all[:n] {
+			if !out[n].Overlaps(out[m]) {
+				continue
+			}
+			a, b, first, second := o.Common().Rect, w.Common().Rect, m, n
+			if a.Min.Y >= b.Max.Y || a.Min.X >= b.Max.X {
+				a, b, first, second = b, a, n, m
+			}
+			by := image.Point{}
+			middle := a.Max.Add(b.Min).Div(2)
+			switch {
+			case a.Max.Y <= b.Min.Y:
+				by.Y = 1
+			case a.Max.X <= b.Min.X:
+				by.X = 1
+			default: // one lies on the other
+				continue
+			}
+			out[first] = out[first].Sub(image.Pt(by.X*max(0, out[first].Max.X-middle.X), by.Y*max(0, out[first].Max.Y-middle.Y)))
+			out[second] = out[second].Add(image.Pt(by.X*max(0, middle.X-out[second].Min.X), by.Y*max(0, middle.Y-out[second].Min.Y)))
+		}
+	}
+	apart = true
+	for n, r := range out {
+		apart = apart && all[n].Common().Rect.In(r) && !slices.ContainsFunc(out[:n], r.Overlaps)
+	}
+	return out, apart
 }
 
 // boardZoom finds the least size at which the rooms of the controls do not overlap.
@@ -475,11 +507,7 @@ func (p *page) boardZoom(c *Compact, b *cell, width int) float64 {
 	}
 	all := b.controls()
 	for ; zoom < most; zoom *= step {
-		apart := true
-		for n, w := range all {
-			r := hit(w.Common().Rect, c.Target, zoom)
-			apart = apart && !slices.ContainsFunc(all[:n], func(o Widget) bool { return r.Overlaps(hit(o.Common().Rect, c.Target, zoom)) })
-		}
+		_, apart := rooms(all, c.Target, zoom)
 		if apart {
 			break
 		}
@@ -601,13 +629,15 @@ func (p *page) spots(c *Compact) []spot {
 		if b.clickable() {
 			out = append(out, spot{b.w, p.place(b), p, b})
 		}
-		for _, w := range b.controls() {
+		all := b.controls()
+		room, _ := rooms(all, c.Target, b.zoom)
+		for n, w := range all {
 			if w == b.w {
 				continue
 			}
 			r := w.Common().Rect
 			if !c.Remote {
-				r = hit(r, c.Target, b.zoom)
+				r = room[n]
 			}
 			out = append(out, spot{w, p.toScreen(b, r), p, b})
 		}
@@ -676,4 +706,13 @@ func (s *Stack) pinch(e Event) bool {
 	}
 	p.fit = e.Notches < 0
 	return true
+}
+
+// PageSize is the size of what the page of the top window shows, and of its place on the screen.
+func (s *Stack) PageSize() (content, room image.Point) {
+	p := s.page(s.Top(), false)
+	if p == nil {
+		return image.Point{}, image.Point{}
+	}
+	return p.size, p.port.Size()
 }

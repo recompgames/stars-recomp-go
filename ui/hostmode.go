@@ -138,7 +138,7 @@ func (m *hostMode) show() {
 	since := &clock{every: time.Second, run: func() { set(idHostSince, a.sinceText(time.Since(m.changed))) }}
 	since.run()
 	d.Add(since)
-	d.Show(a.Stack)
+	a.showAt(d, hostPlace)
 }
 
 func (m *hostMode) lookAndSay() {
@@ -172,15 +172,15 @@ func (m *hostMode) look() error {
 func (m *hostMode) addPlayers() {
 	const (
 		numberText = 736
-		left, top  = 6, 44
-		step, mark = 18, 14
+		left, top  = 6, 48
+		step, mark = 17, 14
 		numberEnd  = left + mark + 34
 	)
 	body := m.dialog.Body()
 	right := button(m.dialog, idHostGenerate).Rect.Min.X - 4
 	for n := range m.all {
 		y := body.Min.Y + top + n*step
-		b := newPlayerMark(func(at image.Point) { m.playerMenu(n, at) })
+		b := newPlayerMark(func() []widget.MenuItem { return m.playerMenu(n) }, m.a.Stack)
 		b.Rect = image.Rect(body.Min.X+left, y, body.Min.X+left+mark, y+mark)
 		words := &area{draw: func(c *widget.Canvas, r image.Rectangle) {
 			number := r
@@ -217,7 +217,7 @@ func (m *hostMode) stateText(n int) string {
 }
 
 // playerMenu lets the host say who plays for a player: a person can go on holiday and come back.
-func (m *hostMode) playerMenu(n int, at image.Point) {
+func (m *hostMode) playerMenu(n int) []widget.MenuItem {
 	const texts = 521
 	now := m.all[n].PlayedBy()
 	var items []widget.MenuItem
@@ -234,7 +234,7 @@ func (m *hostMode) playerMenu(n int, at image.Point) {
 				m.lookAndSay()
 			}})
 	}
-	widget.OpenMenu(m.a.Stack, at, items)
+	return items
 }
 
 // generateNow makes the next turn; Shift makes 10, Ctrl 100 and both together 1000.

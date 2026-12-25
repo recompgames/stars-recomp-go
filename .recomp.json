@@ -1,0 +1,29 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Stars!",
+  "wikidata": "Q1360961",
+  "system": "PC (Windows)",
+  "type": "port",
+  "original": {
+    "revision": "2.6i",
+    "sha1": "6fc179504998abc887ae18d747a55c63d4898536"
+  },
+  "project": "stars-recomp-go",
+  "status": "playable",
+  "targets": ["Windows", "Linux", "macOS", "Android"],
+  "toolchain": "Ebitengine",
+  "approach": "New implementation in Go, written from a decompilation; turns and files are compared with the original",
+  "maintainers": [{ "name": "recompgames", "link": "https://github.com/recompgames" }],
+  "links": [
+    { "label": "Decompilation it is written from", "url": "https://github.com/recompgames/stars-decomp" },
+    { "label": "How to build it", "url": "https://github.com/recompgames/stars-recomp-go/blob/main/docs/BUILDING.md" }
+  ],
+  "help": [
+    "Building and playing on Windows and Linux",
+    "Testing on real Android phones and Android TV",
+    "Comparing the windows with the original",
+    "Internet play between different networks"
+  ],
+  "tags": ["strategy", "4X", "turn-based", "multiplayer"],
+  "notes": "The whole game can be played, alone or with others, by exchanging files or over a network. In the games compared, the turns match the original, computer players included. You need your own copy of the original program. There is no public build yet. Developed on macOS; Android was tried on emulators only, and the Windows and Linux versions have not been tried on a real computer. Help and printing are left out."
+}

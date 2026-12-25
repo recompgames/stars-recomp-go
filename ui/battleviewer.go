@@ -86,7 +86,7 @@ func (a *App) showBattle(b *client.Battle) {
 	button(v.Dialog, widget.IDOK).OnClick = done
 	v.OnEscape = done
 	v.enable()
-	v.Dialog.Show(a.Stack)
+	a.showAt(v.Dialog, battlePlace)
 }
 
 const (

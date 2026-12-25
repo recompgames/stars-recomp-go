@@ -194,6 +194,11 @@ func TestWizardRaces(t *testing.T) {
 	if _, message, err := OpenRace(w.File(tables, 77), tables); err == nil || message != files.MsgDamaged {
 		t.Error("a race that cannot be counted", message, err)
 	}
+	w.Race = want
+	w.Race.EnvLow, w.Race.EnvCenter, w.Race.EnvHigh = [3]int8{}, [3]int8{}, [3]int8{}
+	if _, message, err := OpenRace(w.File(tables, 77), tables); err == nil || message != files.MsgDamaged {
+		t.Error("a race for which the original divides by zero", message, err)
+	}
 	if _, _, err := OpenRace(nil, tables); err == nil {
 		t.Error("an empty race file")
 	}

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -39,15 +41,21 @@ type netJoined struct {
 	gameID  uint32
 	hash    atomic.Uint32 // of the race's password
 	newHash atomic.Uint32 // of the one that was ordered
-	orders  chan []byte   // the newest file for the host
+	wake    chan struct{} // there is something for the host
+	cutOff  atomic.Bool   // the host cannot be reached, and the player knows it
 
-	submitted bool // the host has orders that are turned in; for the drawing loop
+	mu     sync.Mutex
+	unsent []byte // the newest orders, until the host has them
+
+	submitted bool // the host has, or gets, orders that are turned in; for the drawing loop
+	atHost    bool // the same when the game was joined
 
 	// What follows belongs to the goroutine that talks with the host.
 	client   *netplay.Client
 	loggedIn bool
 	year     int // of the turn file in the folder
 	told     bool
+	sent     []byte // the orders of the last talk
 }
 
 // netJoinDialog asks how the host is found.
@@ -99,7 +107,7 @@ func (a *App) netJoinDialog() {
 
 // connect looks for the host and asks which races there are.
 func (a *App) connect(code string, over int, address string) {
-	n := &netJoined{a: a, way: netplay.LAN{Address: address}, orders: make(chan []byte, 1), ended: make(chan struct{})}
+	n := &netJoined{a: a, way: netplay.LAN{Address: address}, wake: make(chan struct{}, 1), ended: make(chan struct{})}
 	if over == overInternet {
 		n.pear = a.newPear()
 		n.way = n.pear
@@ -261,6 +269,11 @@ func (n *netJoined) fetchAll() error {
 	if !ok {
 		return errBadFile
 	}
+	status, err := n.client.Status()
+	if err != nil {
+		return err
+	}
+	n.atHost = n.player < len(status.Players) && status.Players[n.player].State == netplay.TurnedIn
 	n.gameID = h.GameID
 	n.folder = filepath.Join(n.a.Dir, "network", fmt.Sprintf("%08x-%d", h.GameID, n.player+1))
 	if err := writeFile(n.folder, netBase+".xy", universe); err != nil {
@@ -274,7 +287,7 @@ func (n *netJoined) fetchTurn() error {
 	if err != nil {
 		return err
 	}
-	h, _, ok := files.CheckFile(turn, n.a.tables().Seeds, files.Want{Kind: files.KindTurn, Player: n.player, GameID: n.gameID})
+	h, _, ok := files.CheckFile(turn, n.a.tables().Seeds, files.Want{Kind: files.KindTurn, Player: n.player, GameID: n.gameID, LastYear: true})
 	if !ok {
 		return errBadFile
 	}
@@ -285,20 +298,95 @@ func (n *netJoined) fetchTurn() error {
 	return nil
 }
 
-// opened is called with the password of the turn that is open now.
-func (n *netJoined) opened(hash uint32) {
-	n.hash.Store(hash)
-	n.newHash.Store(hash)
-	n.submitted = false
+// opened is called when a turn is open.
+func (n *netJoined) opened(c *client.Client) {
+	n.hash.Store(c.Me().Password)
+	n.newHash.Store(c.Me().Password)
+	for _, o := range c.Log() {
+		if p, ok := o.(files.PasswordOrder); ok {
+			n.newHash.Store(p.Hash)
+		}
+	}
+	atHost := n.atHost
+	n.submitted, n.atHost = atHost, false // the next turn that is opened is of another year
+	path := n.a.files.path(numbered("x", n.player))
+	data, err := readFile(path)
+	if err != nil {
+		return
+	}
+	g := &c.Game.Header
+	h, _, ok := files.CheckFile(data, n.a.tables().Seeds, files.Want{Kind: files.KindOrders, Player: n.player, GameID: g.GameID, Turn: g.Turn, Tag: g.Flags81 >> 1 & 7})
+	if !ok || h.Turn != g.Turn {
+		n.taken(nil)
+		return
+	}
+	turnedIn := h.Flags&files.FlagTurnedIn != 0
+	if _, err := os.Stat(n.mark()); err == nil || turnedIn && !atHost {
+		n.send(data)
+		n.submitted = turnedIn
+	}
+}
+
+// mark is a file that is there while the host does not have the newest orders of the folder.
+func (n *netJoined) mark() string {
+	return filepath.Join(n.folder, netBase+"."+numbered("x", n.player)+".unsent")
 }
 
 // send gives the host new orders as soon as it can be reached. Older ones that are still waiting are dropped.
 func (n *netJoined) send(data []byte) {
-	select {
-	case <-n.orders:
-	default:
+	n.mu.Lock()
+	n.unsent = data
+	if err := writeFile(n.folder, filepath.Base(n.mark()), nil); err != nil {
+		n.a.sayError(err)
 	}
-	n.orders <- data // only the drawing loop sends, so there is room
+	n.mu.Unlock()
+	select {
+	case n.wake <- struct{}{}:
+	default: // it is awake
+	}
+}
+
+// waiting are the orders that the host does not have yet, or nil.
+func (n *netJoined) waiting() []byte {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.unsent
+}
+
+// taken says that orders need not be sent any more. Newer ones stay.
+func (n *netJoined) taken(data []byte) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if len(data) == len(n.unsent) && (len(data) == 0 || &data[0] == &n.unsent[0]) {
+		n.unsent = nil
+		_ = os.Remove(n.mark()) // mostly it is not there; orders that are sent twice do no harm
+	}
+}
+
+// afterSending gives the last orders some time to reach the host before the connection is closed by then.
+func (a *App) afterSending(then func()) {
+	n := a.files.net
+	if n == nil || n.waiting() == nil {
+		then()
+		return
+	}
+	const patience = 10 * time.Second
+	a.work("Sending your orders to the host...", func(stop *atomic.Bool) error {
+		for end := time.Now().Add(patience); n.waiting() != nil && !n.cutOff.Load() && !stop.Load() && time.Now().Before(end); {
+			time.Sleep(10 * time.Millisecond)
+		}
+		return nil
+	}, func(error) {
+		if n.waiting() == nil {
+			then()
+			return
+		}
+		widget.Message(a.Stack, "Stars!", "The host does not have your orders yet. They are sent when you join the game again. Close it now?", []string{"Yes", "No"}, func(answer int) {
+			if answer == 0 {
+				then()
+			}
+		})
+	})
 }
 
 // close hangs up and waits until the goroutine is gone.
@@ -317,34 +405,31 @@ func (n *netJoined) close() {
 func (n *netJoined) run() {
 	defer close(n.ended)
 	const again = 5 * time.Second // after the host could not be reached
-	var waiting []byte            // orders that the host does not have yet
-	troubled := false             // and the player knows it
 	next := time.NewTimer(netplay.AskEvery)
 	defer next.Stop()
 	for {
 		select {
 		case <-n.ctx.Done():
 			return
-		case waiting = <-n.orders:
+		case <-n.wake:
 		case <-next.C:
 		}
-		err := n.ask(true, func() error { return n.exchange(&waiting) })
+		err := n.ask(true, func() error { return n.exchange() })
 		var r netplay.Refusal
 		pause := netplay.AskEvery
 		switch refused := errors.As(err, &r); {
 		case n.ctx.Err() != nil:
 			return
 		case err == nil:
-			troubled = false
+			n.cutOff.Store(false)
 		case refused && r.Code == netplay.TryAgain:
 			pause = time.Second
 		case refused && r.Code == netplay.BadOrders:
-			waiting = nil
+			n.taken(n.sent)
 			n.a.Do(func() { n.a.sayRefusal(err) })
 		default:
 			pause = again
-			if !troubled {
-				troubled = true
+			if !n.cutOff.Swap(true) {
 				n.a.Do(func() {
 					n.a.sayError(fmt.Errorf("the host cannot be reached; the program goes on trying (%w)", err))
 				})
@@ -355,22 +440,28 @@ func (n *netJoined) run() {
 }
 
 // exchange is one talk with the host.
-func (n *netJoined) exchange(waiting *[]byte) error {
+func (n *netJoined) exchange() error {
 	status, err := n.client.Status()
 	if err != nil {
 		return err
 	}
 	if status.Year != n.year {
-		*waiting = nil // they are for a year that is over
+		late := n.waiting()
 		if err := n.fetchTurn(); err != nil {
 			return err
 		}
+		if late != nil {
+			n.taken(late)
+			n.a.Do(func() {
+				n.a.sayError(errors.New("the host has made the next turn without your last orders, because they came too late"))
+			})
+		}
 	}
-	if *waiting != nil {
-		if err := n.client.SubmitOrders(*waiting); err != nil {
+	if n.sent = n.waiting(); n.sent != nil {
+		if err := n.client.SubmitOrders(n.sent); err != nil {
 			return err
 		}
-		*waiting = nil
+		n.taken(n.sent)
 	}
 	if !n.told {
 		n.told = true

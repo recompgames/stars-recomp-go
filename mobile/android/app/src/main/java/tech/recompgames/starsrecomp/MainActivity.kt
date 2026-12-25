@@ -63,6 +63,8 @@ class MainActivity : Activity(), Shell {
     }
 
     override fun onPause() {
+        val wrong = Mobile.background() // before the view stops
+        if (wrong.isNotEmpty()) say(wrong)
         view.suspendGame()
         super.onPause()
     }

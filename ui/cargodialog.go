@@ -76,7 +76,7 @@ func (a *App) transfer(t *client.Transfer) {
 		t.Cancel()
 		a.Refresh()
 	}
-	d.Show(a.Stack)
+	a.showAt(d, cargoPlace)
 }
 
 // rows lists what has a line with buttons: designs, or kinds of cargo. A packet takes only minerals.

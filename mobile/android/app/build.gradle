@@ -11,6 +11,11 @@ plugins {
 // the one of flutter_pear (MIT). -PbareKitZip=<file> uses a copy that is there.
 def bareKitVersion = "2.5.5"
 def bareKitSha256 = "fc68740347c8532ba49d45bf61fae9ca1f1040dc7d6c99f2f92dc30c40e84e46"
+// The version is that of the whole repository: 1.2.3 or 1.2.3-words. Android compares only the number.
+def version = rootProject.file("../../VERSION").text.trim()
+def versionParts = version.tokenize("-")[0].tokenize(".")*.toInteger()
+def versionNumber = Math.max(1, versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2])
+
 def abis = ["arm64-v8a", "armeabi-v7a", "x86_64"]
 
 def bareKitDir = layout.buildDirectory.dir("bare-kit/${bareKitVersion}").get().asFile
@@ -57,9 +62,14 @@ android {
         applicationId "tech.recompgames.starsrecomp"
         minSdk 29 // what libbare-kit.so is built against
         targetSdk 36
-        versionCode 1
-        versionName "0.1.0"
-        ndk { abiFilters(*abis) }
+        versionCode versionNumber
+        versionName version
+    }
+    splits.abi { // a package for each processor, because the network runtime is large
+        enable true
+        reset()
+        include(*abis)
+        universalApk false
     }
     sourceSets { main.jniLibs.srcDirs += bareKitJni }
     compileOptions {

@@ -94,6 +94,9 @@ func TestFilesAndKeys(t *testing.T) {
 			t.Errorf("%s gives %d bytes", name, len(got))
 		}
 	}
+	if got := Background(); got != "" {
+		t.Errorf("without a game: %q", got)
+	}
 	// the message about the file goes with back; with nothing open the game asks before it ends
 	windows := len(app.Stack.Layers())
 	Back()
@@ -119,16 +122,20 @@ func TestFilesAndKeys(t *testing.T) {
 	}
 }
 
-type worklet struct{ sent chan []byte }
+type worklet struct {
+	sent    chan []byte
+	session int
+}
 
-func (w *worklet) StartWorklet() error {
+func (w *worklet) StartWorklet(session int) error {
 	if w.sent == nil {
 		return errors.New("no worklet")
 	}
+	w.session = session
 	return nil
 }
 func (w *worklet) SendToWorklet(data []byte) { w.sent <- data }
-func (w *worklet) StopWorklet()              { NetWorkletEnded() }
+func (w *worklet) StopWorklet()              { NetWorkletEnded(w.session) }
 
 // TestNetBridge looks only at the way of the bytes; package netplay tests what they mean.
 func TestNetBridge(t *testing.T) {
@@ -152,8 +159,8 @@ func TestNetBridge(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("nothing for the worklet")
 	}
-	NetFrameFromWorklet([]byte{1, 0, 0, 0, 200}) // no frame
-	NetWorkletEnded()
+	NetFrameFromWorklet(w.session, []byte{1, 0, 0, 0, 200}) // no frame
+	NetWorkletEnded(w.session)
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):

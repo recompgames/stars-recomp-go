@@ -60,7 +60,7 @@ type newGame struct {
 // newGameDialog shows the first, simple dialog of a new game.
 func (a *App) newGameDialog() {
 	const standard, small = 1, 1
-	n := &newGame{wizard: wizard{a: a}}
+	n := &newGame{wizard: wizard{a: a, place: newGamePlace}}
 	d := a.dialog("209")
 	difficulty, size, races := radios(d, idFirstDifficulty), radios(d, idFirstSize), widget.Find[*widget.DropDown](d, idRaceList)
 	difficulty.Choose(standard)
@@ -127,13 +127,13 @@ func (a *App) newGameDialog() {
 		a.Stack.Close(d)
 		a.Command(CmdTutorial)
 	}
-	d.Show(a.Stack)
+	a.showAt(d, newGamePlace)
 }
 
 // showParameters shows the settings of the open game on the same pages.
 func (a *App) showParameters() {
 	h := &a.Game.Game.Header
-	n := &newGame{wizard: wizard{a: a}, viewOnly: true, settings: newgame.Settings{
+	n := &newGame{wizard: wizard{a: a, place: newGamePlace}, viewOnly: true, settings: newgame.Settings{
 		Name: client.Text(h.GameName[:]), UniverseSize: h.UniverseSize, PlanetDensity: h.PlanetDensity, StartingDistance: h.StartingDistance,
 		Options: h.Options(), VictoryConditions: h.VictoryConditions,
 	}}
@@ -260,7 +260,7 @@ func (n *newGame) chosenPlayers(d *widget.Dialog) {
 		y := body.Min.Y + top + player*step
 		label := &widget.Label{Text: n.a.Text(caption, player+1) + ":", Style: widget.Style{Bold: true, Align: 2}}
 		label.Rect = image.Rect(body.Min.X, y, body.Min.X+left-6, y+mark)
-		diamond := newPlayerMark(func(at image.Point) { n.playerMenu(player, at) })
+		diamond := newPlayerMark(func() []widget.MenuItem { return n.playerMenu(player) }, n.a.Stack)
 		diamond.Rect = image.Rect(body.Min.X+left, y, body.Min.X+left+mark, y+mark)
 		diamond.Disabled = n.viewOnly
 		words := &area{draw: func(c *widget.Canvas, r image.Rectangle) {
@@ -316,7 +316,7 @@ func (n *newGame) choiceText(c newgame.Choice) string {
 }
 
 // playerMenu lets the player choose who plays at a place.
-func (n *newGame) playerMenu(player int, at image.Point) {
+func (n *newGame) playerMenu(player int) []widget.MenuItem {
 	const (
 		predefined, custom, computer, nobody, edit, fresh, open = 759, 760, 761, 762, 764, 765, 766
 		random, expansion                                       = 517, 519
@@ -373,7 +373,7 @@ func (n *newGame) playerMenu(player int, at image.Point) {
 	}
 	items = append(items, widget.MenuItem{}, widget.MenuItem{Text: n.a.Text(computer), Items: kinds, Checked: plays(newgame.PlaysComputer)},
 		widget.MenuItem{}, widget.MenuItem{Text: n.a.Text(nobody), Action: func() { n.players = n.players[:min(player, len(n.players))] }, Checked: !there})
-	widget.OpenMenu(n.a.Stack, at, items)
+	return items
 }
 
 // setPlayer fills the free places before a new player with the same choice. (Nobody at a place clears those behind.)
@@ -507,12 +507,29 @@ func (n *newGame) askName(cancelled func()) {
 // playerMark is the blue mark in front of a player that opens a menu.
 type playerMark struct {
 	*widget.Button
+	click *image.Point // of the mouse, while it is handled
 }
 
-func newPlayerMark(menu func(at image.Point)) *playerMark {
-	d := &playerMark{widget.NewButton(image.Rectangle{}, "", nil)}
-	d.OnClick = func() { menu(image.Pt(d.Rect.Min.X, d.Rect.Max.Y)) }
+// newPlayerMark makes one with a menu, which opens centred on the click, or below the mark without a mouse.
+func newPlayerMark(items func() []widget.MenuItem, stack *widget.Stack) *playerMark {
+	d := &playerMark{Button: widget.NewButton(image.Rectangle{}, "", nil)}
+	d.OnClick = func() {
+		if d.click != nil {
+			widget.OpenMenuCentered(stack, *d.click, items())
+		} else {
+			widget.OpenMenu(stack, image.Pt(d.Rect.Min.X, d.Rect.Max.Y), items())
+		}
+	}
 	return d
+}
+
+func (d *playerMark) Handle(s *widget.Stack, e widget.Event) bool {
+	if e.Kind == widget.PointerUp && s.Compact == nil {
+		d.click = &e.Pos
+	}
+	used := d.Button.Handle(s, e)
+	d.click = nil
+	return used
 }
 
 func (d *playerMark) Draw(c *widget.Canvas) {

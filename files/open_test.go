@@ -13,7 +13,7 @@ func TestHeaderWrongVersion(t *testing.T) {
 	for _, c := range []struct {
 		version uint16
 		message int
-	}{{2<<12 | 2624, 1220}, {2<<12 | 1567, 1220}, {2<<12 | 2656, 698}, {3 << 12, 698}, {1<<12 | 2000, 1220}, {2<<12 | 1568, NoMessage}, {Version, NoMessage}} {
+	}{{2<<12 | 2624, 1220}, {2<<12 | 1567, 1220}, {2<<12 | 2656, 698}, {3 << 12, 698}, {1<<12 | 2000, 1220}, {2<<12 | 1568, NoMessage}, {2<<12 | 2623, NoMessage}, {Version, NoMessage}} {
 		h := NewHeader(KindTurn, 1, 5, 0, 0, 0, 0)
 		h.Version = c.version
 		checkOne(t, "version", h, Want{Kind: KindTurn}, c.message, c.message == NoMessage)

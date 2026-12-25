@@ -112,7 +112,7 @@ func (y *year) packetArrives(m *engine.MapObject) {
 	if p.Owner != engine.None && y.Players[p.Owner].PrimaryTrait() == engine.TraitInterstellarTraveler {
 		power /= 2
 	}
-	caught, resistance := int16(0), catcher // QUIRK: the warp, but its square when a part is caught
+	caught, resistance := int16(0), catcher // the warp, but its square when a part is caught
 	if packetPower <= power {
 		caught = all
 	} else if catcher > 0 {
@@ -295,8 +295,7 @@ func loseMinerals(m *engine.MapObject, left func(amount int16) int16) bool {
 
 // wearDownMapObjects: a year goes by for packets, salvage and minefields, and fields go off (step 7,
 // wear_down_map_objects).
-// QUIRK: the walk is as long as the table was at the start, so for each heap of salvage that a detonation
-// leaves, the last object of the table is not visited.
+// The original walks as far as the table went at the start; it cannot grow here, as a detonation leaves no salvage.
 func (y *year) wearDownMapObjects() {
 	for _, f := range y.Fleets {
 		f.Flags &^= fleetBlownUp

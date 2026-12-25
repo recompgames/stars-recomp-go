@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -781,4 +782,126 @@ func TestDesignIsPlayed(t *testing.T) {
 	}) {
 		t.Errorf("the design is lost in %d", year(a))
 	}
+}
+
+func TestDialogsKeepTheirPlace(t *testing.T) {
+	a, in := openGame(t, "ai_all/year_65", 1)
+	c := a.Game
+	fleet := slices.IndexFunc(c.Game.Fleets, func(f *engine.Fleet) bool {
+		c.Show(engine.ObjectFleet, f.ID)
+		return f.Owner == c.Player && c.ID == f.ID && c.CanSplit() && len(c.MergeChoice()) > 2
+	})
+	id := c.Game.Fleets[fleet].ID
+	onFleet := func(run func()) func() {
+		return func() { show(a, engine.ObjectFleet, id); run() }
+	}
+	onPlanet := func(run func()) func() {
+		return func() { show(a, engine.ObjectPlanet, a.byNumber(engine.ObjectPlanet)[0]); run() }
+	}
+	race := func(run func(r *raceWizard)) func() {
+		return func() {
+			run(a.runRaceWizard(client.NewRaceWizard(*c.Me(), a.Assets.Data), true, "", nil))
+		}
+	}
+	for name, open := range map[string]func(){
+		"find":       func() { a.find() },
+		"production": onPlanet(func() { a.Command(CmdProduction) }),
+		"templates": onPlanet(func() {
+			a.Command(CmdProduction)
+			r := top(t, a).Body()
+			in.press(t, a, widget.Event{Pos: image.Pt(r.Min.X+12, r.Max.Y-38), Right: true})
+			choose(t, a, noMnemonic(a.Text(customizeText)))
+		}),
+		"battle":           func() { a.showBattle(biggestBattle(t, c)) },
+		"transport sets":   onFleet(a.customizeTransports),
+		"name":             func() { a.askName(716, "x", 5, nil, func(string) {}) },
+		"merge":            onFleet(a.mergeFleets),
+		"cargo":            onFleet(func() { a.transfer(c.OpenSplit(id)) }),
+		"scores":           func() { a.Command(CmdScore) },
+		"new game":         func() { a.newGameDialog() },
+		"parameters":       func() { a.Command(CmdParameters) },
+		"race":             race(func(*raceWizard) {}),
+		"battle plans":     func() { a.Command(CmdBattlePlans) },
+		"research":         func() { a.Command(CmdResearch) },
+		"the ship designs": func() { a.Command(CmdShipDesign) },
+	} {
+		open()
+		closeAll := func() {
+			for len(a.Stack.Layers()) > 1 {
+				a.Stack.Close(a.Stack.Top())
+			}
+		}
+		d := top(t, a)
+		widget.Move(d, image.Pt(40, 30).Sub(d.Rect.Min))
+		closeAll()
+		open()
+		if got := top(t, a).Rect.Min; got != image.Pt(40, 30) {
+			t.Errorf("%s: the dialog comes back at %v", name, got)
+		}
+		closeAll()
+		a.designing = nil
+	}
+	stored, err := LoadSettings(a.Dir) // after a restart
+	if err != nil || len(stored.Extra) < 12 {
+		t.Errorf("stored %v, %v", stored.Extra, err)
+	}
+
+	// the pages of a wizard keep it from one to the next
+	race(func(r *raceWizard) {
+		widget.Move(r.page, image.Pt(5, 7).Sub(r.page.Rect.Min))
+		r.turnTo(pagePrimary)
+		if got := r.page.Rect.Min; got != image.Pt(5, 7) {
+			t.Error("the second page is at", got)
+		}
+		r.close()
+	})()
+
+	// the host window
+	h, _ := newProgram(t)
+	folder := t.TempDir()
+	twoPeople(t, h, folder)
+	for n, want := range []image.Point{{}, {X: 11, Y: 12}} {
+		h.openPath(filepath.Join(folder, "Three.hst"))
+		d := top(t, h)
+		if n == 1 && d.Rect.Min != want {
+			t.Error("the host window is at", d.Rect.Min)
+		}
+		widget.Move(d, image.Pt(11, 12).Sub(d.Rect.Min))
+		d.Cancel.OnClick()
+	}
+
+	// a smaller window: all of the dialog is on it
+	a.setExtra(findPlace, "900 700 1100 900")
+	a.find()
+	if d := top(t, a); !d.Rect.In(image.Rectangle{Max: a.Stack.Size}) {
+		t.Error("the dialog is beside the screen:", d.Rect)
+	}
+	in.key(t, a, widget.Event{Key: widget.KeyEscape})
+
+	// QUIRK: the name of a fleet is asked at the corner of the pane
+	show(a, engine.ObjectFleet, id)
+	a.renameFleet()
+	if got := top(t, a).Rect.Min; got != a.commandPane.Common().Rect.Min {
+		t.Error("the new name is asked at", got)
+	}
+	in.key(t, a, widget.Event{Key: widget.KeyEscape})
+
+	// a phone places dialogs itself
+	a.layout = layoutPhone
+	a.setExtra(findPlace, "1 2 3 4")
+	a.find()
+	a.Stack.Close(a.Stack.Top())
+	if a.Settings.Extra[findPlace] != "1 2 3 4" {
+		t.Error("a phone notes the place", a.Settings.Extra[findPlace])
+	}
+}
+
+func TestScoreViewIsKept(t *testing.T) {
+	a, _ := openGame(t, richYear, 1)
+	a.Command(CmdScore)
+	push(t, a, "Switch")
+	push(t, a, "Done")
+	onlyWindow(t, a)
+	a.Command(CmdScore)
+	expect(t, a, a.Text(1194))
 }

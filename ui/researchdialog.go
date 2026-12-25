@@ -108,7 +108,6 @@ func (a *App) openResearch() {
 	done := d.Cancel
 	done.Rect = image.Rect(0, 0, doneWidth, researchRow).Add(corner).Add(image.Pt(x.middle+x.right-doneLeft, height-researchRow-boxMargin))
 	done.OnClick = func() {
-		a.keepPlace(researchPlace, d.Rect)
 		a.Stack.Close(d)
 		a.done(x.Accept())
 		a.tutorialStep()

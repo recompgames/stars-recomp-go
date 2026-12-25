@@ -90,36 +90,17 @@ starshost verify <game folder>    # reads every file of the game
 
 ## Building
 
-Go 1.25 is needed, and `make` for the packages. On Linux the window also needs a C compiler and the development files of X11 and OpenGL (on Debian
-and Ubuntu `gcc libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config`), on a Mac
-the command line tools of Xcode. Windows needs nothing else.
+With Go 1.25 installed (on Linux also some libraries, on a Mac the command line tools of Xcode):
 
+```sh
+git clone https://github.com/recompgames/stars-recomp-go.git
+cd stars-recomp-go
+go run ./cmd/stars        # the game
+go run ./cmd/starshost    # the host on the command line
+make test check-clean     # tests
 ```
-go run ./cmd/stars                      # the game
-go run ./cmd/starshost                  # the host on the command line
-go run ./tools/fetch_bare.go            # once, for play over the internet: the network program, into dist/bare
-```
 
-For play over the internet the folder `bare` has to lie next to the program; the packages have it. They go to `dist/`:
-
-| Command | Where | What |
-|--|--|--|
-| `make desktop-windows` | any system | the game for Windows, amd64 |
-| `make desktop-macos` | a Mac | `Stars.app` for Apple and Intel processors |
-| `make desktop-linux` | Linux | the game for the processor of that computer |
-| `make host-all` | any system | `starshost` for six systems |
-| `make android-apk` | any system with the Android SDK, NDK and a JDK 17 | one debug APK for phone and TV, in `mobile/android/app/build/outputs/apk/debug` |
-| `make test check-clean` | any system | build, tests, and the check that nothing of the original and no path of a computer is tracked |
-| `make cover` | with both variables below | [what no test runs](docs/COVERAGE.md) |
-
-The version stands in the file `VERSION`.
-
-Development needs two environment variables. Without them the tests that compare with the original are skipped:
-
-| Variable | Points to |
-|--|--|
-| `STARS_DECOMP` | a checkout of `stars-decomp` |
-| `STARS_EXE` | your own `stars26i.exe` |
+[docs/BUILDING.md](docs/BUILDING.md) has the rest: what each system needs, internet play, packages, Android, tests against the original.
 
 ## Licence
 

@@ -3,6 +3,10 @@ package newgame
 import (
 	"encoding/binary"
 	"errors"
+	"io/fs"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -300,6 +304,87 @@ func TestMakePlayers(t *testing.T) {
 	}
 }
 
+// No race that passes RaceCounts makes the rules divide by zero, whatever its file holds.
+func TestRaceCounts(t *testing.T) {
+	data := gameData(t)
+	good := StandardRace(0, data)
+	zero, noColonists, atLimit, immune := good, good, good, good
+	zero.EnvLow, zero.EnvCenter, zero.EnvHigh = [3]int8{}, [3]int8{}, [3]int8{}
+	noColonists.Attrs[engine.RaceAttrColonistsPerResource] = 0
+	atLimit.EnvCenter[2] = atLimit.EnvHigh[2]
+	immune.EnvLow, immune.EnvCenter, immune.EnvHigh = [3]int8{-1, -1, -1}, [3]int8{-1, -1, -1}, [3]int8{-1, -1, -1}
+	for name, c := range map[string]struct {
+		race engine.Player
+		want bool
+	}{"standard": {good, true}, "immune": {immune, true}, "zero environment": {zero, false}, "no colonists": {noColonists, false}, "ideal at the limit": {atLimit, false}} {
+		check(t, name, RaceCounts(&c.race), c.want)
+		r := seeded(data, 1)
+		_, err := Create(Settings{}, []engine.Player{c.race}, data, &r, 1)
+		check(t, name+": a game", err == nil, c.want)
+	}
+
+	passed := 0
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 3000 {
+		p := good
+		for axis := range p.EnvLow {
+			p.EnvLow[axis], p.EnvCenter[axis], p.EnvHigh[axis] = int8(random.IntN(256)), int8(random.IntN(256)), int8(random.IntN(256))
+			if random.IntN(2) == 0 { // near each other, so that equal values are common
+				p.EnvCenter[axis], p.EnvLow[axis] = p.EnvHigh[axis]-int8(random.IntN(3)), p.EnvHigh[axis]-int8(random.IntN(30))
+			}
+		}
+		if RaceCounts(&p) {
+			passed++
+			engine.RacePoints(&p, data)
+			for now := range 256 {
+				engine.PlanetValue(&engine.Planet{EnvCurrent: [3]uint8{uint8(now), uint8(now), uint8(now)}}, &p)
+			}
+		}
+	}
+	if passed < 500 {
+		t.Error("only", passed, "races passed")
+	}
+}
+
+// Every race file of the original's games is still taken, and so are 300 random races.
+func TestHonestRacesCount(t *testing.T) {
+	data := gameData(t)
+	for seed := range uint32(300) {
+		rnd := seeded(data, seed*7919)
+		p := StandardRace(int(seed%7), data)
+		randomizeRace(&p, data, &rnd)
+		file := files.WriteRace(files.NewHeader(files.KindRace, 0, 0, files.Nobody, 0, 0, 0), p, data.Rules.RandomSeedValues)
+		if race, _, err := files.ReadRace(file, data.Rules.RandomSeedValues); err != nil || !RaceCounts(&race) {
+			t.Errorf("random race %d: %v", seed, err)
+		}
+	}
+	for kind := range data.Races.Computer {
+		for level := range data.Races.Computer[kind] {
+			if p := ComputerRace(kind, level, data); !RaceCounts(&p) {
+				t.Errorf("computer player %d, level %d", kind, level)
+			}
+		}
+	}
+	golden, count := decomp(t), 0
+	err := filepath.WalkDir(filepath.Join(golden, "tests"), func(path string, d fs.DirEntry, err error) error {
+		if ok, _ := filepath.Match(".[rR][0-9]*", filepath.Ext(path)); err != nil || !ok {
+			return err
+		}
+		file, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if race, _, err := files.ReadRace(file, data.Rules.RandomSeedValues); err != nil || !RaceCounts(&race) {
+			t.Errorf("%s: %v", d.Name(), err)
+		}
+		count++
+		return nil
+	})
+	if err != nil || count == 0 {
+		t.Error(count, "race files", err)
+	}
+}
+
 func TestRacesAreChecked(t *testing.T) {
 	data := gameData(t)
 	cheater := StandardRace(1, data)
@@ -360,6 +445,9 @@ func TestParseDefinition(t *testing.T) {
 	impossible := a
 	impossible.Attrs[engine.RaceAttrPrimaryTrait] = 77
 	raceFiles["ODD.R1"] = files.WriteRace(header, impossible, data.Rules.RandomSeedValues)
+	zero := a
+	zero.EnvLow, zero.EnvCenter, zero.EnvHigh = [3]int8{}, [3]int8{}, [3]int8{}
+	raceFiles["ZERO.R1"] = files.WriteRace(header, zero, data.Rules.RandomSeedValues)
 	parse := func(text string) (Settings, []engine.Player, uint32, error) {
 		r := seeded(data, 1)
 		return ParseDefinition([]byte(text), func(name string) ([]byte, error) {
@@ -409,9 +497,6 @@ func TestParseDefinition(t *testing.T) {
 	}
 	check(t, "short universe line", [4]uint16{s.UniverseSize, s.PlanetDensity, s.StartingDistance, uint16(seed)}, [4]uint16{2, 0, 0, 0})
 	check(t, "a name that is only an extension", s.FileName, ".xy")
-	if _, _, _, err := parse(replace("A.R1", "ODD.R1")); err == nil {
-		t.Error("a race with a trait that does not exist")
-	}
 
 	cut := func(lines int) string { return strings.Join(strings.Split(goodDefinition, "\n")[:lines], "\n") }
 	for name, c := range map[string]struct {
@@ -431,6 +516,8 @@ func TestParseDefinition(t *testing.T) {
 		"missing race":        {replace("A.R1", "C.R1"), 5, msgBadPlayer},
 		"computer first":      {replace("A.R1", "#1 1"), 5, msgBadPlayer},
 		"damaged race":        {replace("B.R1", "BAD.R1"), 7, msgBadPlayer},
+		"no such trait":       {replace("A.R1", "ODD.R1"), 5, msgBadPlayer},
+		"zero environment":    {replace("B.R1", "ZERO.R1"), 7, msgBadPlayer},
 		"race 5":              {replace("#2 3", "#5 3"), 6, msgBadPlayer},
 		"level 7":             {replace("#2 3", "#2 7"), 6, msgBadPlayer},
 		"no level":            {replace("#2 3", "#2"), 6, msgBadPlayer},

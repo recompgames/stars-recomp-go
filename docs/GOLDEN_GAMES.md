@@ -148,7 +148,7 @@ Two variables are read before they are set. They change what a player does, so a
    - negative, say -1, after each call of `order_attack` (18:0x1434) in the last loop over the fleets (raiders): from then on a weak fleet is weak;
    - large again after a fleet is scrapped in that loop (`retire_fleet` in the C).
 
-   With this rule the C makes the same orders as the original in every year of both games. A strength that was stored for an earlier fleet did not matter
+   With this rule the C makes the same orders as the original in every year of both games, but not in all games: see below. A strength that was stored for an earlier fleet did not matter
    in any of them.
 2. **`ai4_throw_packets`, 21:0x123e (kind 4): the planet to explore.** A planet with `MARK_AIMED` does not look for a planet but uses the local at
    bp - 314. If an earlier planet looked for one in the same call, that is its result (also "none", 0xffff): keep the variable outside the loop. Else it is
@@ -157,6 +157,23 @@ Two variables are read before they are set. They change what a player does, so a
    in `.H5` of `ai_all`, year 48, where the original had 4.
    280 can be more than the number of planets: it is an offset into the table of 8192 bytes (marks at 2 + 2 * id, needs behind them), not an error. In
    `crowded` it lands behind everything that is used, outside of what is saved; take the mark there as 0.
+
+Both rules were made from `ai_all` and `crowded` and hold there. They do not hold in general. In three longer games that the original made for the final
+review, with one `ai.Session` for the whole game, so many years have equal orders:
+
+| Game | kind | years | orders equal | first difference in year |
+|---|---:|---:|---:|---:|
+| `tiny45` | 5 | 200 | 140 | 71 |
+| `mixfar` | 5 | 200 | 116 | 94 |
+| `lonely` | 5 | 200 | 93 | 46 |
+| `tiny45` | 4 | 200 | 198 | 75 |
+| `mixfar` | 4 | 200 | 177 | 35 |
+| `lonely` | 4 | 200 | 188 | 46 |
+
+Kinds 0 to 3 were equal in every year of these games. For kind 4 another start value than 280 (0, 1, 2 or 4) makes the years equal, but for eight in which
+only the noise behind a lay-mines task differs. For kind 5 most of the first years that differ (12 of 14 in `tiny45`, 8 of 14 in `mixfar`, 4 of 14 in
+`lonely`) become equal when one weak fleet gets the other of the two strengths; the rest was not explained one by one. So a computer player of these kinds plays
+by the rules of the original, but whether a weak fleet attacks, or which planet is explored, can differ from what the original's stack made of it.
 
 With both variables pinned to the same value in the original and in the C, all orders and notes and the generator's state were the same in every year. Only this
 noise in the order records (types 4 and 5: a waypoint, flags in bytes 10 and 11; type 27: a design) was left. Leave it out of a comparison:
@@ -173,7 +190,8 @@ noise in the order records (types 4 and 5: a waypoint, flags in bytes 10 and 11;
 With `STARS_GOLDEN_GAMES=1`:
 
 - `TestGoldenGames` (package turn): every turn from the saved files and orders of its year. Every year of every game matches.
-- `TestGoldenOrders` (package ai): every turn of every computer player from the saved files of its year. Orders, notes and generator match for all years.
+- `TestGoldenOrders` (package ai): every turn of every computer player from the saved files of its year. Orders, notes and generator match for all years
+  of the games in the table above; longer games with kinds 4 and 5 differ in some years, as told in the section before.
 - `TestGoldenGamesOwnOrders` (package turn): the whole games from the files of year 0 on, with the orders of package ai and each year made from the one
   before. All host and turn files match to the last year. `people` is left out: its orders do not come from package ai.
 

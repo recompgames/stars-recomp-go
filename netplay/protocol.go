@@ -88,6 +88,8 @@ func (r Refusal) Error() string {
 
 var (
 	errProtocol = errors.New("netplay: unexpected message")
+	// errOtherVersion is what the player reads.
+	errOtherVersion = errors.New("the host uses another version of network play")
 )
 
 // ErrNotAccepted says that the two sides did not agree on the game code. The
@@ -172,12 +174,12 @@ func hostHello(c Conn, k *Keys) (wrong bool, err error) {
 	if err != nil {
 		return errors.Is(err, errProtocol), err
 	}
-	if theirs[0] != protocolVersion {
-		return true, errProtocol
-	}
 	ours := newHello()
 	if err := writeMessage(c, helloTime, msgHello, ours); err != nil {
 		return false, err
+	}
+	if theirs[0] != protocolVersion { // the client learns it from our hello
+		return false, errOtherVersion
 	}
 	proof, err := expect(c, helloTime, msgProof, sha256.Size)
 	if err != nil {
@@ -199,7 +201,7 @@ func clientHello(c Conn, k *Keys) error {
 		return err
 	}
 	if theirs[0] != protocolVersion {
-		return errors.New("the host uses another version of network play")
+		return errOtherVersion
 	}
 	if err := writeMessage(c, helloTime, msgProof, k.proofOf("client", ours[1:], theirs[1:], binding(c))); err != nil {
 		return err

@@ -727,6 +727,10 @@ func TestDirStore(t *testing.T) {
 	if err := d.Write("C.hst", []byte("x")); err == nil {
 		t.Error("written although the new file cannot be made")
 	}
+	// The player may rename the folder of a game that is open, also on Windows.
+	if err := errors.Join(os.Rename(dir, dir+"-new"), os.Rename(dir+"-new", dir)); err != nil {
+		t.Error(err)
+	}
 	d.Close()
 	if _, err := d.List(); err == nil {
 		t.Error("a closed folder has a list")

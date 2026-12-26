@@ -1,4 +1,4 @@
-// Package font has the font of the interface, upright and in italics.
+// Package font has the font of the interface, upright and in italics, each also bold.
 package font
 
 import (
@@ -15,15 +15,23 @@ var regular []byte
 //go:embed LiberationSans-Italic.ttf
 var italic []byte
 
+//go:embed LiberationSans-Bold.ttf
+var bold []byte
+
+//go:embed LiberationSans-BoldItalic.ttf
+var boldItalic []byte
+
 // Licence is the text that has to go with the font.
 //
 //go:embed LICENSE.txt
 var Licence string
 
-// Source is the parsed font, Italic its italics.
+// Source is the parsed font; the others are its styles.
 var (
-	Source = parsed(regular)
-	Italic = parsed(italic)
+	Source     = parsed(regular)
+	Italic     = parsed(italic)
+	Bold       = parsed(bold)
+	BoldItalic = parsed(boldItalic)
 )
 
 func parsed(file []byte) func() *text.GoTextFaceSource {

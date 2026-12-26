@@ -40,6 +40,14 @@ go build -o dist/starsmcp ./cmd/starsmcp      # lets an AI agent play, see AGENT
 go run ./tools/fetch_bare.go                  # once: internet play, into dist/bare
 ```
 
+- On Windows, run this once before `go build`, or the program has no icon. The `.syso` file is not tracked, and Go finds it by itself:
+
+  ```sh
+  go run ./tools/icon dist/icons
+  go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico dist/icons/stars.ico -o cmd/stars/icon_windows_amd64.syso
+  ```
+
+  Add `-ldflags -H=windowsgui` to `go build` for a program that opens no console.
 - Internet play needs the folder `bare` next to the program, so it does not work with `go run ./cmd/stars`. Without it, everything
   else works, including play in the local network.
 - `fetch_bare.go` downloads a pinned version and checks its SHA-256. There is none for Linux on arm64.

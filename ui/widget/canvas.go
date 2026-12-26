@@ -46,7 +46,12 @@ func (st Style) size() float64 {
 }
 
 func (st Style) source() *text.GoTextFaceSource {
-	if st.Italic {
+	switch {
+	case st.Bold && st.Italic:
+		return font.BoldItalic()
+	case st.Bold:
+		return font.Bold()
+	case st.Italic:
 		return font.Italic()
 	}
 	return font.Source()
@@ -57,11 +62,7 @@ func (st Style) Line() int { return int(math.Round(st.size() * LineHeight / Text
 
 // Width measures a text in logical pixels.
 func (st Style) Width(s string) int {
-	w := text.Advance(s, &text.GoTextFace{Source: st.source(), Size: st.size()})
-	if st.Bold {
-		w++
-	}
-	return int(math.Ceil(w))
+	return int(math.Ceil(text.Advance(s, &text.GoTextFace{Source: st.source(), Size: st.size()})))
 }
 
 // Wrap breaks a text into lines of at most width; "\n" always breaks. A word
@@ -207,10 +208,6 @@ func (c *Canvas) Text(p image.Point, s string, st Style) {
 	op.ColorScale.ScaleWithColor(st.Color)
 	face := &text.GoTextFace{Source: st.source(), Size: st.size() * c.Scale}
 	text.Draw(c.Image, s, face, &op)
-	if st.Bold {
-		op.GeoM.Translate(math.Max(1, math.Round(0.5*c.Scale)), 0)
-		text.Draw(c.Image, s, face, &op)
-	}
 }
 
 // TextIn writes one line in the vertical middle of r, aligned as the style says.

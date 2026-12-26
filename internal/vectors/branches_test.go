@@ -12,12 +12,13 @@ import (
 type fakeTest struct {
 	testing.TB
 	said string
+	done []func()
 }
 
 type ended struct{}
 
-func (r *fakeTest) Helper()        {}
-func (r *fakeTest) Cleanup(func()) {}
+func (r *fakeTest) Helper()          {}
+func (r *fakeTest) Cleanup(f func()) { r.done = append(r.done, f) }
 func (r *fakeTest) Fatal(args ...any) {
 	r.said = "fatal: " + fmt.Sprint(args...)
 	panic(ended{})
@@ -33,6 +34,9 @@ func outcome(f func(t testing.TB)) (said string) {
 	defer func() {
 		if p := recover(); p != nil && p != any(ended{}) {
 			panic(p)
+		}
+		for _, f := range r.done {
+			f()
 		}
 		said = r.said
 	}()

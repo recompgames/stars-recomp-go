@@ -82,8 +82,8 @@ On Linux without a screen, run the tests with `xvfb-run -a go test ./...`.
 
 ## Packages
 
-A release is made on GitHub by the [release workflow](../.github/workflows/release.yml), only when a version tag is pushed. It tests, builds the
-packages for Windows, Linux and macOS, and publishes them. The tag has to be `v` and the version in the file `VERSION`:
+A release is made on GitHub by the [release workflow](../.github/workflows/release.yml), only when a version tag is pushed. It tests, builds and
+publishes the packages of each system by itself, so one that fails does not stop the others: "Re-run failed jobs" adds it later. The tag has to be `v` and the version in the file `VERSION`:
 
 ```sh
 git tag v$(cat VERSION) && git push origin v$(cat VERSION)

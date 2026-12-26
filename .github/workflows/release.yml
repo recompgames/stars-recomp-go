@@ -1,8 +1,9 @@
-# Publishes a release with the packages for Windows, Linux and macOS, only when a version tag is pushed:
+# Publishes packages for Windows, Linux and macOS, only when a version tag is pushed:
 #
 #	git tag v$(cat VERSION) && git push origin v$(cat VERSION)
 #
-# The tag has to be the version of the file VERSION. Nothing is published unless all tests and builds succeed.
+# The tag has to be the version of the file VERSION. Each platform is tested, built and published by itself, so that one
+# that fails, or gets no computer, does not stop the others. "Re-run failed jobs" adds its packages later.
 name: release
 
 on:
@@ -24,17 +25,54 @@ jobs:
             exit 1
           fi
 
-  test:
+  # The Windows packages are made on Linux, which has make and zip, but tested on Windows.
+  windows-test:
     needs: version
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  windows:
+    needs: windows-test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make check-clean desktop-windows host-windows-amd64 host-windows-arm64
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/publish.sh "$GITHUB_REF_NAME"
+
+  unix:
+    name: ${{ matrix.name }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-amd64, os: ubuntu-24.04, targets: desktop-linux host-linux-amd64}
+          - {name: linux-arm64, os: ubuntu-24.04-arm, targets: desktop-linux host-linux-arm64}
+          - {name: macos-arm64, os: macos-15, targets: macos-arm64 host-darwin-arm64}
+          - {name: macos-amd64, os: macos-15-intel, targets: macos-amd64 host-darwin-amd64}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -48,73 +86,8 @@ jobs:
           run=
           if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; fi
           $run go test ./...
-
-  packages:
-    needs: version
-    strategy:
-      matrix:
-        include:
-          - {os: ubuntu-24.04, targets: check-clean desktop-linux desktop-windows host-all}
-          - {os: ubuntu-24.04-arm, targets: desktop-linux}
-          - {os: macos-15, targets: desktop-macos}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Libraries of the window
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config
-      - run: make ${{ matrix.targets }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.os }}
-          path: |
-            dist/*.zip
-            dist/*.tar.gz
-          if-no-files-found: error
-          compression-level: 0
-
-  release:
-    needs: [test, packages]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
+      - run: make check-clean ${{ matrix.targets }}
       - name: Publish
-        working-directory: dist
-        run: |
-          version=${GITHUB_REF_NAME#v}
-          for package in windows-amd64.zip linux-amd64.tar.gz linux-arm64.tar.gz macos-arm64.zip macos-amd64.zip; do
-            test -s "stars-$version-$package"
-          done
-          sha256sum -- *.zip *.tar.gz > SHA256SUMS
-          cat > ../notes.md <<END
-          You need your own copy of \`stars26i.exe\` (Stars! 2.6i). Nothing of the original is in the packages.
-
-          | System | Package |
-          |--|--|
-          | Windows | \`stars-$version-windows-amd64.zip\` |
-          | macOS 12 or later, Apple processor | \`stars-$version-macos-arm64.zip\` |
-          | macOS 12 or later, Intel processor | \`stars-$version-macos-amd64.zip\` |
-          | Linux, Intel or AMD processor | \`stars-$version-linux-amd64.tar.gz\` |
-          | Linux, ARM processor (local network play only) | \`stars-$version-linux-arm64.tar.gz\` |
-          | \`starshost\` and \`starsmcp\` for the command line | \`starshost-$version-<system>.zip\` |
-
-          The packages are not signed, so Windows and macOS warn at the first start. \`SHA256SUMS\` has the checksums.
-
-          [Release notes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/RELEASE_NOTES.md)
-          END
-          before=
-          case $version in *-*) before=--prerelease ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag $before --title "Stars! $version" --notes-file ../notes.md -- *.zip *.tar.gz SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/publish.sh "$GITHUB_REF_NAME"

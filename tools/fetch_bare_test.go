@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
 	"maps"
@@ -12,9 +11,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/recompgames/stars-recomp-go/netplay"
 )
 
 func TestFetchRejectsWrongChecksum(t *testing.T) {
@@ -27,7 +27,7 @@ func TestFetchRejectsWrongChecksum(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "out")
-	if err := fetch(dir, "test-x64", out); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+	if err := fetch(dir, "test-x64", out, true); err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Fatalf("fetch = %v, want an error about the SHA-256", err)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -59,14 +59,14 @@ func TestFetchFillsFolder(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "worklet")
 	put := func(name, text string) {
 		t.Helper()
-		if err := write(filepath.Join(dir, name), []byte(text)); err != nil {
+		if err := netplay.WriteProgram(filepath.Join(dir, name), []byte(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	out := filepath.Join(dir, "out")
 	fails := func(host, says string) {
 		t.Helper()
-		if err := fetch(dir, host, out); err == nil || !strings.Contains(err.Error(), says) {
+		if err := fetch(dir, host, out, true); err == nil || !strings.Contains(err.Error(), says) {
 			t.Errorf("fetch = %v, want an error about %q", err, says)
 		}
 	}
@@ -96,7 +96,7 @@ func TestFetchFillsFolder(t *testing.T) {
 	if err := os.Rename(folder, folder+".old"); err != nil {
 		t.Fatal(err)
 	}
-	if err := fetch(dir, "test-x64", out); err != nil {
+	if err := fetch(dir, "test-x64", out, true); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -113,72 +113,20 @@ func TestFetchFillsFolder(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Errorf("the folder has %v, want %v", got, want)
 	}
-	if err := fetch(dir, "test-x64", filepath.Join(out, "bare")); err == nil {
+	if err := fetch(dir, "test-x64", filepath.Join(out, "bare"), true); err == nil {
 		t.Error("a file was filled like a folder")
 	}
-	if err := os.Mkdir(filepath.Join(dir, "taken.new"), 0o755); err != nil {
+	os.RemoveAll(out)
+	if err := fetch(dir, "test-x64", out, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := write(filepath.Join(dir, "taken"), nil); err == nil {
-		t.Error("a file was written over a folder")
+	if _, err := os.Stat(filepath.Join(out, "bare")); !os.IsNotExist(err) {
+		t.Error("the program is in the folder of a package")
+	}
+	if text, err := os.ReadFile(filepath.Join(out, "THIRD_PARTY_LICENSES")); err != nil || string(text) != "licences\n" {
+		t.Errorf("the licences without the program are %q, %v", text, err)
 	}
 	archive = npmPackage(t, nil)
 	put("bare-runtime-pin.json", fmt.Sprintf(`{"hosts":{"test-x64":{"upstreamUrl":%q,"upstreamSha256":"%x"}}}`, srv.URL, sha256.Sum256(archive)))
 	fails("test-x64", "no bare program")
-}
-
-func TestBadPackages(t *testing.T) {
-	good := npmPackage(t, map[string]string{"package/bin/bare.exe": strings.Repeat("program", 1000)})
-	if files, err := unpack(good); err != nil || len(files["bare.exe"]) != 7000 {
-		t.Errorf("a package for Windows: %v", err)
-	}
-	noise := make([]byte, 20_000) // does not get smaller
-	rand.Read(noise)
-	big := npmPackage(t, map[string]string{"package/bin/bare": string(noise)})
-	var noTar bytes.Buffer
-	z := gzip.NewWriter(&noTar)
-	z.Write(noise)
-	z.Close()
-	for name, archive := range map[string][]byte{
-		"no archive": []byte("text"),
-		"no tar":     noTar.Bytes(),
-		"half":       big[:len(big)/2],
-		"cut off":    good[:len(good)-20],
-		"no program": npmPackage(t, map[string]string{"package/LICENSE": "licence"}),
-	} {
-		if files, err := unpack(archive); err == nil {
-			t.Errorf("%s: %d files", name, len(files))
-		}
-	}
-}
-
-func TestDownloadErrors(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/cut" {
-			w.Header().Set("Content-Length", "100")
-			w.Write([]byte("short"))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer srv.Close()
-	for _, url := range []string{srv.URL + "/none", srv.URL + "/cut", "http://127.0.0.1:0/"} {
-		if _, err := download(url, ""); err == nil || strings.Contains(err.Error(), "SHA-256") {
-			t.Errorf("%s: %v", url, err)
-		}
-	}
-}
-
-func TestThisHost(t *testing.T) {
-	system := map[string]string{"windows": "win32"}[runtime.GOOS]
-	if system == "" {
-		system = runtime.GOOS
-	}
-	arch := map[string]string{"amd64": "x64"}[runtime.GOARCH]
-	if arch == "" {
-		arch = runtime.GOARCH
-	}
-	if got := thisHost(); got != system+"-"+arch {
-		t.Errorf("%s, want %s-%s", got, system, arch)
-	}
 }

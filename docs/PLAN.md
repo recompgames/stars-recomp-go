@@ -20,7 +20,7 @@ The port is non-commercial.
 | Help | No help in the first release: the help buttons and menu entries are left out. The tutorial stays. |
 | Source code | Public, under the licence in this repository. |
 | Android testing | On emulators for phone and TV. No real device is available, so the release notes say that real devices are untested. |
-| Language and libraries | Go, Ebitengine for the interface, `ebitenmobile` for Android. No cgo in the rules, so that every target cross-compiles. Network play adds the Bare JavaScript runtime as a separate program on desktop and as the Bare Kit library on Android; Go only passes bytes to it. |
+| Language and libraries | Go, Ebitengine for the interface, `ebitenmobile` for Android. No cgo in the rules, so that every target cross-compiles. Network play adds the Bare JavaScript runtime as a separate program on desktop, which the player downloads from its own project because LGPL code is in it, and as the Bare Kit library on Android; Go only passes bytes to it. |
 | Android version | Android 10 (API level 29) or newer, because Bare Kit needs it. |
 
 ## 2. Where things are

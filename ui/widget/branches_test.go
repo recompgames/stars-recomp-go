@@ -473,3 +473,11 @@ func TestLettersComeAsCharacters(t *testing.T) {
 		t.Errorf("the key of a letter is not kept from others, or writes %q", f.Text())
 	}
 }
+
+func TestFontOfStyle(t *testing.T) {
+	regular, bold := Style{}.source(), Style{Bold: true}.source()
+	italic, both := Style{Italic: true}.source(), Style{Bold: true, Italic: true}.source()
+	if regular == bold || regular == italic || regular == both || bold == italic || bold == both || italic == both {
+		t.Error("two styles have the same font")
+	}
+}

@@ -117,6 +117,10 @@ func (a *App) connect(code string, over int, address string) {
 
 // connectOr calls failed when there is no connection, before it says why.
 func (a *App) connectOr(code string, over int, address string, failed func()) {
+	if over == overInternet && a.lacksBare() {
+		a.offerBare(func() { a.connectOr(code, over, address, failed) }, failed)
+		return
+	}
 	n := &netJoined{a: a, way: netplay.LAN{Address: address}, wake: make(chan struct{}, 1), ended: make(chan struct{})}
 	if over == overInternet {
 		n.pear = a.newPear()

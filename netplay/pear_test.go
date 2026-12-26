@@ -51,7 +51,7 @@ func TestFrameRoundTrip(t *testing.T) {
 }
 
 func TestWorkletMissing(t *testing.T) {
-	p := NewPear(t.TempDir())
+	p := NewPear(t.TempDir(), "")
 	if _, err := p.Host([32]byte{1}); err != ErrNotInstalled {
 		t.Errorf("Host: %v", err)
 	}
@@ -81,7 +81,7 @@ func bareDir(t *testing.T) string {
 }
 
 func TestChildEndsWithParent(t *testing.T) {
-	p := NewPear(bareDir(t))
+	p := NewPear(bareDir(t), "")
 	p.mu.Lock()
 	w, err := p.start()
 	p.mu.Unlock()
@@ -121,7 +121,7 @@ func TestPearProgramEnds(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "stars-net.bundle"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	p := NewPear(dir)
+	p := NewPear(dir, "")
 	defer p.Close()
 	l, err := p.Host([32]byte{1})
 	if err != nil {
@@ -143,7 +143,7 @@ func TestPearLoopback(t *testing.T) {
 	dir := needNetwork(t)
 	var topic [32]byte
 	rand.Read(topic[:])
-	host, client := NewPear(dir), NewPear(dir)
+	host, client := NewPear(dir, ""), NewPear(dir, "")
 	defer host.Close()
 	defer client.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -226,7 +226,7 @@ func TestPearExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, client := NewPear(dir), NewPear(dir)
+	host, client := NewPear(dir, ""), NewPear(dir, "")
 	defer host.Close()
 	defer client.Close()
 	srv := NewServer(&fakeGame{}, keys, time.Now)
@@ -261,7 +261,7 @@ func TestNetGameOverPear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	devices := [3]*Pear{NewPear(dir), NewPear(dir), NewPear(dir)}
+	devices := [3]*Pear{NewPear(dir, ""), NewPear(dir, ""), NewPear(dir, "")}
 	for _, d := range devices {
 		defer d.Close()
 	}

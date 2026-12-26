@@ -21,3 +21,12 @@
 
 # Made by make desktop-windows
 *.syso
+
+# Made by macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+__MACOSX/

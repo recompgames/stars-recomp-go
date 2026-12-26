@@ -66,7 +66,7 @@ func (a *App) newPear() *netplay.Pear {
 	if a.NewPear != nil {
 		return a.NewPear()
 	}
-	return netplay.NewPear(a.pearDir())
+	return netplay.NewPear(a.pearDir(), a.bareDir())
 }
 
 // setLayout is called when the size of the screen is known; it answers the size

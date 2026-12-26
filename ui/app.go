@@ -68,6 +68,7 @@ type App struct {
 
 	// NewPear makes the transport for play over the internet; nil for the one of a desktop.
 	NewPear func() *netplay.Pear
+	bare    netplay.BareRuntime // what lacksBare can download; empty when there is nothing for this system
 
 	shell             Shell
 	layout            layout
@@ -102,6 +103,7 @@ func DefaultDir() (string, error) {
 func NewApp(dir string, pick func()) *App {
 	a := &App{Stack: &widget.Stack{}, Dir: dir, PickProgram: pick, device: 1, mouseThere: true}
 	a.Input = &deviceInput{scale: a.scale}
+	a.bare, _ = netplay.BareHere() // an error: there is none for this system
 	a.stopKeys = func() bool { return ebiten.IsKeyPressed(ebiten.KeyShift) && ebiten.IsKeyPressed(ebiten.KeyControl) }
 	var settingsErr error
 	a.Settings, settingsErr = LoadSettings(dir)

@@ -385,7 +385,7 @@ func TestBareCannotStart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := NewPear(dir).Host([32]byte{}); err == nil || err == ErrNotInstalled {
+	if _, err := NewPear(dir, "").Host([32]byte{}); err == nil || err == ErrNotInstalled {
 		t.Errorf("Host: %v", err)
 	}
 }

@@ -1,7 +1,11 @@
 # Release notes
 
-Version 0.1.0, the first release of a new implementation of Stars! 2.6i for Windows, macOS and Linux. It also runs on
+Version 0.1.1 of a new implementation of Stars! 2.6i for Windows, macOS and Linux. It also runs on
 Android phones and Android TV, but those packages are not on the release page: [BUILDING.md](BUILDING.md) tells how to build them.
+
+## Changed since 0.1.0
+
+- The desktop packages no longer contain the program Bare. The game offers to download it. Nothing else has changed in the game.
 
 ## What you need
 
@@ -19,9 +23,11 @@ and reads its pictures, texts and tables from it. Nothing of the original is in 
 The licences of the parts made by others are in the file `THIRD_PARTY_LICENSES` of each desktop package, and in
 `stars-<version>-android-THIRD_PARTY_LICENSES` for Android; each Android package also has them inside, in `assets`.
 
-**An open point about licences.** The network runtime (Bare, and Bare Kit on Android) contains code of the GNU C library under the LGPL 2.1, two
-functions for sine and cosine that came with the JavaScript engine V8. The packages carry the text of that licence and a link to the source.
-Whether that is enough for code that is linked in statically has not been judged. `starshost` does not contain it.
+**Internet play needs one download.** Bare, the program that makes the connections, is not in the desktop packages. The game asks, and downloads version
+1.30.3 of it (about 25 MB) from the npm registry, where its own project publishes it, when you first play over the internet. It compares the
+SHA-256 and keeps the program in the folder of its settings. Bare is free software (Apache 2.0) and contains two functions of the GNU C Library
+under the LGPL 2.1, which came with the JavaScript engine V8. Everything else works without it, also play in the local network.
+An Android app that you build yourself contains Bare Kit, which has the same functions in it: mind the LGPL when you pass it on.
 
 The macOS packages are not signed by a known developer: macOS refuses the first start until you allow it in System Settings, Privacy &
 Security. Windows may warn as well: choose More info, Run anyway. The Android packages are debug builds.

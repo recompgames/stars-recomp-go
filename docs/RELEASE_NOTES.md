@@ -3,13 +3,6 @@
 Version 0.1.0, the first release of a new implementation of Stars! 2.6i for macOS, Android phones and Android TV. Windows and Linux
 follow later: the program is written for them too, but no packages were built and nothing was tried there.
 
-## Next version, after 0.1.0
-
-- New: an AI agent can play the turn of one player over MCP, the Model Context Protocol: with `starsmcp` from the files of a game, or on the desktop
-  in the running game (File, AI Agent...), where it is off at first. It sees and does only what the player could. The guide is [AGENTS_MCP.md](AGENTS_MCP.md). Tested with programs that act as a client; nobody has tried it with a language model yet.
-
-What follows is about 0.1.0.
-
 ## What you need
 
 Your own `stars26i.exe` (SHA-256 `5770dade2db0e11918631d5c128c0bf7ab48e371f7b2267a4ff02531bb8e198e`). The app asks for it at the first start
@@ -19,7 +12,7 @@ and reads its pictures, texts and tables from it. Nothing of the original is in 
 |--|--|
 | `stars-<version>-macos-arm64.zip`, `...-macos-amd64.zip` | macOS 12 or later, Apple or Intel processor |
 | `stars-<version>-android-<processor>.apk` | Android 10 or later, phone and TV: `arm64-v8a` for nearly all phones, `armeabi-v7a` for older ones and many televisions, `x86_64` for emulators |
-| `starshost-<version>-darwin-arm64.zip`, `...-darwin-amd64.zip` | the host on the command line for macOS, for games by e-mail |
+| `starshost-<version>-darwin-arm64.zip`, `...-darwin-amd64.zip` | the host on the command line for macOS, for games by e-mail, and `starsmcp` for AI agents |
 
 The licences of the parts made by others are in the file `THIRD_PARTY_LICENSES` of each macOS package, and in
 `stars-<version>-android-THIRD_PARTY_LICENSES` for Android; each Android package also has them inside, in `assets`.
@@ -60,6 +53,10 @@ A player who hosts a network game must keep the app open: Android stops the netw
 - `starshost`: new games and turns from files.
 - New: network games. One player hosts, the others join with a game code, in the local network or over the internet from peer to peer.
 
+- New, on the desktop: an AI agent can play the turn of one player over MCP, the Model Context Protocol: with `starsmcp` from the files of a
+  game, or in the running game (File, AI Agent...), where it is off at first. It sees and does only what the player could. What it reads goes to
+  the provider of the AI model. The guide is [AGENTS_MCP.md](AGENTS_MCP.md).
+
 ## Tested
 
 - **Whole games.** The original program played 17 games, 940 years, with its own computer players and with random orders of people. From the
@@ -76,6 +73,7 @@ A player who hosts a network game must keep the app open: Android stops the netw
 
 ## Not tested
 
+- **An AI model.** The tools for AI agents were tried with programs that act as a client; nobody has let a language model play yet.
 - **Side by side with the original's screens.** The interface was made from the decompiled program. Nobody has compared the two by eye yet.
 - **Windows and Linux.** There are no packages for them yet, and the program has never been started there.
 - **Macs with an Intel processor.** Their packages were built, but not started.
@@ -88,11 +86,6 @@ A player who hosts a network game must keep the app open: Android stops the netw
 - Order files of real people; files made by versions of Stars! before 2.80.
 - Situations in which the original itself stops or overwrites its own memory. There is nothing to compare with.
 - A game folder on a network drive, loss of power while a turn is written, screen readers, real touch screens.
-
-## Known faults
-
-- **macOS, started from the command line:** the packaged app does not find a file that is given by a relative name. Give the full path of the file. Starting
-  the app from the Finder is not touched.
 
 ## Left out
 

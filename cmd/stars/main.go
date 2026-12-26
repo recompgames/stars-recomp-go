@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -35,8 +36,21 @@ func dataFolder(args []string) (dir string, rest []string, err error) {
 	return dir, rest, nil
 }
 
+// backToStart undoes that Ebitengine, before main, goes to the Resources folder of the macOS app that program is in, where
+// the relative names of the command line are not found. pwd is the shell's PWD: nothing else still knows the folder.
+func backToStart(program, pwd string) {
+	here, err := os.Stat(".")
+	resources, err2 := os.Stat(filepath.Join(filepath.Dir(program), "..", "Resources"))
+	if err == nil && err2 == nil && os.SameFile(here, resources) && filepath.IsAbs(pwd) {
+		_ = os.Chdir(pwd) // a folder that is gone: stay
+	}
+}
+
 func main() {
 	log.SetFlags(0)
+	if program, err := os.Executable(); err == nil && len(os.Args) > 1 {
+		backToStart(program, os.Getenv("PWD"))
+	}
 	dir, args, err := dataFolder(os.Args[1:])
 	if err == nil && dir == "" {
 		dir, err = ui.DefaultDir()

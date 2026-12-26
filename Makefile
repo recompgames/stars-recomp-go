@@ -82,7 +82,7 @@ macos-arm64 macos-amd64: macos-%: icons
 	cp dist/icons/stars.icns $(IN)/Resources
 	GOOS=darwin GOARCH=$* CGO_ENABLED=1 sh tools/notices.sh ./cmd/stars > $(DIR)/THIRD_PARTY_LICENSES
 	cat $(IN)/Resources/bare/THIRD_PARTY_LICENSES >> $(DIR)/THIRD_PARTY_LICENSES
-	cp $(PAPERS) $(DIR)
+	cp $(PAPERS) docs/AGENTS_MCP.md $(DIR)
 # Without an identity of Apple: the player has to allow the first start.
 	codesign --force --sign - $(DIR)/Stars.app
 	codesign --verify --strict $(DIR)/Stars.app

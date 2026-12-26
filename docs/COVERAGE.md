@@ -28,7 +28,7 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | ui/widget | 100 % |
 | mobile | 96.4 % (1 of 28) |
 | ui/font | 80 % (1 of 5) |
-| cmd/stars | 40.7 % (16 of 27: `main` alone) |
+| cmd/stars | 45.5 % (18 of 33: `main` alone) |
 
 ## Functions with blocks that no test runs
 

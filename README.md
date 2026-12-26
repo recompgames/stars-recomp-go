@@ -54,7 +54,7 @@ needed once. The command line tool reads the file each time, from `-exe <file>` 
 | Files | The original's universe, host, turn, orders, history and race files |
 | Computer players | All kinds of the original, by the same rules; two kinds sometimes choose differently ([why](docs/RELEASE_NOTES.md#differs-from-the-original)) |
 | `starshost` | A command-line turn generator for play-by-email hosts |
-| `starsmcp` | New: lets an AI agent play the turn of one player over MCP, the Model Context Protocol. Comes after the first release ([guide](docs/AGENTS_MCP.md)) |
+| `starsmcp` | New: lets an AI agent play the turn of one player over MCP, the Model Context Protocol ([guide](docs/AGENTS_MCP.md)) |
 | The game | Desktop, phone and TV interface |
 | Network play | New: one player hosts and the others join with a game code, peer to peer through the [Pear](https://pears.com/) stack. It moves the same files, so the rules are untouched |
 

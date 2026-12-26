@@ -94,6 +94,7 @@ dependencies {
 // Prints the parts of the app that Gradle adds, with their licences, for "make android-apk". A library without a
 // licence that is known here stops the build, and so does another Bare Kit than the one of netplay/licenses/bare-kit.txt.
 tasks.register("libraryLicenses") {
+    dependsOn(fetchBareKit) // its jar is one of the libraries, and has to be there to list them
     def out = layout.buildDirectory.file("libraries.txt")
     outputs.file(out)
     outputs.upToDateWhen { false }

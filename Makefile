@@ -133,7 +133,7 @@ android-apk:
 	rm -f $(ANDROID)/app/build/outputs/apk/debug/*.apk
 # The licence texts go into the packages, and a copy beside them.
 	rm -f $(NOTICES)
-	cd $(ANDROID) && ./gradlew --console=plain libraryLicenses
+	cd $(ANDROID) && ./gradlew --console=plain $(if $(BARE_KIT_ZIP),-PbareKitZip=$(abspath $(BARE_KIT_ZIP))) libraryLicenses
 	GOOS=android GOARCH=arm64 CGO_ENABLED=1 sh tools/notices.sh ./mobile > $(NOTICES).new
 	printf '\n==== network program ====\n\n' >> $(NOTICES).new
 	cat netplay/worklet/THIRD_PARTY_LICENSES $(ANDROID)/app/build/libraries.txt >> $(NOTICES).new

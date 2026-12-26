@@ -82,7 +82,14 @@ On Linux without a screen, run the tests with `xvfb-run -a go test ./...`.
 
 ## Packages
 
-The first release has packages for macOS and Android only. The targets for Windows and Linux are there, but their results have never been started.
+A release is made on GitHub by the [release workflow](../.github/workflows/release.yml), only when a version tag is pushed. It tests, builds the
+packages for Windows, Linux and macOS, and publishes them. The tag has to be `v` and the version in the file `VERSION`:
+
+```sh
+git tag v$(cat VERSION) && git push origin v$(cat VERSION)
+```
+
+The same packages can be built by hand.
 
 They go to `dist/`. A target stops when its folder is there already: delete that folder to build again. The version is in the file `VERSION`.
 
@@ -150,4 +157,4 @@ npm run pack      # writes stars-net.bundle again
 ## What was tried
 
 The quick start, the tests, `starshost`, and the macOS and Android packages were built and run on a Mac with an Apple processor; the macOS package for Intel
-processors and the Windows package were only built. The steps for a computer with Linux or Windows follow the [CI workflow](../.github/workflows/ci.yml) and have not been run on one yet. Reports are welcome.
+processors was only built. The quick start, the tests and the Windows package were also run on Windows 11. The steps for Linux follow the [CI workflow](../.github/workflows/ci.yml). Reports are welcome.

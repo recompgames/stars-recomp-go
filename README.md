@@ -5,8 +5,8 @@ written in Go with [Ebitengine](https://ebitengine.org/). The goal is the same g
 on Windows, Linux, macOS, Android phones and Android TV, so that nobody needs an emulator to play or
 to host.
 
-**Status: version 0.1.0**, the first release, for macOS and Android. Packages for Windows and Linux come later; there the program can be
-built from the source, but nobody has tried it yet. The game can be played on the desktop, in the network and by exchanging files. What was tested, what was
+**Status: version 0.1.0**, the first release, with [packages](https://github.com/recompgames/stars-recomp-go/releases) for Windows, macOS
+and Linux. The Android app is built from the source. The game can be played on the desktop, in the network and by exchanging files. What was tested, what was
 not, and what is left out is in the [release notes](docs/RELEASE_NOTES.md); how it was built is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What it looks like

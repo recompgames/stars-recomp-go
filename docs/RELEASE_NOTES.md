@@ -1,7 +1,7 @@
 # Release notes
 
-Version 0.1.0, the first release of a new implementation of Stars! 2.6i for macOS, Android phones and Android TV. Windows and Linux
-follow later: the program is written for them too, but no packages were built and nothing was tried there.
+Version 0.1.0, the first release of a new implementation of Stars! 2.6i for Windows, macOS and Linux. It also runs on
+Android phones and Android TV, but those packages are not on the release page: [BUILDING.md](BUILDING.md) tells how to build them.
 
 ## What you need
 
@@ -10,11 +10,13 @@ and reads its pictures, texts and tables from it. Nothing of the original is in 
 
 | Package | System |
 |--|--|
+| `stars-<version>-windows-amd64.zip` | Windows, Intel or AMD processor |
+| `stars-<version>-linux-amd64.tar.gz`, `...-linux-arm64.tar.gz` | Linux; on ARM without internet play, only in the local network |
 | `stars-<version>-macos-arm64.zip`, `...-macos-amd64.zip` | macOS 12 or later, Apple or Intel processor |
-| `stars-<version>-android-<processor>.apk` | Android 10 or later, phone and TV: `arm64-v8a` for nearly all phones, `armeabi-v7a` for older ones and many televisions, `x86_64` for emulators |
-| `starshost-<version>-darwin-arm64.zip`, `...-darwin-amd64.zip` | the host on the command line for macOS, for games by e-mail, and `starsmcp` for AI agents |
+| `stars-<version>-android-<processor>.apk`, built by yourself | Android 10 or later, phone and TV: `arm64-v8a` for nearly all phones, `armeabi-v7a` for older ones and many televisions, `x86_64` for emulators |
+| `starshost-<version>-<system>-<processor>.zip` | the host on the command line for Windows, Linux and macOS (`darwin`), for games by e-mail, and `starsmcp` for AI agents |
 
-The licences of the parts made by others are in the file `THIRD_PARTY_LICENSES` of each macOS package, and in
+The licences of the parts made by others are in the file `THIRD_PARTY_LICENSES` of each desktop package, and in
 `stars-<version>-android-THIRD_PARTY_LICENSES` for Android; each Android package also has them inside, in `assets`.
 
 **An open point about licences.** The network runtime (Bare, and Bare Kit on Android) contains code of the GNU C library under the LGPL 2.1, two
@@ -22,7 +24,7 @@ functions for sine and cosine that came with the JavaScript engine V8. The packa
 Whether that is enough for code that is linked in statically has not been judged. `starshost` does not contain it.
 
 The macOS packages are not signed by a known developer: macOS refuses the first start until you allow it in System Settings, Privacy &
-Security. The Android packages are debug builds. [BUILDING.md](BUILDING.md) tells how to build the programs for Windows and Linux from the source.
+Security. Windows may warn as well: choose More info, Run anyway. The Android packages are debug builds.
 
 ### Android
 
@@ -75,7 +77,8 @@ A player who hosts a network game must keep the app open: Android stops the netw
 
 - **An AI model.** The tools for AI agents were tried with programs that act as a client; nobody has let a language model play yet.
 - **Side by side with the original's screens.** The interface was made from the decompiled program. Nobody has compared the two by eye yet.
-- **Windows and Linux.** There are no packages for them yet, and the program has never been started there.
+- **Linux by hand.** The packages are built and the tests pass there, but nobody has played in the window yet.
+- **Much play on Windows.** The import, a new game and two years were tried on Windows 11.
 - **Macs with an Intel processor.** Their packages were built, but not started.
 - **Real Android devices.** Only the `arm64-v8a` package was started, on emulators: a phone with Android 15 and a television with Android 16, each with
   the import and a new game: two years on the phone and one on the television with the final package, and more than three on both with earlier builds. The packages `armeabi-v7a` and `x86_64` were only built, and Android 10 to 14 were not tried. Other remote

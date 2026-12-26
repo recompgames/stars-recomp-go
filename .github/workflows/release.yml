@@ -1,0 +1,120 @@
+# Publishes a release with the packages for Windows, Linux and macOS, only when a version tag is pushed:
+#
+#	git tag v$(cat VERSION) && git push origin v$(cat VERSION)
+#
+# The tag has to be the version of the file VERSION. Nothing is published unless all tests and builds succeed.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version
+        run: |
+          if [ "$GITHUB_REF_NAME" != "v$(cat VERSION)" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, but the file VERSION says $(cat VERSION)"
+            exit 1
+          fi
+
+  test:
+    needs: version
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Libraries of the window
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb gcc libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config
+      - run: go vet ./...
+      - run: |
+          run=
+          if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; fi
+          $run go test ./...
+
+  packages:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, targets: check-clean desktop-linux desktop-windows host-all}
+          - {os: ubuntu-24.04-arm, targets: desktop-linux}
+          - {os: macos-15, targets: desktop-macos}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Libraries of the window
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config
+      - run: make ${{ matrix.targets }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: [test, packages]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        working-directory: dist
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for package in windows-amd64.zip linux-amd64.tar.gz linux-arm64.tar.gz macos-arm64.zip macos-amd64.zip; do
+            test -s "stars-$version-$package"
+          done
+          sha256sum -- *.zip *.tar.gz > SHA256SUMS
+          cat > ../notes.md <<END
+          You need your own copy of \`stars26i.exe\` (Stars! 2.6i). Nothing of the original is in the packages.
+
+          | System | Package |
+          |--|--|
+          | Windows | \`stars-$version-windows-amd64.zip\` |
+          | macOS 12 or later, Apple processor | \`stars-$version-macos-arm64.zip\` |
+          | macOS 12 or later, Intel processor | \`stars-$version-macos-amd64.zip\` |
+          | Linux, Intel or AMD processor | \`stars-$version-linux-amd64.tar.gz\` |
+          | Linux, ARM processor (local network play only) | \`stars-$version-linux-arm64.tar.gz\` |
+          | \`starshost\` and \`starsmcp\` for the command line | \`starshost-$version-<system>.zip\` |
+
+          The packages are not signed, so Windows and macOS warn at the first start. \`SHA256SUMS\` has the checksums.
+
+          [Release notes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/RELEASE_NOTES.md)
+          END
+          before=
+          case $version in *-*) before=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag $before --title "Stars! $version" --notes-file ../notes.md -- *.zip *.tar.gz SHA256SUMS

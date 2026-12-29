@@ -45,6 +45,26 @@ jobs:
           if [ $status -ne 0 ]; then cat test.log; fi
           exit $status
 
+  # The scan asks vuln.go.dev, so it can fail without a change here: then a module or Go itself needs an update.
+  # Android is left out, because its code needs the NDK to be read.
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go mod download && go mod verify
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - name: Known vulnerabilities
+        run: |
+          status=0
+          for system in windows linux darwin; do
+            echo "== $system"
+            GOOS=$system GOARCH=amd64 CGO_ENABLED=0 "$(go env GOPATH)/bin/govulncheck" ./... || status=1
+          done
+          exit $status
+
   packages:
     strategy:
       fail-fast: false

@@ -46,6 +46,7 @@ ai/         the computer players; they write orders as a person does
 host/       what a host does with a folder of game files: check orders, run computer players, make the turn
 client/     the player's side without a window: the view of a turn, the commands, the order log
 agent/      lets an AI agent play a player's turn: what client can do as tools of MCP, the Model Context Protocol
+internal/mcp/  the server of that protocol, on the standard library alone
 netplay/    network play: game code, protocol, host and client in Go; transports for the local network and for Pear
 netplay/worklet/  the small JavaScript program that runs Hyperswarm on the Bare runtime and relays bytes
 ui/         Ebitengine: panes, dialogs, reports, input, the three layouts

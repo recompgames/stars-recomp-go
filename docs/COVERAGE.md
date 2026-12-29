@@ -18,6 +18,7 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | newgame | 99.8 % (2 of 937) |
 | gamedata | 99.8 % (1 of 405) |
 | agent | 100 % |
+| internal/mcp | 100 % |
 | netplay | 99.1 % (7 of 767) |
 | cmd/starshost | 98.2 % (2 of 113) |
 | cmd/starsmcp | 96.5 % (2 of 57: `main` alone) |

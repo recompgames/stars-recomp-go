@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/agent"
 	"github.com/recompgames/stars-recomp-go/engine"
@@ -94,7 +92,7 @@ func (p *program) run(args []string) int {
 		return p.fail(err, badFile)
 	}
 	session.ReadOnly = *readOnly
-	if err := agent.Serve(session, stars.Version(), &mcp.IOTransport{Reader: p.in, Writer: p.out}); err != nil {
+	if err := agent.Serve(session, stars.Version(), p.in, p.out); err != nil {
 		return p.fail(err, broken)
 	}
 	return done

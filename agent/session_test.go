@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -16,13 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
 	"github.com/recompgames/stars-recomp-go/gamedata"
 	"github.com/recompgames/stars-recomp-go/host"
+	"github.com/recompgames/stars-recomp-go/internal/mcp/mcptest"
 	"github.com/recompgames/stars-recomp-go/newgame"
 )
 
@@ -127,32 +127,55 @@ func orders(t *testing.T, data []byte, tables *files.Tables) (*files.Orders, []f
 	return o, blocks
 }
 
-func connect(t *testing.T, s *Session) *mcp.ClientSession {
+func connect(t *testing.T, s *Session) *mcptest.Client {
 	t.Helper()
-	ours, theirs := mcp.NewInMemoryTransports()
-	server, err := NewServer(s, "test").Connect(context.Background(), ours, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(), theirs, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c, ended := start(t, func(r io.Reader, w io.Writer) error {
+		return NewServer(s, "test").Serve(context.Background(), r, w)
+	})
 	t.Cleanup(func() {
 		c.Close()
-		server.Wait()
+		if err := <-ended; err != nil {
+			t.Error(err)
+		}
 	})
 	return c
 }
 
-// call uses a tool. refusal is the text of an answer that is marked as an error.
-func call(t *testing.T, c *mcp.ClientSession, tool string, arguments map[string]any) (status Status, refusal string) {
+// start connects a client with what serves. ended gives the error with which that ends.
+func start(t *testing.T, serve func(io.Reader, io.Writer) error) (c *mcptest.Client, ended <-chan error) {
 	t.Helper()
-	r, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: arguments})
+	in, toServer := io.Pipe()
+	fromServer, out := io.Pipe()
+	end := make(chan error, 1)
+	go func() {
+		err := serve(in, out)
+		out.Close()
+		end <- err
+	}()
+	c, err := mcptest.Stream(fromServer, toServer)
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := r.Content[0].(*mcp.TextContent).Text
+	return c, end
+}
+
+func toolsOf(t *testing.T, c *mcptest.Client) []mcptest.Tool {
+	t.Helper()
+	tools, err := c.Tools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tools
+}
+
+// call uses a tool. refusal is the text of an answer that is marked as an error.
+func call(t *testing.T, c *mcptest.Client, tool string, arguments map[string]any) (status Status, refusal string) {
+	t.Helper()
+	r, err := c.Call(tool, arguments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := r.Text()
 	if r.IsError {
 		return status, text
 	}
@@ -406,10 +429,7 @@ var (
 func TestReadonly(t *testing.T) {
 	store, tables := newTurn(t)
 	names := func(s *Session) (all []string) {
-		for tool, err := range connect(t, s).Tools(context.Background(), nil) {
-			if err != nil {
-				t.Fatal(err)
-			}
+		for _, tool := range toolsOf(t, connect(t, s)) {
 			if s.ReadOnly && !tool.Annotations.ReadOnlyHint {
 				t.Error(tool.Name, "is not marked as reading")
 			}
@@ -441,7 +461,7 @@ func TestToolsWaitForEachOther(t *testing.T) {
 	answered := make(chan struct{})
 	go func() {
 		defer close(answered)
-		c.CallTool(context.Background(), &mcp.CallToolParams{Name: "save_orders"})
+		c.Call("save_orders", nil)
 	}()
 	select {
 	case <-answered:
@@ -499,15 +519,9 @@ func TestServeTellsLostOrders(t *testing.T) {
 	store, tables := newTurn(t)
 	s := open(t, store, tables)
 	for _, changed := range []bool{false, true} {
-		ours, theirs := mcp.NewInMemoryTransports()
-		ended := make(chan error, 1)
-		go func() { ended <- Serve(s, "test", ours) }()
-		c, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(), theirs, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if have := c.InitializeResult(); have.ServerInfo.Version != "test" || have.Instructions != instructions {
-			t.Errorf("%+v", have)
+		c, ended := start(t, func(r io.Reader, w io.Writer) error { return Serve(s, "test", r, w) })
+		if c.Version != "test" || c.Instructions != instructions {
+			t.Errorf("%q %q", c.Version, c.Instructions)
 		}
 		c.Close()
 		if err := <-ended; errors.Is(err, ErrLost) != changed || err != nil && !changed {

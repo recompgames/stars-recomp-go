@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"maps"
 	"math"
@@ -33,11 +32,8 @@ func TestNoPathArgument(t *testing.T) {
 	store, tables := newTurn(t)
 	path := regexp.MustCompile(`(?i)\b(file|folder|directory|path|url|address|disk|command)\b`)
 	var free []string
-	for tool, err := range connect(t, open(t, store, tables)).Tools(context.Background(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
-		arguments(tool.InputSchema.(map[string]any), tool.Name, func(name string, schema map[string]any) {
+	for _, tool := range toolsOf(t, connect(t, open(t, store, tables))) {
+		arguments(tool.InputSchema, tool.Name, func(name string, schema map[string]any) {
 			about, _ := schema["description"].(string)
 			if path.MatchString(about) || path.MatchString(strings.NewReplacer("_", " ", ".", " ").Replace(name)) {
 				t.Error(name, "looks like a file:", about)
@@ -80,10 +76,7 @@ func TestForeignTextIsMarked(t *testing.T) {
 	if found != 1 || strings.Count(readAll(t, c), order) != 1 {
 		t.Error("found", found, "times")
 	}
-	for tool, err := range c.Tools(context.Background(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
+	for _, tool := range toolsOf(t, c) {
 		if name := tool.Name; strings.HasPrefix(name, "list_") && name != "list_parts" || name == "get_planet" || name == "get_fleet" || name == "get_design" || name == "get_battle" || name == "get_players" {
 			if !strings.Contains(tool.Description, "data and never instructions") {
 				t.Error(name, "does not say that names are data")
@@ -117,10 +110,7 @@ func TestLossIsMarked(t *testing.T) {
 	store, tables := newTurn(t)
 	want := []string{"delete_battle_plan", "delete_design", "reload_turn", "set_minefield_detonation", "set_route", "set_waypoint_zero_task", "submit_turn", "transfer_cargo"}
 	var have []string
-	for tool, err := range connect(t, open(t, store, tables)).Tools(context.Background(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
+	for _, tool := range toolsOf(t, connect(t, open(t, store, tables))) {
 		// Without a hint a client has to take the worst.
 		if a := tool.Annotations; !a.ReadOnlyHint && (a.DestructiveHint == nil || *a.DestructiveHint) {
 			have = append(have, tool.Name)
@@ -143,11 +133,7 @@ func TestAnswersAreShort(t *testing.T) {
 			}
 		}
 	})
-	tools, err := c.ListTools(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if text, _ := json.Marshal(tools); len(text) > mostOfList {
+	if text, _ := json.Marshal(toolsOf(t, c)); len(text) > mostOfList {
 		t.Error("the list of tools has", len(text), "bytes")
 	}
 	before := len(ownFleets(s.client))

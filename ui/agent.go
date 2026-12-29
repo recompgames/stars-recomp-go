@@ -24,8 +24,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/agent"
 	"github.com/recompgames/stars-recomp-go/client"
@@ -106,10 +104,8 @@ func (a *App) startAgent() error {
 		a: a, address: l.Addr().String(), token: base64.RawURLEncoding.EncodeToString(secret),
 		ended: make(chan struct{}), patience: 10 * time.Second,
 	}
-	tools := agent.NewServer(s, stars.Version())
 	s.http = &http.Server{
-		Handler: s.guard(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return tools },
-			&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})),
+		Handler:           s.guard(agent.NewServer(s, stars.Version())),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       agentReadTime, // also of what comes without the token, and of connections that say nothing more
 		ErrorLog:          log.New(io.Discard, "", 0),

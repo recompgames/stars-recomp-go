@@ -808,7 +808,7 @@ func TestShellOnFirstScreen(t *testing.T) {
 	if !picked {
 		t.Error("no picker")
 	}
-	pear := netplay.NewPear("")
+	pear := netplay.NewPear("", "")
 	a.NewPear = func() *netplay.Pear { return pear }
 	if a.newPear() != pear {
 		t.Error("another transport")

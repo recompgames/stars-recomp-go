@@ -7,10 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
+	"github.com/recompgames/stars-recomp-go/internal/mcp"
 )
 
 func addEmpireTools(server *mcp.Server, s Place) {

@@ -1,17 +1,15 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"math"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/files"
+	"github.com/recompgames/stars-recomp-go/internal/mcp/mcptest"
 )
 
 // dice makes arguments out of the bytes of the fuzzer.
@@ -154,11 +152,8 @@ func giveOrders(t *testing.T, data []byte) {
 	for _, o := range s.client.Game.MapObjects {
 		d.ids["map_object_id"] = append(d.ids["map_object_id"], int(o.IDKind))
 	}
-	var tools []*mcp.Tool
-	for tool, err := range c.Tools(context.Background(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
+	var tools []mcptest.Tool
+	for _, tool := range toolsOf(t, c) {
 		if !tool.Annotations.ReadOnlyHint && !slices.Contains([]string{"save_orders", "submit_turn", "reload_turn"}, tool.Name) {
 			tools = append(tools, tool)
 		}
@@ -168,7 +163,7 @@ func giveOrders(t *testing.T, data []byte) {
 			break
 		}
 		tool := tools[d.next()%len(tools)]
-		a := d.value("", tool.InputSchema.(map[string]any)).(args)
+		a := d.value("", tool.InputSchema).(args)
 		before := state(s.client)
 		if text, refused := raw(t, c, tool.Name, a); refused && state(s.client) != before {
 			given, _ := json.Marshal(a)

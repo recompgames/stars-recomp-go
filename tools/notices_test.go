@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/recompgames/stars-recomp-go/netplay"
 )
 
 // Every package in the network program has its licence in the file that goes into the packages.
@@ -60,11 +62,11 @@ func TestNoticesOfBare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var p pin
-	if err := json.Unmarshal(b, &p); err != nil {
+	bare, err := netplay.ParseBare(b, "linux-x64")
+	if err != nil {
 		t.Fatal(err)
 	}
-	all, err := licenses(filepath.Join("..", "netplay", "worklet"), p.Version)
+	all, err := licenses(filepath.Join("..", "netplay", "worklet"), bare.Version, true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -135,6 +135,10 @@ func (a *App) netHostFile(folder, base string) {
 
 // startServer makes the game code and waits for the players from now on.
 func (a *App) startServer(h *host.Game, over, port int, turnTime time.Duration) {
+	if over == overInternet && a.lacksBare() {
+		a.offerBare(func() { a.startServer(h, over, port, turnTime) }, func() {})
+		return
+	}
 	s := &netHosted{a: a, game: h, code: netplay.NewCode()}
 	var l netplay.Listener
 	a.work("Preparing the game code...", func(*atomic.Bool) error {

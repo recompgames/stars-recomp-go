@@ -1,17 +1,24 @@
 package ui
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -613,6 +620,94 @@ func TestInternetNotInstalled(t *testing.T) {
 	until(t, a, "the refusal", idle(a))
 	says(t, a, netplay.ErrNotInstalled.Error(), "OK")
 	push(t, a, "Cancel") // the dialog is there again
+	onlyWindow(t, a)
+}
+
+func TestBareIsOffered(t *testing.T) {
+	name := "bare"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	var archive bytes.Buffer
+	z := gzip.NewWriter(&archive)
+	w := tar.NewWriter(z)
+	const program = "no program: it cannot start"
+	w.WriteHeader(&tar.Header{Name: "package/bin/" + name, Mode: 0o644, Size: int64(len(program))})
+	w.Write([]byte(program))
+	w.Close()
+	z.Close()
+	var asked atomic.Int32
+	hang, hanging := make(chan struct{}), make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		if r.URL.Path == "/slow" {
+			hanging <- struct{}{}
+			select {
+			case <-hang:
+			case <-r.Context().Done():
+			}
+			return
+		}
+		w.Write(archive.Bytes())
+	}))
+	defer srv.Close()
+	defer close(hang)
+
+	a, _ := newProgram(t)
+	folder, network := t.TempDir(), t.TempDir()
+	twoPeople(t, a, folder)
+	a.Settings.Extra = map[string]string{"bare": network}
+	if err := os.WriteFile(filepath.Join(network, "stars-net.bundle"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.bare = netplay.BareRuntime{Version: "1", URL: srv.URL, SHA256: strings.Repeat("0", 64)}
+	there := func() bool {
+		_, err := os.Stat(filepath.Join(a.Dir, "bare", "1", name))
+		return err == nil
+	}
+	host := func() {
+		t.Helper()
+		a.netHostFile(folder, "Three")
+		ofType[*widget.Radio](t, a)[0].Group.Choose(overInternet)
+		push(t, a, "Host")
+	}
+
+	host() // No
+	push(t, a, "No")
+	onlyWindow(t, a)
+	if asked.Load() != 0 {
+		t.Fatal("it was downloaded without a yes")
+	}
+
+	a.joinDialog("ABCD-EFGH-JKLM", overInternet) // a wrong checksum: the player is told, and the dialog is there again
+	push(t, a, "Join")
+	push(t, a, "Yes")
+	until(t, a, "the refusal", idle(a))
+	if !strings.Contains(strings.Join(written(a), " "), "SHA-256") || there() {
+		t.Errorf("after a wrong checksum: %q, kept: %t", written(a), there())
+	}
+	push(t, a, "OK")
+	push(t, a, "Cancel")
+	onlyWindow(t, a)
+
+	good := a.bare
+	a.bare.URL += "/slow" // stopped with Escape: no message
+	host()
+	push(t, a, "Yes")
+	<-hanging
+	a.Stack.Top().(*widget.Dialog).OnEscape()
+	until(t, a, "the end", idle(a))
+	onlyWindow(t, a)
+
+	a.bare = good
+	a.bare.SHA256 = fmt.Sprintf("%x", sha256.Sum256(archive.Bytes()))
+	host()
+	push(t, a, "Yes")
+	until(t, a, "the start of the program", func() bool { return idle(a)() && there() && len(a.Stack.Layers()) > 1 })
+	if a.lacksBare() || strings.Contains(strings.Join(written(a), " "), netplay.ErrNotInstalled.Error()) {
+		t.Errorf("bare is not used: %q", written(a))
+	}
+	push(t, a, "OK") // this one cannot run
 	onlyWindow(t, a)
 }
 

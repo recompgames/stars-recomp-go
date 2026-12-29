@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -11,15 +10,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
+	"github.com/recompgames/stars-recomp-go/internal/mcp/mcptest"
 )
 
 // turnOf opens a turn of a golden game to look at, also that of a computer player.
-func turnOf(t *testing.T, game string, year, player int) (*Session, *mcp.ClientSession) {
+func turnOf(t *testing.T, game string, year, player int) (*Session, *mcptest.Client) {
 	t.Helper()
 	tables := gameTables(t)
 	read := func(ext string) []byte {
@@ -39,16 +37,16 @@ func turnOf(t *testing.T, game string, year, player int) (*Session, *mcp.ClientS
 }
 
 // raw uses a tool and gives the JSON of its answer, or the refusal.
-func raw(t *testing.T, c *mcp.ClientSession, tool string, arguments map[string]any) (text string, refused bool) {
+func raw(t *testing.T, c *mcptest.Client, tool string, arguments map[string]any) (text string, refused bool) {
 	t.Helper()
-	r, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: arguments})
+	r, err := c.Call(tool, arguments)
 	if err != nil {
 		t.Fatal(tool, err)
 	}
-	return r.Content[0].(*mcp.TextContent).Text, r.IsError
+	return r.Text(), r.IsError
 }
 
-func ask[T any](t *testing.T, c *mcp.ClientSession, tool string, arguments map[string]any) (out T) {
+func ask[T any](t *testing.T, c *mcptest.Client, tool string, arguments map[string]any) (out T) {
 	t.Helper()
 	text, refused := raw(t, c, tool, arguments)
 	if refused {
@@ -63,7 +61,7 @@ func ask[T any](t *testing.T, c *mcp.ClientSession, tool string, arguments map[s
 type args = map[string]any
 
 // readAll uses every reading tool on everything there is and gives all answers.
-func readAll(t *testing.T, c *mcp.ClientSession) (all string) {
+func readAll(t *testing.T, c *mcptest.Client) (all string) {
 	t.Helper()
 	get := func(tool string, a args) {
 		text, refused := raw(t, c, tool, a)
@@ -289,17 +287,14 @@ func TestBadID(t *testing.T) {
 // Every argument of every tool is described.
 func TestToolsAreDescribed(t *testing.T) {
 	store, tables := newTurn(t)
-	for tool, err := range connect(t, open(t, store, tables)).Tools(context.Background(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
+	for _, tool := range toolsOf(t, connect(t, open(t, store, tables))) {
 		if tool.Description == "" {
 			t.Error(tool.Name, "has no description")
 		}
 		if open := tool.Annotations.OpenWorldHint; open == nil || *open != (tool.Name == "send_message") {
 			t.Error(tool.Name, "has a wrong openWorldHint")
 		}
-		undescribed(t, tool.Name, tool.InputSchema.(map[string]any))
+		undescribed(t, tool.Name, tool.InputSchema)
 	}
 }
 

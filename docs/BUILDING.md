@@ -48,9 +48,10 @@ go run ./tools/fetch_bare.go                  # once: internet play, into dist/b
   ```
 
   Add `-ldflags -H=windowsgui` to `go build` for a program that opens no console.
-- Internet play needs the folder `bare` next to the program, so it does not work with `go run ./cmd/stars`. Without it, everything
+- Internet play needs the folder `bare` next to the program, so it does not work with `go run ./cmd/stars`. Without the folder, everything
   else works, including play in the local network.
-- `fetch_bare.go` downloads a pinned version and checks its SHA-256. There is none for Linux on arm64.
+- `fetch_bare.go` downloads a pinned version and checks its SHA-256. There is none for Linux on arm64. The packages are made with
+  `-without-program`: they have no Bare in them, because it contains code under the LGPL, and the game offers to download the same version.
 - `go run ./cmd/stars -data <folder>` keeps settings and the imported program in a folder of your choice, which is useful for trying things out.
 
 ## Tests
@@ -124,7 +125,7 @@ adb install -r dist/stars-$(cat VERSION)-android-arm64-v8a.apk
 - `JAVA_HOME` must name the JDK 17 when several are installed.
 - The licence texts of all parts are in each APK as `assets/THIRD_PARTY_LICENSES`, and in `dist/stars-<version>-android-THIRD_PARTY_LICENSES`.
   A library without a known licence stops the build. `netplay/licenses` lists
-  what Bare Kit, and the Bare program of the desktop packages, contain: a new version of one of them needs a new list, and the build says so.
+  what Bare Kit and the Bare program contain: a new version of one of them needs a new list, and the build says so.
 
 ## Changing the network program
 

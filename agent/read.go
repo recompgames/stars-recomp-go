@@ -7,10 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
+	"github.com/recompgames/stars-recomp-go/internal/mcp"
 )
 
 const (
@@ -135,7 +134,7 @@ func year(turn uint16) int { return client.FirstYear + int(turn) }
 
 // addReading registers a tool that changes nothing.
 func addReading[In, Out any](server *mcp.Server, s Place, name, description string, do func(*client.Client, In) (Out, error)) {
-	addTool(server, s, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
+	addTool(server, s, mcp.Tool{Name: name, Description: description, Annotations: mcp.Annotations{ReadOnly: true}},
 		func(in In) (Out, error) { return do(s.Client(), in) })
 }
 

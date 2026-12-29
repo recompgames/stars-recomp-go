@@ -1,3 +1,5 @@
+# The desktop packages do not contain the program Bare, which has code under the LGPL: the game offers to download it.
+#
 # Every target builds from a clean checkout into dist/, which is not tracked. Nothing here uploads anything. A
 # target does not delete a folder that is there from an earlier build: it stops and says so.
 #
@@ -46,7 +48,7 @@ desktop-windows: icons
 	mkdir -p $(DIR)
 	go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico dist/icons/stars.ico -o cmd/stars/icon_windows_amd64.syso
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 $(call GOBUILD,-H=windowsgui) -o $(DIR)/stars.exe ./cmd/stars
-	go run ./tools/fetch_bare.go -host win32-x64 -out $(DIR)/bare
+	go run ./tools/fetch_bare.go -without-program -host win32-x64 -out $(DIR)/bare
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 sh tools/notices.sh ./cmd/stars > $(DIR)/THIRD_PARTY_LICENSES
 	cat $(DIR)/bare/THIRD_PARTY_LICENSES >> $(DIR)/THIRD_PARTY_LICENSES
 	cp $(PAPERS) $(DIR)
@@ -59,7 +61,7 @@ desktop-linux: icons
 	$(FRESH)
 	mkdir -p $(DIR)
 	CGO_ENABLED=1 $(call GOBUILD) -o $(DIR)/stars ./cmd/stars
-	if [ "$$(go env GOARCH)" = amd64 ]; then go run ./tools/fetch_bare.go -host linux-x64 -out $(DIR)/bare; fi
+	if [ "$$(go env GOARCH)" = amd64 ]; then go run ./tools/fetch_bare.go -without-program -host linux-x64 -out $(DIR)/bare; fi
 	sh tools/notices.sh ./cmd/stars > $(DIR)/THIRD_PARTY_LICENSES
 	if [ -d $(DIR)/bare ]; then cat $(DIR)/bare/THIRD_PARTY_LICENSES >> $(DIR)/THIRD_PARTY_LICENSES; fi
 	cp $(PAPERS) packaging/stars.desktop dist/icons/stars.png $(DIR)
@@ -75,7 +77,7 @@ macos-arm64 macos-amd64: macos-%: icons
 	$(FRESH)
 	mkdir -p $(IN)/MacOS $(IN)/Resources
 	GOOS=darwin GOARCH=$* CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=13.0 $(call GOBUILD) -o $(IN)/MacOS/stars ./cmd/stars
-	go run ./tools/fetch_bare.go -host $(BARE) -out $(IN)/Resources/bare
+	go run ./tools/fetch_bare.go -without-program -host $(BARE) -out $(IN)/Resources/bare
 # The program looks beside itself, but a signed bundle may have only programs there.
 	ln -s ../Resources/bare $(IN)/MacOS/bare
 	sed -e 's/@VERSION@/$(VERSION)/' -e 's/@NUMBER@/$(NUMBER)/' packaging/Info.plist > $(IN)/Info.plist

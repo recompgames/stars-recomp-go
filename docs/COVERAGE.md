@@ -11,20 +11,20 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | engine | 100 % |
 | files | 100 % |
 | ai | 100 % |
-| host | 100 % |
+| host | 99.6 % (2 of 474) |
 | internal/vectors | 100 % |
 | turn | 99.98 % (1 of 5271 not run) |
 | client | 99.98 % (1 of 4457) |
 | newgame | 99.8 % (2 of 937) |
 | gamedata | 99.8 % (1 of 405) |
 | agent | 100 % |
-| netplay | 99.3 % (5 of 704) |
+| netplay | 99.1 % (7 of 767) |
 | cmd/starshost | 98.2 % (2 of 113) |
 | cmd/starsmcp | 96.5 % (2 of 57: `main` alone) |
 | tools/coverage | 99.2 % (1 of 120) |
 | tools/icon | 94.0 % (3 of 50) |
-| tools | 89.9 % (9 of 89) |
-| ui | 99.2 % (72 of 8987) |
+| tools | 83.0 % (8 of 47) |
+| ui | 99.2 % (73 of 9013) |
 | ui/widget | 100 % |
 | mobile | 96.4 % (1 of 28) |
 | ui/font | 80 % (1 of 5) |
@@ -40,11 +40,14 @@ cannot come about. A test that only runs code and checks nothing is no reason to
 | `turn.flyTo` | The step that is rounded onto the target. `object_step_toward` of the original has the branch, but at least one light year is left then, and rounding moves by half a one at most |
 | `netplay.DeriveKeys` | The key derivation of the standard library fails only in its FIPS mode |
 | `netplay.PearDir` | The system does not know which program runs |
-| `netplay.launchBare` | The name of the program on Windows, and pipes that cannot be made because the process has no file handles left |
+| `netplay.findBare` | The name of the program on Windows |
+| `netplay.launchBare` | Pipes that cannot be made because the process has no file handles left |
+| `host.OpenDir` | The current folder of the program is gone, for a relative name |
+| `host.DirStore.List` | The folder goes away between opening it and reading it |
 | `cmd/starshost.main` | Only starts `program.run`, which the tests call |
 | `cmd/starsmcp.main` | Only starts `program.run`, which the tests call |
 | `tools.main` | Only reads the command line and calls `fetch` |
-| `tools.thisHost` | The names of Windows and of Intel processors, run only there |
+| `netplay.BareHost` | The names of Windows and of Intel processors, run only there |
 | `tools/coverage.main` | Only calls `run` |
 | `tools/icon.main` | Only calls `run` |
 | `newgame.ParseDefinition` | The races were looked at when they were read, so the second look cannot refuse one |

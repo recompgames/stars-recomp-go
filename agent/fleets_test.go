@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
+	"github.com/recompgames/stars-recomp-go/internal/mcp"
+	"github.com/recompgames/stars-recomp-go/internal/mcp/mcptest"
 	"github.com/recompgames/stars-recomp-go/turn"
 )
 
@@ -43,7 +44,7 @@ func state(c *client.Client) string {
 }
 
 // refuse checks that a tool refuses with a phrase, and that everything is as before.
-func refuse(t *testing.T, s *Session, c *mcp.ClientSession, tool string, a args, phrase string) {
+func refuse(t *testing.T, s *Session, c *mcptest.Client, tool string, a args, phrase string) {
 	t.Helper()
 	before := state(s.client)
 	if text, refused := raw(t, c, tool, a); !refused || !strings.Contains(text, phrase) {
@@ -105,7 +106,7 @@ func hosted(t *testing.T, s *Session, host []byte) *engine.Game {
 }
 
 // changedGame changes a golden game, makes the next year and opens the turn of player 1.
-func changedGame(t *testing.T, change func(*engine.Game)) (s *Session, c *mcp.ClientSession, host []byte) {
+func changedGame(t *testing.T, change func(*engine.Game)) (s *Session, c *mcptest.Client, host []byte) {
 	t.Helper()
 	s, _ = turnOf(t, "people", 1, 1)
 	g := hosted(t, s, hostFile(t, "people", 1))
@@ -160,7 +161,7 @@ func TestRouteEqualsClient(t *testing.T) {
 	}
 }
 
-func foreignFleet(t *testing.T, c *mcp.ClientSession) int {
+func foreignFleet(t *testing.T, c *mcptest.Client) int {
 	t.Helper()
 	all := ask[list[fleetLine]](t, c, "list_fleets", args{"filter": "foreign"})
 	if all.Total == 0 {
@@ -521,7 +522,6 @@ func TestDetonation(t *testing.T) {
 func TestPanicIsTakenBack(t *testing.T) {
 	store, tables := newTurn(t)
 	s := open(t, store, tables)
-	ours, theirs := mcp.NewInMemoryTransports()
 	server := NewServer(s, "test")
 	broken := func(name string, do func(*client.Client) error) {
 		addOrder(server, s, name, "", false, func(c *client.Client, _ nothing) (nothing, error) { return nothing{}, do(c) })
@@ -532,19 +532,12 @@ func TestPanicIsTakenBack(t *testing.T) {
 		}
 		panic("x")
 	})
-	addTool(server, s, &mcp.Tool{Name: "breaks_saving", Annotations: &mcp.ToolAnnotations{}}, func(nothing) (nothing, error) {
+	addTool(server, s, mcp.Tool{Name: "breaks_saving"}, func(nothing) (nothing, error) {
 		s.client.Changed = false
 		panic("y")
 	})
-	running, err := server.Connect(context.Background(), ours, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(), theirs, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { c.Close(); running.Wait() })
+	c, ended := start(t, func(r io.Reader, w io.Writer) error { return server.Serve(context.Background(), r, w) })
+	t.Cleanup(func() { c.Close(); <-ended })
 
 	give(t, s, "abc") // an order that is not saved
 	before := state(s.client)

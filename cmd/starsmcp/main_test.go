@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,14 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	stars "github.com/recompgames/stars-recomp-go"
 	"github.com/recompgames/stars-recomp-go/agent"
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
 	"github.com/recompgames/stars-recomp-go/host"
+	"github.com/recompgames/stars-recomp-go/internal/mcp/mcptest"
 )
 
 type output struct{ bytes.Buffer }
@@ -155,7 +153,7 @@ func TestPasswordFromEnvironment(t *testing.T) {
 }
 
 // session starts the program as an MCP client does. end closes the connection and gives the exit status.
-func session(t *testing.T, password string, args ...string) (c *mcp.ClientSession, end func() (int, string)) {
+func session(t *testing.T, password string, args ...string) (c *mcptest.Client, end func() (int, string)) {
 	t.Helper()
 	in, toServer := io.Pipe()
 	fromServer, out := io.Pipe()
@@ -166,7 +164,7 @@ func session(t *testing.T, password string, args ...string) (c *mcp.ClientSessio
 		status <- p.run(args)
 		out.Close()
 	}()
-	c, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(), &mcp.IOTransport{Reader: fromServer, Writer: toServer}, nil)
+	c, err := mcptest.Stream(fromServer, toServer)
 	if err != nil {
 		t.Fatal(err, messages.String())
 	}
@@ -181,11 +179,11 @@ func TestTurnOverMCP(t *testing.T) {
 	path := filepath.Join(folder, "GOLD.M1")
 
 	c, end := session(t, "", "-readonly", path)
-	tools, err := c.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) == 0 || slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return !tool.Annotations.ReadOnlyHint }) {
+	tools, err := c.Tools()
+	if err != nil || len(tools) == 0 || slices.ContainsFunc(tools, func(tool mcptest.Tool) bool { return !tool.Annotations.ReadOnlyHint }) {
 		t.Error("read only:", tools, err)
 	}
-	if _, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: "submit_turn"}); err == nil {
+	if _, err := c.Call("submit_turn", nil); err == nil {
 		t.Error("submit_turn is there")
 	}
 	if status, messages := end(); status != done || messages != "" {
@@ -196,13 +194,12 @@ func TestTurnOverMCP(t *testing.T) {
 	}
 
 	c, end = session(t, "", path)
-	r, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: "submit_turn"})
+	r, err := c.Call("submit_turn", nil)
 	if err != nil || r.IsError {
 		t.Fatal(r, err)
 	}
 	var have agent.Status
-	text, _ := json.Marshal(r.StructuredContent)
-	if err := json.Unmarshal(text, &have); err != nil || !have.Submitted || have.Player != 1 || have.Year != 2405 {
+	if err := json.Unmarshal(r.StructuredContent, &have); err != nil || !have.Submitted || have.Player != 1 || have.Year != 2405 {
 		t.Errorf("%+v %v", have, err)
 	}
 	if status, messages := end(); status != done || messages != "" {
@@ -256,7 +253,7 @@ func TestNoSecretInErrors(t *testing.T) {
 
 	c, end := session(t, secret, path)
 	ask := func(tool string, arguments map[string]any) string {
-		r, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: arguments})
+		r, err := c.Call(tool, arguments)
 		if err != nil {
 			t.Fatal(tool, err)
 		}
@@ -264,10 +261,11 @@ func TestNoSecretInErrors(t *testing.T) {
 		quiet(tool, string(text))
 		return string(text)
 	}
-	for tool, err := range c.Tools(context.Background(), nil) {
-		if err != nil {
-			t.Fatal(err)
-		}
+	tools, err := c.Tools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools {
 		ask(tool.Name, nil) // most of them want arguments and refuse
 	}
 	if err := os.Remove(path); err != nil {

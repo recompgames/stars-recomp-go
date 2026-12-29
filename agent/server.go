@@ -3,8 +3,9 @@ package agent
 import (
 	"context"
 	"errors"
+	"io"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/recompgames/stars-recomp-go/internal/mcp"
 )
 
 const instructions = `This server plays the turn of one player in a game of Stars!, a strategy game in space.
@@ -25,7 +26,7 @@ type reloadArguments struct {
 
 // NewServer offers the turn as tools. A place that OnlyReads gets only those that change nothing.
 func NewServer(s Place, version string) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "starsmcp", Version: version}, &mcp.ServerOptions{Instructions: instructions})
+	server := mcp.NewServer("starsmcp", version, instructions)
 	status := func(err error) (Status, error) {
 		if err != nil {
 			return Status{}, err
@@ -33,25 +34,24 @@ func NewServer(s Place, version string) *mcp.Server {
 		return s.Status(), nil
 	}
 	additive := false
-	addTool(server, s, &mcp.Tool{
+	addTool(server, s, mcp.Tool{
 		Name:        "game_status",
 		Description: "Tells the year, the player, whether there are unsaved orders, whether the turn is submitted and whether a newer turn is there.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: mcp.Annotations{ReadOnly: true},
 	}, func(nothing) (Status, error) { return status(nil) })
-	addTool(server, s, &mcp.Tool{
+	addTool(server, s, mcp.Tool{
 		Name:        "save_orders",
 		Description: "Saves the orders without submitting the turn. A turn that was submitted before is no longer submitted after it.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: &additive, IdempotentHint: true},
+		Annotations: mcp.Annotations{Destructive: &additive, Idempotent: true},
 	}, func(nothing) (Status, error) { return status(s.Save(false)) })
-	addTool(server, s, &mcp.Tool{
+	addTool(server, s, mcp.Tool{
 		Name:        "submit_turn",
 		Description: "Saves the orders and marks the turn as finished. When all players have done so, the next year can be made, and then the orders cannot be changed any more.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
+		Annotations: mcp.Annotations{Idempotent: true},
 	}, func(nothing) (Status, error) { return status(s.Save(true)) })
-	addTool(server, s, &mcp.Tool{
+	addTool(server, s, mcp.Tool{
 		Name:        "reload_turn",
 		Description: "Reads the files of the turn again, for example when the next year has been made. It is refused when there are unsaved orders, unless discard_changes is true.",
-		Annotations: &mcp.ToolAnnotations{},
 	}, func(in reloadArguments) (Status, error) { return status(s.Reload(in.DiscardChanges)) })
 	addReadingTools(server, s)
 	addFleetTools(server, s)
@@ -59,9 +59,9 @@ func NewServer(s Place, version string) *mcp.Server {
 	return server
 }
 
-// Serve offers the turn to one client until that ends the connection. It is an error when orders are lost by that.
-func Serve(s *Session, version string, transport mcp.Transport) error {
-	err := NewServer(s, version).Run(context.Background(), transport)
+// Serve offers the turn to the client behind r and w until r ends. It is an error when orders are lost by that.
+func Serve(s *Session, version string, r io.Reader, w io.Writer) error {
+	err := NewServer(s, version).Serve(context.Background(), r, w)
 	s.mu.Lock() // a tool may still run
 	defer s.mu.Unlock()
 	if s.client.Changed {
@@ -72,13 +72,13 @@ func Serve(s *Session, version string, transport mcp.Transport) error {
 
 // addTool registers a tool whose run nobody else disturbs. An error of do becomes a result that is marked as an error.
 // A tool counts as one that changes something unless its annotations say otherwise.
-func addTool[In, Out any](server *mcp.Server, s Place, tool *mcp.Tool, do func(In) (Out, error)) {
-	if s.OnlyReads() && !tool.Annotations.ReadOnlyHint {
+func addTool[In, Out any](server *mcp.Server, s Place, tool mcp.Tool, do func(In) (Out, error)) {
+	if s.OnlyReads() && !tool.Annotations.ReadOnly {
 		return
 	}
 	openWorld := tool.Name == "send_message" // the others are people
-	tool.Annotations.OpenWorldHint = &openWorld
-	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (_ *mcp.CallToolResult, out Out, err error) {
+	tool.Annotations.OpenWorld = &openWorld
+	mcp.AddTool(server, tool, func(ctx context.Context, in In) (out Out, err error) {
 		err = s.Run(ctx, func() error {
 			c := s.Client()
 			changed := c.Changed
@@ -91,6 +91,6 @@ func addTool[In, Out any](server *mcp.Server, s Place, tool *mcp.Tool, do func(I
 			}
 			return err
 		})
-		return nil, out, err
+		return out, err
 	})
 }

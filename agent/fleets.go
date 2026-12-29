@@ -6,17 +6,16 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
+	"github.com/recompgames/stars-recomp-go/internal/mcp"
 )
 
 // addOrder registers a tool that gives orders. destroys marks one that can lose something of the player.
 func addOrder[In, Out any](server *mcp.Server, s Place, name, description string, destroys bool, do func(*client.Client, In) (Out, error)) {
 	// The answers are any, because clients may show all schemas to the model at the start, and the ones of these
 	// answers would be half of that. The same answers are described at the reading tools.
-	addTool(server, s, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{DestructiveHint: &destroys}}, func(in In) (out any, err error) {
+	addTool(server, s, mcp.Tool{Name: name, Description: description, Annotations: mcp.Annotations{Destructive: &destroys}}, func(in In) (out any, err error) {
 		err = s.Change(func(c *client.Client) error {
 			out, err = do(c, in)
 			return err

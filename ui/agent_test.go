@@ -20,11 +20,12 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/recompgames/stars-recomp-go/agent"
 	"github.com/recompgames/stars-recomp-go/client"
 	"github.com/recompgames/stars-recomp-go/engine"
 	"github.com/recompgames/stars-recomp-go/files"
+	"github.com/recompgames/stars-recomp-go/internal/mcp/mcptest"
 	"github.com/recompgames/stars-recomp-go/ui/widget"
 )
 
@@ -56,20 +57,10 @@ func switchOn(t *testing.T, a *App) *agentServer {
 	return a.agent.server
 }
 
-type withToken string
-
-func (token withToken) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+string(token))
-	return http.DefaultTransport.RoundTrip(r)
-}
-
 // agentClient connects as an MCP client does.
-func agentClient(t *testing.T, s *agentServer) *mcp.ClientSession {
+func agentClient(t *testing.T, s *agentServer) *mcptest.Client {
 	t.Helper()
-	c, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(context.Background(), &mcp.StreamableClientTransport{
-		Endpoint: s.url(), HTTPClient: &http.Client{Transport: withToken(s.token)}, MaxRetries: -1, DisableStandaloneSSE: true,
-	}, nil)
+	c, err := mcptest.HTTP(s.url(), s.token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,28 +75,27 @@ type toolAnswer struct {
 }
 
 // begin uses a tool without the drawing loop.
-func begin(c *mcp.ClientSession, tool string, in args) <-chan toolAnswer {
+func begin(c *mcptest.Client, tool string, in args) <-chan toolAnswer {
 	out := make(chan toolAnswer, 1)
 	go func() {
-		r, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: in})
+		r, err := c.Call(tool, in)
 		if err != nil {
 			out <- toolAnswer{err: err}
 			return
 		}
 		if r.IsError {
-			out <- toolAnswer{refusal: r.Content[0].(*mcp.TextContent).Text}
+			out <- toolAnswer{refusal: r.Text()}
 			return
 		}
 		var have args
-		data, _ := json.Marshal(r.StructuredContent)
-		err = json.Unmarshal(data, &have)
+		err = json.Unmarshal(r.StructuredContent, &have)
 		out <- toolAnswer{have: have, err: err}
 	}()
 	return out
 }
 
 // use does so while the window is drawn.
-func use(t *testing.T, a *App, c *mcp.ClientSession, tool string, in args) (have args, refusal string) {
+func use(t *testing.T, a *App, c *mcptest.Client, tool string, in args) (have args, refusal string) {
 	t.Helper()
 	answer := begin(c, tool, in)
 	var got toolAnswer
@@ -123,7 +113,7 @@ func use(t *testing.T, a *App, c *mcp.ClientSession, tool string, in args) (have
 	return got.have, got.refusal
 }
 
-func refused(t *testing.T, a *App, c *mcp.ClientSession, tool string, in args, want error) {
+func refused(t *testing.T, a *App, c *mcptest.Client, tool string, in args, want error) {
 	t.Helper()
 	if have, refusal := use(t, a, c, tool, in); !strings.Contains(refusal, want.Error()) {
 		t.Errorf("%s %v: %v %q instead of %q", tool, in, have, refusal, want)
@@ -131,7 +121,7 @@ func refused(t *testing.T, a *App, c *mcp.ClientSession, tool string, in args, w
 }
 
 // inTurn has the turn of a player of twoPeople open, with an agent that knows it.
-func inTurn(t *testing.T) (a *App, in *events, s *agentServer, c *mcp.ClientSession) {
+func inTurn(t *testing.T) (a *App, in *events, s *agentServer, c *mcptest.Client) {
 	t.Helper()
 	a, in = newProgram(t)
 	folder := t.TempDir()

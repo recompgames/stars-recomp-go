@@ -1,6 +1,6 @@
 module github.com/recompgames/stars-recomp-go
 
-go 1.25.0
+go 1.27.5
 
 require (
 	github.com/hajimehoshi/ebiten/v2 v2.10.7

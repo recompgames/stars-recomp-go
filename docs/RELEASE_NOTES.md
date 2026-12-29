@@ -12,7 +12,7 @@ and reads its pictures, texts and tables from it. Nothing of the original is in 
 |--|--|
 | `stars-<version>-windows-amd64.zip` | Windows, Intel or AMD processor |
 | `stars-<version>-linux-amd64.tar.gz`, `...-linux-arm64.tar.gz` | Linux; on ARM without internet play, only in the local network |
-| `stars-<version>-macos-arm64.zip`, `...-macos-amd64.zip` | macOS 12 or later, Apple or Intel processor |
+| `stars-<version>-macos-arm64.zip`, `...-macos-amd64.zip` | macOS 13 or later, Apple or Intel processor |
 | `stars-<version>-android-<processor>.apk`, built by yourself | Android 10 or later, phone and TV: `arm64-v8a` for nearly all phones, `armeabi-v7a` for older ones and many televisions, `x86_64` for emulators |
 | `starshost-<version>-<system>-<processor>.zip` | the host on the command line for Windows, Linux and macOS (`darwin`), for games by e-mail, and `starsmcp` for AI agents |
 

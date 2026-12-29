@@ -97,7 +97,7 @@ starshost verify <game folder>    # reads every file of the game
 
 ## Building
 
-With Go 1.25 installed (on Linux also some libraries, on a Mac the command line tools of Xcode):
+With Go 1.27.5 or newer installed (on Linux also some libraries, on a Mac the command line tools of Xcode):
 
 ```sh
 git clone https://github.com/recompgames/stars-recomp-go.git

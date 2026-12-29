@@ -74,7 +74,7 @@ macos-arm64 macos-amd64: IN = $(DIR)/Stars.app/Contents
 macos-arm64 macos-amd64: macos-%: icons
 	$(FRESH)
 	mkdir -p $(IN)/MacOS $(IN)/Resources
-	GOOS=darwin GOARCH=$* CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=12.0 $(call GOBUILD) -o $(IN)/MacOS/stars ./cmd/stars
+	GOOS=darwin GOARCH=$* CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=13.0 $(call GOBUILD) -o $(IN)/MacOS/stars ./cmd/stars
 	go run ./tools/fetch_bare.go -host $(BARE) -out $(IN)/Resources/bare
 # The program looks beside itself, but a signed bundle may have only programs there.
 	ln -s ../Resources/bare $(IN)/MacOS/bare

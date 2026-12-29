@@ -17,8 +17,8 @@ When the window opens, drop `stars26i.exe` on it. This is needed once.
 
 | System | Install |
 |--|--|
-| All | [Go](https://go.dev/dl/) 1.25 or newer, and Git |
-| macOS 12 or newer | the command line tools of Xcode: `xcode-select --install` |
+| All | [Go](https://go.dev/dl/) 1.27.5 or newer, and Git |
+| macOS 13 or newer | the command line tools of Xcode: `xcode-select --install` |
 | Windows | nothing else for the game. The `make` targets need a Unix shell with `make` and `zip`, for example MSYS2 or WSL |
 | Linux | a C compiler and the libraries of the window, see below |
 

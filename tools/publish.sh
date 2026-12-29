@@ -20,8 +20,8 @@ create() {
 | System | Package |
 |--|--|
 | Windows | \`stars-$version-windows-amd64.zip\` |
-| macOS 12 or later, Apple processor | \`stars-$version-macos-arm64.zip\` |
-| macOS 12 or later, Intel processor | \`stars-$version-macos-amd64.zip\` |
+| macOS 13 or later, Apple processor | \`stars-$version-macos-arm64.zip\` |
+| macOS 13 or later, Intel processor | \`stars-$version-macos-amd64.zip\` |
 | Linux, Intel or AMD processor | \`stars-$version-linux-amd64.tar.gz\` |
 | Linux, ARM processor (local network play only) | \`stars-$version-linux-arm64.tar.gz\` |
 | \`starshost\` and \`starsmcp\` for the command line | \`starshost-$version-<system>-<processor>.zip\` |
